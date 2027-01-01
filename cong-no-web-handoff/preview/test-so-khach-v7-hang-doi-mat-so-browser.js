@@ -131,8 +131,12 @@ test('lỗi 7d: ô giá đang lưu nền bị từ chối vì sổ đã đổi t
     await page.locator('.move-yes').click();   // đồng ý chuyển tháng lúc màn còn ghi giá 50 triệu
     save.open();
     await settled(page);
-    assert.equal(tripOf(world, 12).event_date, changed ? '2026-09-16' : '2026-08-20',
-      changed ? `giá chuyến 11 bị từ chối mà chuyến 12 (người khác vừa đổi giá) vẫn chuyển tháng; câu báo còn lại: "${await said(page)}"` : 'đối chứng: không ai đổi sổ thì chuyển được');
+    // Đường nhập mới (NHAP-LIEU-01 (12)): người khác đổi giá, không đổi ngày, nên lần chuyển tháng đã đồng ý vẫn được ghi; giá của họ còn nguyên.
+    const moved = nhapLoi || !changed;
+    assert.equal(tripOf(world, 12).event_date, moved ? '2026-08-20' : '2026-09-16',
+      moved ? 'chuyến phải sang tháng 8' : `giá chuyến 11 bị từ chối mà chuyến 12 (người khác vừa đổi giá) vẫn chuyển tháng; câu báo còn lại: "${await said(page)}"`);
+    assert.equal(tripOf(world, 12).unit_price_vnd, changed ? '52000000' : '50000000');
+    if (nhapLoi) assert.deepEqual(body(world, 'trips/info')[0].saw, { state: 'value', text: '2026-09-16', month: '2026-09' });
   });
 });
 
@@ -303,7 +307,10 @@ test('thêm một khoản phụ phí rồi gõ ngay giá chuyến đó: giá g�
   add.open();
   await settled(page);
   const sent = body(world, 'trips/price');
-  assert.deepEqual(sent.map(item => [item.trip_id, item.unit_price_vnd, item.other_fee_vnd]), [[12, '42000000', '500000']]);
+  // Đường nhập mới: lệnh giá mang số đã thấy, không mang phụ phí; khoản vừa thêm vẫn còn trong sổ.
+  assert.deepEqual(sent.map(item => [item.trip_id, item.unit_price_vnd, item.other_fee_vnd]), [[12, '42000000', nhapLoi ? undefined : '500000']]);
+  if (nhapLoi) assert.deepEqual(sent[0].saw, { state: 'value', vnd: '50000000', month: '2026-09' });
+  assert.equal(tripOf(world, 12).other_fee_vnd, '500000');
 }));
 
 // ---- Câu "Chưa lưu …" nói đúng ô còn chưa lưu ----

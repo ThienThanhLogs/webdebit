@@ -431,6 +431,8 @@ const FEE_WHILE_WAITING = {
     return '38';
   },
 };
+const GIA_50 = { state: 'value', vnd: '50000000', month: '2026-09' };   // số đã thấy kèm lệnh giá chuyến 11 ở đường nhập mới
+const priceSaw = world => posts(world).find(([path]) => path.endsWith('/price'))[1].saw;
 for (const [name, act] of Object.entries(FEE_WHILE_WAITING)) {
   test(`đơn giá lạ, gõ phụ phí cùng chuyến khi giá còn chờ, ${name}: lưu giá không trả phụ phí về số cũ`, async () => withPage(async ({ page, world }) => {
     const cell = page.locator('td.editable[data-trip="11"][data-field="unit_price_vnd"]');
@@ -444,7 +446,9 @@ for (const [name, act] of Object.entries(FEE_WHILE_WAITING)) {
     await page.waitForFunction(() => !document.querySelector('.price-ask,.price-held,td.editable input'));
     await settled(page);
     const sent = posts(world).filter(([path]) => path === '/api/v7/trips/price').map(([, body]) => [body.unit_price_vnd, body.other_fee_vnd]);
-    assert.deepEqual(sent, [[price, '700000']]);
+    // Đường nhập mới: lệnh giá mang số đã thấy, không mang phụ phí; máy chủ giữ phụ phí đang có.
+    assert.deepEqual(sent, [[price, nhapLoi ? undefined : '700000']]);
+    if (nhapLoi) assert.deepEqual(posts(world).find(([path]) => path === '/api/v7/trips/price')[1].saw, GIA_50);
     assert.deepEqual([world.trips[0].unit_price_vnd, world.trips[0].other_fee_vnd], [price, '700000']);
   }, world => {
     const [first] = world.trips;
@@ -559,8 +563,11 @@ test('phụ phí bị từ chối, sổ đang đọc lại chậm: gõ tiếp xu
   assert.equal(await page.locator('td.fee.own .cell-error').count(), 0);
   free();
   await settled(page);
-  assert.deepEqual(saved({ now: world }), [['phí', 11, '700000'], ['phí', 12, '300000'], ['phí', 13, '400000'], ['giá', 11, '45000000', null]]);
-  assert.deepEqual([await fee(11).innerText(), await fee(12).innerText(), await fee(13).innerText()], ['', '300.000', '400.000']);
+  assert.deepEqual(saved({ now: world }), [['phí', 11, '700000'], ['phí', 12, '300000'], ['phí', 13, '400000'], ['giá', 11, '45000000', nhapLoi ? undefined : null]]);
+  if (nhapLoi) assert.deepEqual(priceSaw(world), GIA_50);
+  // Đường nhập mới (giao thức mục 10): số bị từ chối đứng tại ô, ghi rõ chưa lưu, cạnh số của sổ.
+  assert.deepEqual([await fee(11).innerText(), await fee(12).innerText(), await fee(13).innerText()],
+    [nhapLoi ? '700.000\nchưa lưu · sổ đang có trống\n×' : '', '300.000', '400.000']);
   assert.match(await page.locator('.cn-toast .live-notice').innerText(), /^Chưa lưu .*Số thử bị từ chối\.$/);
   assert.equal(await page.locator('.cn-toast').isVisible(), true);
 }, fourTrips));
@@ -588,7 +595,8 @@ test('bấm Làm mới lúc mạng chậm rồi gõ phụ phí và giá cùng ch
   const timer = setInterval(() => holds.forEach(done => done()), 20);
   await settled(page);
   clearInterval(timer);
-  assert.deepEqual(saved({ now: world }), [['phí', 11, '300000'], ['giá', 11, '45000000', '300000']]);
+  assert.deepEqual(saved({ now: world }), [['phí', 11, '300000'], ['giá', 11, '45000000', nhapLoi ? undefined : '300000']]);
+  if (nhapLoi) assert.deepEqual(priceSaw(world), GIA_50);
   assert.equal(world.trips.find(trip => trip.id === 11).other_fee_vnd, '300000');
 }, fourTrips));
 
@@ -600,7 +608,8 @@ test('phụ phí bị từ chối mà sổ không đọc lại được: gõ l�
     await fee(11).click();
     await type(['700000']);
   });
-  assert.deepEqual(saved(world), [['giá', 11, '45000000', null], ['phí', 11, '700000']]);
+  assert.deepEqual(saved(world), [['giá', 11, '45000000', nhapLoi ? undefined : null], ['phí', 11, '700000']]);
+  if (nhapLoi) assert.deepEqual(priceSaw(world.now), GIA_50);
   assert.equal(world.now.trips[0].other_fee_vnd, '700000');
 });
 

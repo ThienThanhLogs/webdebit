@@ -5163,6 +5163,17 @@ const SoKhachV7LoiGui = (() => {
         const fresh = lines.find(item => !old.has(String(item.id)) && Number(item.fee_type_id) === Number(line.fee_type_id) && String(item.amount_vnd) === y.value);
         if (fresh) newIds.set(String(line.id), String(fresh.id));
       }
+      // Mình vừa xóa hay sửa một khoản: khoản thêm cùng loại gõ sau đã chụp tổng cũ. Dời theo như lõi làm giữa hai khoản thêm, chỉ khi tổng máy
+      // chủ trả đúng bằng tổng cũ cộng đúng thay đổi này; khác thì có người ghi xen, để nguyên cho máy chủ xét.
+      if (lines && line) {
+        const mine = y.op === 'set' ? [{ ...line, amount_vnd: y.value }] : [], moi = total(lines, type);
+        if (moi === total([...before.filter(item => String(item.id) !== String(line.id)), ...mine], type)) for (const x of core.s.outbox) {
+          if (x.op !== 'add' || x.state !== 'wait' || x.addr.row !== c.addr.row || String(x.loai) !== String(type) || (x.saw.vnd ?? null) !== total(before, type)) continue;
+          const saw = { ...x.saw, state: moi === null ? 'missing' : 'value', vnd: moi };
+          if (moi === null) delete saw.vnd;
+          x.saw = saw;
+        }
+      }
       // Dòng sổ gốc: lệnh tiền làm Thành tiền (gồm VAT) đổi mà câu trả lời không mang số đó, nên đọc lại trước lệnh kế. Chỉ tin khi sổ
       // đọc về đúng là bản lệnh này để lại; có người ghi sau thì giữ số đã thấy cũ cho máy chủ xét.
       if (kind === 'legacy' && col !== 'date' && col !== 'fee:domestic' && await read(channel)) {

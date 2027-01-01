@@ -261,8 +261,7 @@ const SoKhachV7LoiGui = (() => {
         const old = new Set(before.map(item => String(item.id)));
         const fresh = lines.find(item => !old.has(String(item.id)) && Number(item.fee_type_id) === Number(line.fee_type_id) && String(item.amount_vnd) === y.value);
         if (fresh) newIds.set(String(line.id), String(fresh.id));
-      }
-      // Dòng sổ gốc: lệnh tiền làm Thành tiền (gồm VAT) đổi mà câu trả lời không mang số đó, nên đọc lại trước lệnh kế. Chỉ tin khi sổ
+      }      // Dòng sổ gốc: lệnh tiền làm Thành tiền (gồm VAT) đổi mà câu trả lời không mang số đó, nên đọc lại trước lệnh kế. Chỉ tin khi sổ
       // đọc về đúng là bản lệnh này để lại; có người ghi sau thì giữ số đã thấy cũ cho máy chủ xét.
       if (kind === 'legacy' && col !== 'date' && col !== 'fee:domestic' && await read(channel)) {
         const data = channel.data(), row = rowOf(data, y.cell.row);
