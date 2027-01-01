@@ -50,7 +50,7 @@ function chuoiDo(tao, soHat) {
   }
   return { ghi, hong };
 }
-const biBat = (tao) => new Set(chuoiDo(tao, 300).hong.map((x) => x.luat));
+const biBat = (tao, soHat = 300) => new Set(chuoiDo(tao, soHat).hong.map((x) => x.luat));
 
 // Cài từng lỗi vào chính mã nguồn lõi thật (bản chép trong bộ nhớ). Chỗ cần sửa đổi đi thì test này đỏ chứ không lẳng lặng bỏ qua.
 function banHong(sua) {
@@ -61,6 +61,19 @@ function banHong(sua) {
   }
   const mo = { exports: {} };
   new Function("module", "require", ma)(mo, require);
+  return mo.exports;
+}
+// Lõi thật ghép với khay đã bị phá một chỗ.
+function banHongKhay(sua) {
+  let ma = fs.readFileSync(path.join(__dirname, "so-khach-v7-loi-khay.js"), "utf8").replace(/\r\n/g, "\n");
+  for (const [tim, thay] of sua) {
+    assert.equal(ma.split(tim).length, 2, `không còn đúng một chỗ: ${tim}`);
+    ma = ma.replace(tim, () => thay);
+  }
+  const khay = { exports: {} };
+  new Function("module", "require", ma)(khay, require);
+  const mo = { exports: {} };
+  new Function("module", "require", NGUON)(mo, (ten) => (ten.endsWith("loi-khay.js") ? khay.exports : require(ten)));
   return mo.exports;
 }
 // ---- Ranh giới ----
@@ -105,7 +118,7 @@ for (const secondMove of ["hold", "replace"]) {
   });
 }
 
-const DAU_BAN_SO = "      snapshot(v, moiCells, moiOrder, { thang: moiThang, rows = [], todo = false } = {}) {\n";
+const DAU_BAN_SO = "      snapshot(v, moiCells, moiOrder, { thang: moiThang, rows = [], todo = false, xem } = {}) {\n";
 const dauBanSo = (dong) => [DAU_BAN_SO, `${DAU_BAN_SO}        ${dong}\n`];
 const XONG_BAN_SO = "xet(thangCu);   // hết xét bản sổ mới";
 const sauBanSo = (dong) => [XONG_BAN_SO, `${XONG_BAN_SO}\n        ${dong}`];
@@ -132,7 +145,8 @@ const CAI = {
   "moc-luc-go": [["s.draft ??= { addr: s.active, saw: daThay(s.active), text: '' };\n        s.draft.khay = false;", "if (!s.draft) s.moc = [...s.order];\n        s.draft ??= { addr: s.active, saw: daThay(s.active), text: '' };\n        s.draft.khay = false;"]],
   "dung-khi-ve-lai": [["if (s.tuMay && !dungGiay(s.tu, o.row)) dung();", "if (s.tuMay) dung();"]],
   "duoi-so-dang-go": [["if (s.tuMay && !dungGiay(s.tu, o.row)) dung();", "const lech = s.moc[s.moc.indexOf(o.row) - 1] !== s.order[s.order.indexOf(o.row) - 1];\n      if (s.tuMay && lech) dung();\n      else if (lech && s.draft) { const d = s.draft; s.draft = null; dung(); vaoKhay(d.text); }"]],
-  "bam-la-ghi": [["const theo = s.draft?.khay ? traKhay() : s.cho?.[0];", "const theo = s.draft?.khay ? null : s.cho?.[0];"]],
+  "bam-la-ghi": [["const dau = s.draft?.khay ? traKhay() : s.cho?.[0]", "const dau = s.draft?.khay ? null : s.cho?.[0]"]],
+  "khay-sai-cot": [["theo = dau && cungLoai(dau.cot, o?.col) ? dau : undefined", "theo = dau"]],
   "noi-so": [["if (s.draft?.khay) traKhay();   // vừa đặt số từ khay rồi gõ thẳng", ""]],
   "quen-so-khay": [["if (theo && nhanSo(o)) dat(theo);", "if (theo && nhanSo(o)) s.notices = s.notices.filter(x => x !== theo);"]],
   "cat-doi-so": [["else if (d) s.loose = d.text;   // đang gõ dở thì gõ tiếp ở khay", "else if (d) vaoKhay(d.text);"]],
@@ -163,7 +177,8 @@ test("mỗi lỗi cài của LOI_CAI, cài vào lõi thật, đều bị oracle 
   const biBatRieng = (loai, tao) => (HAT_RIENG[loai] ?? []).some((hat) => {
     try { chay(hat, tao); return false; } catch (loi) { if (!(loi instanceof ViPham)) throw loi; return true; }
   });
-  const lot = Object.entries(CAI).filter(([loai, sua]) => { const tao = noi(banHong(sua)); return !biBat(tao).size && !biBatRieng(loai, tao); }).map(([loai]) => loai);
+  const SO_BAT = { "khay-sai-cot": 1000 };   // ít gặp: cần một số ở khay rồi đúng cú bấm sang ô khác loại
+  const lot = Object.entries(CAI).filter(([loai, sua]) => { const tao = noi(banHong(sua)); return !biBat(tao, SO_BAT[loai]).size && !biBatRieng(loai, tao); }).map(([loai]) => loai);
   assert.deepEqual(lot, [], "lỗi cài lọt lưới");
 });
 
@@ -247,8 +262,10 @@ function chayChinhSach(hat, policy, loiLib = lib, dai = 60) {
   let bay = null, soLenh = 0;
 
   const thay = (o) => e.cho.findLast((c) => c.k === k(o))?.v ?? e.so.get(k(o)) ?? null;
-  const don = () => { if (khay.length) { e.run?.push(khay.join("")); e.neu ||= e.tro?.row === "DUNG"; } khay.length = 0; };
-  const dung = () => { e.tro = null; e.run ??= []; };
+  // Mỗi số ở khay mang cột nó được gõ: giá chỉ tự vào ô giá, phí chỉ tự vào ô phí (mục 6 điểm 6).
+  const don = () => { if (khay.length) { e.run?.push({ v: khay.join(""), cot: e.tro?.col ?? e.cot }); e.neu ||= e.tro?.row === "DUNG"; } khay.length = 0; };
+  const dung = () => { if (e.tro) e.cot = e.tro.col; e.tro = null; e.run ??= []; };
+  const khacLoai = (cot, o) => (cot === "price" && o.col === "fee:1") || (cot === "fee:1" && o.col === "price");
   function chot() {
     const d = e.dang;
     e.dang = null;
@@ -277,20 +294,22 @@ function chayChinhSach(hat, policy, loiLib = lib, dai = 60) {
   }
   function bam(o) {
     don();
-    let theo = e.run?.[0];
-    if (e.dang?.khay) { theo = e.dang.v; e.dang = null; }
+    let dau = e.run?.[0];
+    if (e.dang?.khay) { dau = e.dang; e.dang = null; }
+    if (e.dang) e.cot = e.dang.o.col;
     chot();
     e.run = null;
     e.tro = o;
     e.may = false;
     e.moc = [...e.order];
-    if (theo && nhan(o)) e.dang = { o, saw: thay(o), v: theo, khay: true };
+    if (dau && !khacLoai(dau.cot, o) && nhan(o)) e.dang = { o, saw: thay(o), v: dau.v, khay: true, cot: dau.cot };
   }
   function goSo() {
     const v = String(++so), o = e.tro, ngay = o?.col === "date" && o.row !== "DUNG", vao = ngay || nhan(o);
     go.set(v, k(o));
     if (vao) {
       if (e.dang?.khay) e.dang = null; // số từ khay về lại khay
+      e.cot = o.col;
       e.dang ??= { o, saw: thay(o), v: "" };
       if (ngay && e.dang.v) boQua.add(e.dang.v); // ô ngày: chữ mới đè chữ đang có trong ô
       e.dang.v = ngay ? v : e.dang.v + v;
@@ -764,13 +783,14 @@ test("mục 6: bấm xem một chuyến đã có giá không đổi mốc giấy
 // Mỗi mục: một câu chuyện chạy xanh trên lõi thật, và một chỗ phá vào mã nguồn mà chính câu chuyện đó phải đỏ.
 function batDuoc(cau, sua, chuyen) {
   chuyen(lib);
-  assert.throws(() => chuyen(banHong(sua)), { name: "AssertionError" }, `${cau}: phá mà câu chuyện vẫn xanh`);
+  const hong = banHong(sua);   // dựng ở ngoài throws: chỗ phá không còn thì phải đỏ, không được tính là đã bắt
+  assert.throws(() => chuyen(hong), { name: "AssertionError" }, `${cau}: phá mà câu chuyện vẫn xanh`);
 }
 const voi = (thuVien, them = {}) => {
   const order = them.order ?? ["trip:1", "trip:2", "trip:3"], thang = them.thang ?? thangCua(order);
   const loi = thuVien.tao({ order, cells: new Map(them.cells ?? []), version: 5, session: "s", policy: HOP_ORACLE, hoi: them.hoi ?? KHONG_HOI, thang, book: 7 });
   const snapshot = loi.on.snapshot;
-  loi.ve = (ds) => snapshot(loi.s.so.version + 1, new Map(loi.s.so.cells), ds, { thang });
+  loi.ve = (ds, { cells = loi.s.so.cells, ...khac_ } = {}) => snapshot(loi.s.so.version + 1, new Map(cells), ds, { thang, ...khac_ });
   return loi;
 };
 const LA = (m) => (m.value === "25" ? "PRICE_ODD" : null);
@@ -798,6 +818,106 @@ test("nút đếm sang tháng khác nhớ chỗ đang chép: trả lời xong, g
     gui.push(...guiHet(loi));
     assert.deepEqual(gui.map((m) => [m.cell.row.id, m.value]), [[1, "11"], [9, "25"], [2, "12"]]);
   });
+});
+
+const so = (loi) => loi.s.notices.filter((x) => x.kind === "chua-vao-o").map((x) => x.value);
+const dong = (loi, chu) => { for (const x of chu) loi.on.digit(x); loi.on.enter(); };
+
+test("mục 6 điểm 11: Esc ở ô dừng không xóa số nào của lượt dừng vì không chắc", () => {
+  batDuoc("Esc xóa cả khay", [["s.notices = s.notices.filter(x => x.giay?.month !== s.thangXem);", "s.notices = [];"]], (thuVien) => {
+    const loi = voi(thuVien);
+    go(loi, O("trip:1"), "11");
+    loi.on.enter();
+    loi.ve(["trip:1", "trip:9", "trip:2", "trip:3"]);
+    dong(loi, "41");
+    for (const chu of ["51", "61"]) {   // Esc như trang gọi: đứng lại ở ô dừng, rồi đọc câu
+      loi.on.stop(loi.s.het);
+      loi.on.read();
+      dong(loi, chu);
+    }
+    loi.on.stop(loi.s.het);
+    loi.on.read();
+    assert.deepEqual(so(loi), ["41", "51", "61"]);
+  });
+});
+
+test("tháng đang xem lấy từ trang: tháng chưa có chuyến thì số gõ ở ô dừng vẫn đứng ở tháng đó", () => {
+  const loi = voi(lib);
+  loi.ve([], { xem: "2026-12" });
+  loi.on.click(O("DUNG"));
+  dong(loi, "73");
+  assert.deepEqual(loi.s.notices.map((x) => [x.value, x.giay?.month]), [["73", "2026-12"]]);
+});
+
+test("mục 6 điểm 6: số ở khay chỉ tự vào ô cùng loại; ô khác loại thì chỉ mở ô, Delete và Enter làm việc thường; bấm vào chính số thì vào ô đang chọn", () => {
+  for (const [cu, sang] of [["price", "fee:1"], ["fee:1", "price"]]) {
+    const loi = voi(lib, { cells: [["trip:3|price", "900"], ["trip:3|fee:1", "500"]] });
+    go(loi, O("trip:1", cu), "11");
+    loi.on.enter();
+    loi.ve(["trip:1", "trip:9", "trip:2", "trip:3"]);
+    dong(loi, "41");
+    loi.on.click(O("trip:3", sang));
+    assert.deepEqual([so(loi), loi.s.draft], [["41"], null], `${cu} → ${sang}`);
+    loi.on.input("");
+    loi.on.enter();
+    assert.deepEqual([guiHet(loi).map((m) => [m.cell.col, m.op]).at(-1), so(loi)], [[sang, "clear"], ["41"]], `${cu} → ${sang}`);
+    loi.on.click(O("trip:2", sang));
+    loi.on.pick("41");
+    loi.on.enter();
+    assert.deepEqual([guiHet(loi).map((m) => [m.cell.col, m.value]), so(loi)], [[[sang, "41"]], []], `${cu} → ${sang}`);
+  }
+});
+
+test("Delete ở số chờ đang ghé: đứng tại ô, mốc giấy của chỗ đang gõ dở còn nguyên, gõ lại rồi Enter thì bảng vừa đổi vẫn làm dừng", () => {
+  batDuoc("Delete bỏ mốc cũ", [["ketThuc(c, 'dropped', 'DECLINED');\n      },", "ketThuc(c, 'dropped', 'DECLINED');\n        s.ve = null;\n      },"]], (thuVien) => {
+    const loi = voi(thuVien, { hoi: LA });
+    go(loi, O("trip:1"), "25");
+    loi.on.enter();
+    loi.on.click(O("trip:2"));   // tự chọn chỗ chép, rồi bảng chen một chuyến ngay trên nó
+    loi.ve(["trip:1", "trip:9", "trip:2", "trip:3"]);
+    loi.on.click(O("trip:1"));
+    loi.on.drop();
+    assert.equal(loi.s.active?.row, "trip:1", "Delete bỏ số chờ thì đứng tại ô");
+    dong(loi, "26");
+    dong(loi, "31");
+    assert.deepEqual([guiHet(loi).map((m) => [m.cell.row.id, m.value]), so(loi)], [[[1, "26"]], ["31"]]);
+  });
+});
+
+test("đi ngang một ô chữ không phải là ra khỏi bảng: số gõ ở đó vẫn tính vào luật con trỏ", () => {
+  batDuoc("ô chữ tính như ra ngoài bảng", [["if (ngang) s.tro = Move.arrive(", "if (false) s.tro = Move.arrive("]], (thuVien) => {
+    const loi = voi(thuVien, { order: ["trip:1", "trip:2", "trip:3", "trip:4", "trip:5"], hoi: LA });
+    go(loi, O("trip:1"), "11");
+    loi.on.enter();
+    dong(loi, "25");
+    loi.on.leave({ row: "trip:4", col: "date" }, "on");
+    dong(loi, "11");
+    loi.on.click(O("trip:2"));
+    dong(loi, "11");
+    assert.equal(loi.s.active?.row, "DUNG", "hai chỗ có thể: không chắc");
+  });
+});
+
+test("số nêu kèm một hàng không rời câu chỉ vì hàng khác mang đúng số đó", () => {
+  const order = ["trip:1", "trip:2", "trip:3", "trip:4"], rows = order.map((row) => ({ row, shown: true, empty: true, work: false, diec: row === "trip:2" ? ["price"] : [] }));
+  for (const [cau, sua] of [
+    ["sổ nhận số đó ở hàng khác", [["!(x.giay?.row && soTrongSo(x.giay) === x.value)", "!(x.giay?.row && s.order.some(row => soTrongSo({ ...x.giay, row }) === x.value))"]]],
+    ["gõ số đó ở hàng khác", [["(x.giay.row ?? addr.row) === addr.row", "true"]]],
+  ]) {
+    const [tim] = sua[0], file = NGUON.includes(tim) ? "so-khach-v7-loi-nhap.js" : "so-khach-v7-loi-khay.js";
+    const chuyen = (thuVien) => {
+      const loi = voi(thuVien, { order });
+      loi.ve(order, { rows });
+      go(loi, O("trip:2"), "55");
+      loi.on.enter();
+      loi.ve(order, { rows, cells: [["trip:3|price", "55"]] });
+      go(loi, O("trip:4"), "55");
+      loi.on.enter();
+      assert.deepEqual(so(loi), ["55"], cau);
+    };
+    if (file.endsWith("nhap.js")) batDuoc(cau, sua, chuyen);
+    else { chuyen(lib); const hong = banHongKhay(sua); assert.throws(() => chuyen(hong), { name: "AssertionError" }, `${cau}: phá mà câu chuyện vẫn xanh`); }
+  }
 });
 
 test("mục 7: hoi trả mã lạ thì ném lỗi", () => {
