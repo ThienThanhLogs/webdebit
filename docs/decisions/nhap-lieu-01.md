@@ -72,3 +72,7 @@ hàng đợi trước đó." Câu hỏi đưa ra kèm bản bấm thử hai các
 - Điểm 12 chỉ nói số gõ vào ô. Lệnh tác động cả sổ (xóa dòng, phiếu thu, cấn trừ, xóa nhiều khoản một lượt) vẫn theo `HANG-DOI-GIU-SO-01` (4): sổ vừa đổi thì không gửi. Claude
   hiểu như vậy vì các lệnh đó không có một ô để so; người dùng chưa nói riêng.
 - Tám thao tác lượt sạch bỏ ra, tên file, số chuỗi, giờ chạy đêm, và việc xếp v445 tới v448 vào chặng 1 là Claude đề xuất.
+- CÒN MỞ, chưa ai chọn, trang giữ như hôm nay: phím ↑↓ lúc đang gõ dở một số (v425); đổi ngày lần hai khi lần đầu chưa xong (v448); chuyến mới đã hiện trên bảng trước khi bắt đầu lượt gõ; gõ theo hàng ở
+  sổ có cột phí riêng (v418); phụ phí bao nhiêu thì coi là lạ.
+- [ ] Kiểm lại 2027-01-20 (sau khi trang qua lõi lên web): đếm chỉ đọc trong nhật ký máy chủ số lệnh bị `CELL_CHANGED`, `ROW_MOVED` và trong Lịch sử số ô bị sửa lại trong hai phút bởi cùng người,
+  đặt cạnh hai tuần trước đó. Nhiều hơn trước thì tìm nguyên nhân trước khi làm tiếp việc khác ở ô nhập.
