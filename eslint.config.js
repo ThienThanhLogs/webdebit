@@ -72,6 +72,7 @@ module.exports = [
         SoKhachV7LoiKhay: "readonly",   // khay "Chưa vào ô nào" của lõi (so-khach-v7-loi-khay.js)
         SoKhachV7LoiDan: "readonly",   // dán vào lõi (so-khach-v7-loi-dan.js)
         SoKhachV7LoiDongTong: "readonly",   // dòng tổng của màn lõi (so-khach-v7-loi-dong-tong.js)
+        SoKhachV7LoiVe: "readonly",   // vẽ ô số theo trạng thái của lõi (so-khach-v7-loi-ve.js)
         SoKhachV7LoiBoGo: "readonly",   // bộ gõ đang ghép chữ ở ô nhập của màn lõi (so-khach-v7-loi-bo-go.js)
         SoKhachV7LoiNhap: "readonly",   // lõi nhập liệu (so-khach-v7-loi-nhap.js)
         SoKhachV7LoiGui: "readonly",   // tầng gửi lệnh của lõi (so-khach-v7-loi-gui.js)
@@ -135,7 +136,7 @@ module.exports = [
     },
   },
   {
-    files: [`${NHAP}dom.js`],
+    files: [`${NHAP}dom.js`, `${NHAP}ve.js`],
     rules: {
       "no-restricted-globals": camTen("Lớp nối trang không gửi lệnh: việc đó của so-khach-v7-loi-gui.js.", ...MANG),
       "no-restricted-syntax": ["error", camGoi("Lớp nối trang không gửi lệnh: việc đó của so-khach-v7-loi-gui.js.", ...GUI_LENH)],

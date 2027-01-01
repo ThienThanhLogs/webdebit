@@ -67,7 +67,8 @@ Thứ tự lên web: SQL trước (tham số mới có mặc định, API cũ g�
 | Lớp | File | Được làm | Cấm |
 | --- | --- | --- | --- |
 | Lõi | `so-khach-v7-loi-nhap.js` | Nhận sự kiện, trả trạng thái và lệnh cần gửi: `s.active` là chỗ đặt con trỏ, `s.notices` là câu báo, `pump()` là lệnh kế | `document`, `window`, `fetch`, `Date`, `Math.random`, hẹn giờ |
-| DOM | `so-khach-v7-loi-dom.js` | Đổi phím và chuột thành sự kiện; thực thi `focus` | Gửi lệnh, tự chọn ô kế |
+| DOM | `so-khach-v7-loi-dom.js` | Đổi phím và chuột thành sự kiện; thực thi `focus`; Enter, ↑ ↓ ở ô chữ | Gửi lệnh, tự chọn ô số kế |
+| Vẽ và lời | `so-khach-v7-loi-ve.js` | Vẽ ô số theo trạng thái lõi; lời hỏi cạnh ô, câu ở dòng tổng, câu "Chưa lưu …" | Nghe phím, chuột, dời tiêu điểm, gửi lệnh |
 | Gửi lệnh | `so-khach-v7-loi-gui.js` | Đổi ý định thành thân lệnh, gửi, đổi trả lời thành kết quả | Đụng DOM, sửa `saw` |
 
 Lõi có cùng hình dạng với `taoLoi` của `scripts/kiem-nhap-lieu/mo-hinh.js` để chạy qua `chayChuoi(hat, sai, dai, tao)`.
@@ -253,7 +254,7 @@ Ca bắt buộc nằm ở [`hai-may.js`](../scripts/kiem-nhap-lieu/hai-may.js): 
 | --- | --- |
 | `?nhap-loi=1`, `WEBDEBIT_NHAP_LOI` và mọi nhánh "đường cũ" của ô giá, phí, nội địa, ngày | Xóa. Trang chỉ còn một đường |
 | `so-khach-v7-loi-bong.js` (chạy bóng) | Xóa cùng test của nó: không còn đường cũ để so |
-| `so-khach-v7-gia-cho-ui.js`, `so-khach-v7-phi-cho-ui.js` | Xóa. Phần vẽ nào lõi còn dùng thì chuyển sang `loi-dom` |
+| `so-khach-v7-gia-cho-ui.js`, `so-khach-v7-phi-cho-ui.js` | Xóa. Phần vẽ và lời lõi còn dùng chuyển sang `loi-ve`; dời tiêu điểm chuyển sang `loi-dom` |
 | Lệnh ghi giá, phí, ngày trong `edit-ui`, `fee-ui`, `khung-phi-gui`, `hoan-tac-ui`, `cau-hoi-mo` | Gọi ý định của lõi; tên lệnh không còn ở các file này |
 | Hàng đợi chung trong `so-khach-v7-api.js` | Giữ cho lệnh không thuộc lõi (phiếu thu, xóa dòng, ô chữ…), cùng một kênh với tầng gửi. Phần chỉ phục vụ giá và phí theo đường cũ thì xóa |
 
