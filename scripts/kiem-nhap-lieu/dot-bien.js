@@ -63,7 +63,7 @@ const LOI_CAI = [
   { ten: "xoa-khong-xoa", nhom: "mất số", loai: ["XOA-ROI"], file: "so-khach-v7-fee-ui.js", ke: "xóa trắng phụ phí rồi Enter: ô trống mà lệnh không được gửi",
     tim: "try { queueOwn(info, td.dataset.feeType, amount); }", thay: "if (amount === null) { td.textContent = ''; if (!leaving) down(); return; }\n      try { queueOwn(info, td.dataset.feeType, amount); }" },
   { ten: "cho-xoa-gianh-con-tro", nhom: "sai ô", loai: ["SAI-O", "MAT-IM", "SO-CU-DE-MOI"], file: "so-khach-v7-fee-ui.js", ke: "xóa trắng phụ phí rồi bấm ô giá: ô phí vừa rời lấy lại con trỏ, giá gõ tiếp rơi vào đó",
-    tim: "ctx.feeHold(td, had); return; }", thay: "ctx.feeHold(td, had); setTimeout(() => td.focus()); return; }" },
+    tim: "ctx.feeHold(td, asked, amount); if (!leaving) down(); return; }", thay: "ctx.feeHold(td, asked, amount); if (!leaving) down(); else setTimeout(() => td.focus()); return; }" },
   { ten: "doi-chu-so", nhom: "sai số", loai: ["MAT-IM", "SO-LA"], file: "so-khach-v7-edit-ui.js", ke: "chữ số đầu bị gõ đôi, giá thành gấp mười nên trang giữ lại chờ hỏi",
     tim: "input.value = event.key;\n", thay: "input.value = event.key + event.key;\n" },
   { ten: "roi-hang-doi", nhom: "mất số", loai: ["MAT-IM"], file: "so-khach-v7-api.js", ke: "mất câu trả lời thì các số gõ sau rơi mà màn không nói",

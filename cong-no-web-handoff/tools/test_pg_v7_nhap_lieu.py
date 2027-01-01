@@ -1,0 +1,541 @@
+#!/usr/bin/env python3
+"""Nhập liệu Sổ khách suốt đường: trang thật → lõi → API thật → PostgreSQL thật → đọc lại → màn (NHAP-LIEU-01, chặng 3 và 5).
+
+Test trình duyệt khác của repo chạy với máy chủ giả, nên không chứng minh được số vừa gõ nằm đúng chuyến trong PostgreSQL. Ở đây
+`scripts/nhap-lieu-trang-that.js` chỉ gõ và đọc màn; file này dựng sổ giả, tính số phải ra bằng phép tính riêng, rồi so bốn chỗ:
+ô và Thành tiền trong các bảng (không qua API), nợ cuối tháng, Lịch sử (mỗi số đúng một sự kiện, đúng người, trước → sau), và màn
+hình lúc vừa yên cũng như sau khi tải lại. Dữ liệu bịa. Cần Docker, Node và Chromium của Playwright:
+
+    uv run --python 3.14 python cong-no-web-handoff/tools/test_pg_v7_nhap_lieu.py                # đường đang chạy trên web
+    uv run --python 3.14 python cong-no-web-handoff/tools/test_pg_v7_nhap_lieu.py --loi          # lõi mới (?nhap-loi=1)
+    … --ca go-gia,mat-tra-loi        chỉ các ca này
+    … --report <file>.json --anh <thư mục>   báo cáo, ảnh màn của ca đỏ
+"""
+
+from __future__ import annotations
+
+import argparse
+import itertools
+import json
+import subprocess
+import sys
+import threading
+import time
+from contextlib import contextmanager
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "cong-no-web-handoff" / "web"))  # tools dùng được tầng web, không có chiều ngược lại
+import v7_ledger_api as api  # noqa: E402
+from pg_v7_harness import (  # noqa: E402
+    DATABASE,
+    IMAGE,
+    HarnessError,
+    Pg,
+    assert_allocations,
+    call,
+    cutover_book,
+    disposable_database,
+    import_data,
+    require,
+    vat_set,
+    version,
+)
+from v7_api_server import ThreadingHTTPServer  # noqa: E402
+from v7_psql import Psql  # noqa: E402
+
+THANG = "2026-12-01"   # cố định và đã qua: không ngày nào rơi vào tương lai
+NO_DAU = 5_000_000
+GIA_GOC, PHI_GOC = 4_000_000, 250_000
+SERIAL = itertools.count(1)
+
+
+# ---- Sổ giả và số phải ra ----
+class So:
+    """Một sổ giả cùng bản tính riêng của nó: `hang` giữ số mong đợi, không đọc lại từ DB hay trang."""
+
+    def __init__(self, pg: Pg, vat: bool = True, so_chuyen: int = 6, cuoc_tau: bool = False):
+        self.pg, self.vat = pg, vat
+        self.loai = {name: int(i) for i, name in (line.split("|", 1) for line in
+                     pg.value("SELECT id||'|'||name FROM sokhach.fee_type WHERE active").splitlines())}
+        self.id, cutover = cutover_book(pg, NO_DAU + GIA_GOC)
+        goc = GIA_GOC
+        opening, _, checks = import_data([NO_DAU] + [0] * 10 + [goc], charges=[NO_DAU] + [0] * 10 + [goc])
+        legacy = json.dumps([{"debt_month": THANG, "kind": "trip", "source_total_vnd": goc, "source_tab": "FAKE", "source_row": 1,
+                              "display": {"date": "2026-12-02", "container": "FAKE-GOC", "unit_price": str(GIA_GOC),
+                                          "from": "FAKE-A", "to": "FAKE-B"}}])
+        key = f"so-{self.id}"
+        call(pg, "import_cutover", self.id, 0, f"{key}-nap", cutover, opening, legacy, checks, NO_DAU + goc, "a" * 64)
+        call(pg, "verify_cutover_customer", self.id, cutover, version(pg, self.id), f"{key}-1", None)
+        call(pg, "verify_cutover", cutover, f"{key}-2", "FAKE-SIGNOFF")
+        call(pg, "activate_cutover", cutover, f"{key}-3", "FAKE-SIGNOFF")
+        call(pg, "activate_cutover_customer", self.id, cutover, version(pg, self.id), f"{key}-4", "FAKE-SIGNOFF")
+        pg.sql(f"INSERT INTO sokhach.baseline_trip_ref VALUES ({cutover},'FAKE-REF','FAKE-REF',NULL)")
+        for thang in (THANG, "2026-11-01"):   # lệnh của "người khác" ở đây chạy dưới tên máy, khóa tháng chặn máy
+            self.lenh("set_month_lock", thang, "false")
+        trips = [{"container": f"FAKE-{n}", "carrier": "FAKE", "date": f"{n + 2:02d}/12/2026", "from": "FAKE-A", "to": "FAKE-B",
+                  "unitPriceVnd": str(1_000_000 * n) if n > so_chuyen // 2 else None, "otherFeeVnd": None, "note": "", "src": "FAKE"}
+                 for n in range(1, so_chuyen + 1)]
+        self.chuyen = self.lenh("paste_trips", THANG, json.dumps(trips))["trip_ids"]
+        if vat:
+            self.lenh("set_customer_vat", json.dumps([{"month": THANG, "onward": True, **vat_set(pg, "row")}]), "true")
+        if cuoc_tau:
+            self.lenh("set_book_fee_columns", json.dumps([self.loai["Cước tàu"]]))
+        self.hang: dict[str, dict] = {f"trip-{i}": {"gia": 1_000_000 * n if n > so_chuyen // 2 else None, "phi": {}}
+                                      for n, i in enumerate(self.chuyen, 1)}
+        self.goc = int(pg.value(f"SELECT id FROM sokhach.legacy_row WHERE customer_id={self.id} AND kind='trip'"))
+        # Khoản phí có sẵn ở dòng sổ gốc cũng làm cột Neo hiện trên màn (cột trống thì trang ẩn).
+        self.lenh("set_trip_fee_type", json.dumps({"legacy_row_id": self.goc}), self.loai["Neo"], PHI_GOC)
+        self.hang[f"legacy-{self.goc}"] = {"gia": GIA_GOC, "phi": {self.loai["Neo"]: PHI_GOC}}
+        self.moc = int(pg.value(f"SELECT coalesce(max(id),0) FROM sokhach.event WHERE customer_id={self.id}"))
+        self.ban = version(pg, self.id)
+        self.su_kien: list[tuple[str, str, int | None, int | None]] = []   # (hàng, ô, trước, sau) phải có trong Lịch sử, không kể thứ tự
+
+    def lenh(self, name: str, *args) -> dict:
+        return call(self.pg, name, self.id, version(self.pg, self.id), f"gia-{next(SERIAL)}", *args)
+
+    def dat(self, hang: str, o: str | int, so: int | None) -> None:
+        """Ghi vào bản tính riêng: người dùng vừa đặt ô này thành `so` (None là xóa trắng) và phải có đúng một sự kiện cho việc đó."""
+        row = self.hang[hang]
+        cu = row["gia"] if o == "gia" else row["phi"].get(o)
+        self.su_kien.append((hang, str(o), cu, so))
+        if o == "gia":
+            row["gia"] = so
+        elif so is None:
+            row["phi"].pop(o, None)
+        else:
+            row["phi"][o] = so
+
+    def ben_ngoai(self, hang: str, name: str, kind: str, *args) -> None:
+        """Người khác xóa hay chuyển chuyến, không qua trang nào: trang chỉ biết khi máy chủ trả lời. Chuyến rời khỏi bảng đang xem."""
+        self.lenh(name, *args)
+        self.hang.pop(hang)
+        self.su_kien.append((kind, "?", None, None))
+
+    def thanh_tien(self, hang: str) -> int | None:
+        row = self.hang[hang]
+        if row["gia"] is None:
+            return None
+        mien = {self.loai["Bảo hiểm"], self.loai["Cước tàu trả hộ"]}
+        chiu = row["gia"] + sum(v for k, v in row["phi"].items() if k not in mien)
+        vat = (abs(chiu) * 8 + 50) // 100 * (1 if chiu >= 0 else -1) if self.vat else 0
+        return row["gia"] + sum(row["phi"].values()) + vat
+
+    def no(self) -> int:
+        return NO_DAU + sum(self.thanh_tien(hang) or 0 for hang in self.hang)
+
+    # ---- So với DB, đọc thẳng bảng và view ----
+    def sai_db(self) -> list[str]:
+        sai, pg = [], self.pg
+        for hang, row in self.hang.items():
+            loai, _, ma = hang.partition("-")
+            cot = "trip_id" if loai == "trip" else "legacy_row_id"
+            gia = pg.value(f"SELECT unit_price_vnd FROM sokhach.trip_price_rev WHERE trip_id={ma} ORDER BY id DESC LIMIT 1") if loai == "trip" \
+                else pg.value(f"SELECT sokhach._legacy_current({ma})->>'unit_price_vnd'")
+            phi = json.loads(pg.value("SELECT coalesce(jsonb_object_agg(fee_type_id,tong),'{}') FROM (SELECT fee_type_id,sum(amount_vnd) tong "
+                                      f"FROM sokhach.trip_fee_line WHERE {cot}={ma} AND voided_by_event IS NULL GROUP BY 1) x"))
+            if (int(gia) if gia else None) != row["gia"]:
+                sai.append(f"DB: giá {hang} là {gia or 'trống'}, phải là {row['gia']}")
+            if {int(k): int(v) for k, v in phi.items()} != row["phi"]:
+                sai.append(f"DB: phụ phí {hang} là {phi}, phải là {row['phi']}")
+            tien = pg.value(f"SELECT amount_vnd FROM sokhach.v_charge_computed WHERE trip_id={ma}") if loai == "trip" else pg.value(
+                f"SELECT (sokhach._legacy_current({ma})->>'counted_vnd')::bigint + coalesce((SELECT vat_vnd FROM sokhach.v_charge_computed WHERE legacy_row_id={ma}),0)")
+            if (int(tien) if tien else None) != self.thanh_tien(hang):
+                sai.append(f"DB: Thành tiền {hang} là {tien or 'trống'}, phải là {self.thanh_tien(hang)}")
+        no = pg.value(f"SELECT end_of_month_vnd FROM sokhach.v_month_chain WHERE customer_id={self.id} AND debt_month='{THANG}'")
+        if int(no or 0) != self.no():
+            sai.append(f"DB: nợ cuối tháng {no}, phải là {self.no()}")
+        try:
+            assert_allocations(pg, self.id)
+        except HarnessError as exc:
+            sai.append(f"DB: {exc}")
+        return sai
+
+    def sai_lich_su(self, nguoi: set[str]) -> list[str]:
+        """Mỗi số đã vào sổ có đúng một sự kiện, của đúng người, số trước → sau đúng; không sự kiện nào thừa; bản sổ tăng đúng số lệnh."""
+        rows = json.loads(self.pg.value("SELECT coalesce(jsonb_agg(jsonb_build_array(kind,actor,\"before\",\"after\") ORDER BY id),'[]') FROM sokhach.event "
+                                        f"WHERE customer_id={self.id} AND id>{self.moc} AND kind<>'reallocation'"))
+        sai, thay = [], []
+        for kind, actor, before, after in rows:
+            if actor not in nguoi:
+                sai.append(f"Lịch sử: người làm lạ {actor}")
+            thay += _doi(kind, before, after)
+        so = lambda ds: sorted(ds, key=repr)  # noqa: E731
+        if so(thay) != so(self.su_kien):
+            thieu, thua = list(self.su_kien), []
+            for item in thay:
+                if item in thieu:
+                    thieu.remove(item)
+                else:
+                    thua.append(item)
+            sai.append(f"Lịch sử: thiếu {thieu}, thừa {thua}")
+        if version(self.pg, self.id) != self.ban + len(self.su_kien):
+            sai.append(f"Bản sổ tăng {version(self.pg, self.id) - self.ban}, phải đúng {len(self.su_kien)}")
+        return sai
+
+    def sai_man(self, man: dict, luc: str) -> list[str]:
+        sai = []
+        for hang, row in self.hang.items():
+            thay = man["hang"].get(hang)
+            if thay is None:
+                sai.append(f"Màn {luc}: không có hàng {hang}")
+                continue
+            for ten, co, phai in (("giá", thay["gia"], row["gia"]), ("Thành tiền", thay["thanhTien"], self.thanh_tien(hang)),
+                                  *((f"phí {k}", v, row["phi"].get(int(k))) for k, v in thay["phi"].items() if k.isdigit())):
+                if co != ("" if phai is None else str(phai)):
+                    sai.append(f"Màn {luc}: {ten} {hang} là {co or 'trống'}, phải là {phai}")
+        phat_sinh = self.no() - NO_DAU
+        if man["thang"] != str(phat_sinh):
+            sai.append(f"Màn {luc}: tổng tháng {man['thang']}, phải là {phat_sinh}")
+        if man["tongNo"] != str(self.no()):
+            sai.append(f"Màn {luc}: tổng còn nợ {man['tongNo']}, phải là {self.no()}")
+        return sai
+
+
+def _so(value) -> int | None:
+    return None if value is None else int(value)
+
+
+def _doi(kind: str, before: dict, after: dict) -> list[tuple[str, str, int | None, int | None]]:
+    """Sự kiện Lịch sử → (hàng, ô, trước, sau). Loại lạ hay hình lạ thì giữ nguyên để lộ ra là thừa."""
+    if kind == "price_edit":
+        return [(f"trip-{after['price']['trip_id']}", "gia", _so(before["price"]["unit_price_vnd"]), _so(after["price"]["unit_price_vnd"]))]
+    if kind == "legacy_edit":
+        cu, moi = before["legacy"], after["legacy"]
+        return [(f"legacy-{moi['legacy_row_id']}", "gia", _so(cu.get("unit_price_vnd")), _so(moi.get("unit_price_vnd")))]
+    if kind in ("set_trip_fee_type", "add_trip_fees", "replace_trip_fee", "void_trip_fee", "rewrite_trip_fees"):
+        ra = []
+        for cu, moi in zip(before["targets"], after["targets"], strict=True):
+            hang = f"trip-{moi['trip_id']}" if moi.get("trip_id") else f"legacy-{moi['legacy_row_id']}"
+            tong = [{}, {}]
+            for n, ben in enumerate((cu, moi)):
+                for line in ben["fee_lines"]:
+                    tong[n][int(line["fee_type_id"])] = tong[n].get(int(line["fee_type_id"]), 0) + int(line["amount_vnd"])
+            ra += [(hang, str(k), tong[0].get(k), tong[1].get(k)) for k in sorted({*tong[0], *tong[1]}) if tong[0].get(k) != tong[1].get(k)]
+        return ra
+    return [(kind, "?", None, None)]
+
+
+# ---- Trang ----
+class Tay:
+    """Tiến trình Node giữ trình duyệt; mỗi lệnh một dòng JSON đi, một dòng về."""
+
+    def __init__(self) -> None:
+        self.proc = subprocess.Popen(["node", str(ROOT / "scripts" / "nhap-lieu-trang-that.js")], cwd=ROOT, text=True, encoding="utf-8",
+                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+
+    def __call__(self, lenh: str, may: str = "A", **tham_so) -> dict:
+        assert self.proc.stdin is not None and self.proc.stdout is not None
+        self.proc.stdin.write(json.dumps({"lenh": lenh, "may": may, **tham_so}) + "\n")
+        self.proc.stdin.flush()
+        line = self.proc.stdout.readline()
+        require(bool(line), "tiến trình trình duyệt đã dừng")
+        ket = json.loads(line)
+        require("ok" in ket, f"trang, lệnh {lenh}: {ket.get('loi')}")
+        return ket["ok"]
+
+    def dong(self) -> None:
+        assert self.proc.stdin is not None
+        self.proc.stdin.close()
+        try:
+            self.proc.wait(timeout=20)
+        except subprocess.TimeoutExpired:
+            self.proc.kill()
+
+
+NGUOI = {"A": "nhap-a@fake.test", "B": "nhap-b@fake.test"}
+
+
+@contextmanager
+def may_chu(pg: Pg, vai: str):
+    """API thật, mỗi người một cổng (chế độ dev chỉ có một người mỗi máy chủ); chung bộ nhớ đọc và người đang xem như một tiến trình thật."""
+    pg.sql("CREATE ROLE v7_app LOGIN IN ROLE sokhach_app")
+    db, servers, goc = Psql(pg.name, DATABASE, vai), [], {}
+    try:
+        for ten, nguoi in NGUOI.items():
+            handler = type(f"Handler{ten}", (api.Handler,), {"runner": db, "default_actor": nguoi, "dev_actor_mode": True})
+            server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+            handler.port = server.server_address[1]
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            servers.append(server)
+            goc[ten] = f"http://127.0.0.1:{handler.port}"
+        yield goc
+    finally:
+        for server in servers:
+            server.shutdown()
+            server.server_close()
+
+
+def o_gia(hang: str) -> str:
+    return f'tr[data-row="{hang}"] td[data-field="unit_price_vnd"]'
+
+
+def o_phi(hang: str, loai: int) -> str:
+    return f'tr[data-row="{hang}"] td.fee.own[data-fee-type="{loai}"]'
+
+
+def go_cot(so_lieu: list[int]) -> list[dict]:
+    """Gõ liền nhau xuống một cột: số, Enter, số, Enter…"""
+    return [buoc for so in so_lieu for buoc in ({"chu": str(so)}, {"phim": "Enter"})]
+
+
+class Ca:
+    """Những gì một ca cần: sổ mới, máy A (và B khi ca mở), và phép so cuối ca."""
+
+    def __init__(self, pg: Pg, tay: Tay, goc: dict[str, str], loi: bool):
+        self.pg, self.tay, self.goc, self.loi = pg, tay, goc, loi
+        self.so: So = So(pg)
+        self.lenh: dict[str, list[dict]] = {"A": [], "B": []}
+        self.sai: list[str] = []   # thấy sai giữa ca: giữ lại kể cả khi bước sau không làm tiếp được
+        self.mo("A")
+
+    def mo(self, may: str) -> None:
+        self.tay("mo", may, goc=self.goc[may], so=self.so.id, thang=THANG[:7], loi=self.loi)
+
+    def go(self, chuoi: list[dict], may: str = "A", nhip: int = 0) -> None:
+        self.tay("go", may, chuoi=chuoi, nhip=nhip)
+
+    def gui(self, may: str = "A") -> list[dict]:
+        ket = self.tay("lenh", may)
+        require(not ket["loiJs"], f"lỗi JS trên trang: {ket['loiJs']}")
+        self.lenh[may] += ket["lenh"]
+        return ket["lenh"]
+
+    def xong(self, *mays: str) -> list[str]:
+        """Máy đã yên: so màn, DB, Lịch sử; tải lại rồi so màn lần nữa."""
+        sai = []
+        for may in mays or ("A",):
+            self.tay("yen", may)
+            sai += self.so.sai_man(self.tay("man", may), f"{may} vừa yên")
+            self.gui(may)
+        sai += self.so.sai_db() + self.so.sai_lich_su({f"dev:{nguoi}" for nguoi in NGUOI.values()})
+        if self.loi:
+            sai += [f"lệnh {x['duong']} không có số đã thấy (saw)" for may in self.lenh.values() for x in may if "saw" not in x["than"]]
+        for may in mays or ("A",):
+            self.mo(may)
+            sai += self.so.sai_man(self.tay("man", may), f"{may} sau khi tải lại")
+        return sai
+
+
+# ---- Các ca. Mỗi ca ghi "Đỏ khi": lỗi mà ca đó bắt. ----
+def go_gia(ca: Ca) -> list[str]:
+    """Đỏ khi: gõ nhanh cột giá làm một số vào nhầm chuyến, mất, ghi hai lần, hoặc Thành tiền/nợ/Lịch sử không theo."""
+    hang = [f"trip-{i}" for i in ca.so.chuyen]
+    gia = [3_100_007 + 10_001 * n for n in range(len(hang))]   # số lẻ để VAT phải làm tròn
+    ca.go([{"bam": o_gia(hang[0])}, *go_cot(gia)])
+    for h, so in zip(hang, gia, strict=True):
+        ca.so.dat(h, "gia", so)
+    return ca.xong()
+
+
+def go_phi(ca: Ca) -> list[str]:
+    """Đỏ khi: số gõ nhanh ở cột phí vào nhầm chuyến hay nhầm loại, hoặc đổi một khoản có sẵn thành cộng thêm."""
+    loai, hang = ca.so.loai["Neo"], [f"trip-{i}" for i in ca.so.chuyen[3:]]
+    ca.go([{"bam": o_phi(hang[0], loai)}, *go_cot([120_000, 130_000, 140_000])])
+    for h, so in zip(hang, (120_000, 130_000, 140_000), strict=True):
+        ca.so.dat(h, loai, so)
+    ca.tay("yen")
+    ca.go([{"bam": o_phi(hang[1], loai)}, *go_cot([99_000])])
+    ca.so.dat(hang[1], loai, 99_000)
+    return ca.xong()
+
+
+def mang_cham(ca: Ca) -> list[str]:
+    """Đỏ khi: trả lời về chậm, sổ vẽ lại giữa lúc gõ mà số đang gõ bị cắt, sang chuyến khác hay mất."""
+    hang = [f"trip-{i}" for i in ca.so.chuyen]
+    gia = [4_200_000 + 10_000 * n for n in range(len(hang))]
+    ca.tay("mang", kieu=[{"kieu": "cham", "ms": 700}] * len(hang))
+    ca.go([{"bam": o_gia(hang[0])}, *go_cot(gia)], nhip=60)
+    for h, so in zip(hang, gia, strict=True):
+        ca.so.dat(h, "gia", so)
+    return ca.xong()
+
+
+def mat_tra_loi(ca: Ca) -> list[str]:
+    """Đỏ khi: máy chủ đã ghi mà trả lời mất, bấm Thử lại ghi thêm lần nữa; hoặc các số gõ sau bị mất."""
+    hang = [f"trip-{i}" for i in ca.so.chuyen[:3]]
+    ca.tay("mang", kieu=[{"kieu": "thuong"}, {"kieu": "mat-tra-loi"}])
+    ca.go([{"bam": o_gia(hang[0])}, *go_cot([5_100_000, 5_200_000, 5_300_000])])
+    ca.tay("cho", chu="Thử lại")
+    truoc = ca.gui()
+    require([x["than"].get("unit_price_vnd") for x in truoc] == ["5100000", "5200000"], f"gửi tiếp khi chưa biết kết quả: {truoc}")
+    ca.go([{"bam": 'button:has-text("Thử lại")'}])
+    for h, so in zip(hang, (5_100_000, 5_200_000, 5_300_000), strict=True):
+        ca.so.dat(h, "gia", so)
+    sai = ca.xong()
+    lai = ca.lenh["A"][2]
+    if lai["than"] != truoc[1]["than"]:
+        sai.append("lệnh gửi lại khác thân hay khác khóa với lệnh mất trả lời")
+    return sai
+
+
+def dong_goc(ca: Ca) -> list[str]:
+    """Đỏ khi: dòng sổ gốc đổi giá mà Thành tiền (gồm VAT) hay nợ không theo, hoặc mất khoản phí chép từ Sheet."""
+    hang = f"legacy-{ca.so.goc}"
+    ca.go([{"bam": o_gia(hang)}, *go_cot([4_400_000])])
+    ca.so.dat(hang, "gia", 4_400_000)
+    return ca.xong()
+
+
+def dong_nghiep_o_khac(ca: Ca) -> list[str]:
+    """Đỏ khi: đồng nghiệp sửa ô khác, sổ vẽ lại giữa lúc mình gõ, mà số của mình đi lạc; hoặc ai đó đè lên ai."""
+    a, b = [f"trip-{i}" for i in ca.so.chuyen[:3]], f"trip-{ca.so.chuyen[5]}"
+    ca.mo("B")
+    ca.go([{"bam": o_gia(a[0])}, {"chu": "61"}])
+    ca.go([{"bam": o_gia(b)}, *go_cot([6_900_000])], may="B")
+    ca.tay("yen", "B")
+    ca.so.dat(b, "gia", 6_900_000)
+    ca.go([{"cho": 1500}, {"chu": "00000"}, {"phim": "Enter"}, *go_cot([6_200_000, 6_300_000])])
+    for h, so in zip(a, (6_100_000, 6_200_000, 6_300_000), strict=True):
+        ca.so.dat(h, "gia", so)
+    return ca.xong("A", "B")
+
+
+def dong_goc_nhanh(ca: Ca) -> list[str]:
+    """Đỏ khi: giá rồi phí gõ liền trên cùng dòng sổ gốc, lệnh sau mang Thành tiền cũ nên bị từ chối vô cớ hay tính sai."""
+    hang, loai = f"legacy-{ca.so.goc}", ca.so.loai["Neo"]
+    ca.tay("mang", kieu=[{"kieu": "cham", "ms": 500}] * 2)
+    ca.go([{"bam": o_gia(hang)}, {"chu": "4500000"}, {"phim": "Tab"}, {"chu": "260000"}, {"phim": "Enter"}])
+    ca.so.dat(hang, "gia", 4_500_000)
+    ca.so.dat(hang, loai, 260_000)
+    return ca.xong()
+
+
+# ---- Chỉ lõi mới: quyết định (11), (12) của NHAP-LIEU-01. Đường đang chạy dừng cả hàng đợi nên các ca này đỏ ở đó. ----
+def _dang_go(ca: Ca, giua) -> list[str]:
+    """Ba giá liền nhau; `giua` xảy ra sau khi số thứ hai đã có hai chữ số. Trả ba hàng đầu."""
+    hang = [f"trip-{i}" for i in ca.so.chuyen[:3]]
+    ca.go([{"bam": o_gia(hang[0])}, *go_cot([7_100_000]), {"chu": "72"}])
+    giua(hang[1])
+    ca.go([{"chu": "00000"}, {"phim": "Enter"}, *go_cot([7_300_000])])
+    for h, so in ((hang[0], 7_100_000), (hang[2], 7_300_000)):
+        ca.so.dat(h, "gia", so)
+    return hang
+
+
+def _thay(ca: Ca, *cau: str) -> list[str]:
+    chu = ca.tay("man")["chu"]
+    return [f"Màn không có chữ {c!r}" for c in cau if c not in chu]
+
+
+def xung_dot(ca: Ca) -> list[str]:
+    """Đỏ khi: số đồng nghiệp bị đè; ô khác không được lưu đúng một lần; số của mình mất hay tự gửi lại; việc ở ô khác làm mất
+    cảnh báo; hoặc "Ghi số của tôi" không so lại với số đồng nghiệp đang hiện."""
+    ca.mo("B")
+
+    def b_go(hang: str) -> None:
+        ca.go([{"bam": o_gia(hang)}, *go_cot([6_666_000])], may="B")
+        ca.tay("yen", "B")
+        ca.so.dat(hang, "gia", 6_666_000)
+
+    hang = _dang_go(ca, b_go)
+    ca.tay("yen")
+    ca.sai += ca.so.sai_db() + _thay(ca, "7.200.000", "6.666.000", "chưa lưu", "Ghi số của tôi", "Giữ số đang có")
+    gui = [x for x in ca.gui() if x["than"].get("unit_price_vnd") == "7200000"]
+    if [(x["ma"], x["than"].get("saw", {}).get("state")) for x in gui] != [(409, "null")]:
+        ca.sai.append(f"lệnh ở ô xung đột phải gửi đúng một lần, so với ô trống lúc bắt đầu gõ: {gui}")
+    # Việc khác về sau (của đồng nghiệp và của mình) không được xóa cảnh báo hay làm số tự gửi lại.
+    ca.go([{"bam": o_gia(f"trip-{ca.so.chuyen[4]}")}, *go_cot([5_550_000])], may="B")
+    ca.so.dat(f"trip-{ca.so.chuyen[4]}", "gia", 5_550_000)
+    ca.go([{"bam": o_gia(f"trip-{ca.so.chuyen[3]}")}, *go_cot([4_440_000])])
+    ca.so.dat(f"trip-{ca.so.chuyen[3]}", "gia", 4_440_000)
+    ca.tay("yen", "B")
+    ca.tay("yen")
+    ca.sai += ca.so.sai_db() + _thay(ca, "7.200.000", "6.666.000", "chưa lưu")
+    ca.go([{"bam": 'button:has-text("Ghi số của tôi")'}])
+    ca.so.dat(hang[1], "gia", 7_200_000)
+    return ca.xong("A", "B")
+
+
+def _ve_khay(ca: Ca, *ben_ngoai) -> list[str]:
+    name, kind, *args = ben_ngoai
+    _dang_go(ca, lambda hang: ca.so.ben_ngoai(hang, name, kind, hang.partition("-")[2], *args))
+    ca.tay("yen")
+    ca.sai += ca.so.sai_db() + _thay(ca, "Chưa vào ô nào", "7.200.000")
+    dich = f"trip-{ca.so.chuyen[3]}"
+    ca.go([{"bam": o_gia(dich)}, {"bam": 'button:has-text("7.200.000")'}, {"phim": "Enter"}])
+    ca.so.dat(dich, "gia", 7_200_000)
+    return ca.xong()
+
+
+def chuyen_bi_xoa(ca: Ca) -> list[str]:
+    """Đỏ khi: chuyến bị xóa lúc đang gõ mà số mất, nhảy sang chuyến kế, làm các số khác dừng, hoặc không chọn lại ô được."""
+    return _ve_khay(ca, "delete_trip", "trip_delete")
+
+
+def chuyen_sang_thang(ca: Ca) -> list[str]:
+    """Đỏ khi: như trên, với chuyến vừa bị chuyển sang tháng khác: số gõ ở tháng cũ không được vào tháng mới."""
+    return _ve_khay(ca, "edit_trip_info", "trip_edit", "event_date", "2026-11-05")
+
+
+def mat_quyen(ca: Ca) -> list[str]:
+    """Đỏ khi: mất quyền giữa chừng mà trang gửi tiếp các số sau, mất số nào, hoặc Gửi tiếp ghi sai chỗ hay ghi hai lần."""
+    hang = [f"trip-{i}" for i in ca.so.chuyen[:3]]
+    ca.tay("mang", kieu=[{"kieu": "thuong"}, {"kieu": "tu-choi", "ma": 403, "loi": "LOGIN_NOT_ALLOWED"}])
+    ca.go([{"bam": o_gia(hang[0])}, *go_cot([8_100_000, 8_200_000, 8_300_000])])
+    ca.tay("yen")
+    ca.sai += _thay(ca, "Gửi tiếp", "chưa lưu")
+    if [x["ma"] for x in ca.gui()] != [200, 403]:
+        ca.sai.append(f"phải dừng sau lệnh bị từ chối: {ca.lenh['A']}")
+    ca.go([{"bam": 'button:has-text("Gửi tiếp")'}])
+    for h, so in zip(hang, (8_100_000, 8_200_000, 8_300_000), strict=True):
+        ca.so.dat(h, "gia", so)
+    return ca.xong()
+
+
+CA = {"go-gia": go_gia, "go-phi": go_phi, "mang-cham": mang_cham, "mat-tra-loi": mat_tra_loi, "dong-goc": dong_goc,
+      "dong-goc-nhanh": dong_goc_nhanh}
+CA_LOI_MOI = {"dong-nghiep-o-khac": dong_nghiep_o_khac, "xung-dot": xung_dot, "chuyen-bi-xoa": chuyen_bi_xoa, "chuyen-sang-thang": chuyen_sang_thang, "mat-quyen": mat_quyen}
+
+
+def main() -> int:
+    for stream in (sys.stdout, sys.stderr):  # Windows chuyển hướng ra file thì mặc định cp1252
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure:
+            reconfigure(encoding="utf-8", errors="backslashreplace")
+    ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    ap.add_argument("--loi", action="store_true", help="bật đường nhập liệu mới (?nhap-loi=1)")
+    ap.add_argument("--ca", help="chỉ các ca này, cách nhau bằng dấu phẩy")
+    ap.add_argument("--vai", default="v7_app", help="role của API; chỉ đổi khi thử trên PostgreSQL 17, bản này từ chối trigger hoãn của v7_app")
+    ap.add_argument("--report", type=Path, help="ghi báo cáo JSON")
+    ap.add_argument("--anh", type=Path, help="thư mục lưu ảnh màn của ca đỏ")
+    args = ap.parse_args()
+    moi = CA | CA_LOI_MOI
+    chon = args.ca.split(",") if args.ca else list(moi if args.loi else CA)
+    if la := [ten for ten in chon if ten not in moi]:
+        ap.error(f"không có ca {la}; các ca: {', '.join(moi)}")
+    report: dict = {"image": IMAGE, "duong": "lõi mới" if args.loi else "đường đang chạy", "vai": args.vai, "ca": {}, "result": "fail", "cleanup": "not_started"}
+    started = time.monotonic()
+    try:
+        with disposable_database(report) as pg, may_chu(pg, args.vai) as goc:
+            tay = Tay()
+            try:
+                for ten in chon:
+                    luc = time.monotonic()
+                    ca = Ca(pg, tay, goc, args.loi)
+                    try:
+                        sai = moi[ten](ca)
+                    except (HarnessError, KeyError, IndexError) as exc:   # trang không làm như ca mong đợi: ca này đỏ, ca sau vẫn chạy
+                        sai = [f"{type(exc).__name__}: {str(exc)[-1500:]}"]
+                    sai = ca.sai + sai
+                    if sai and args.anh:
+                        args.anh.mkdir(parents=True, exist_ok=True)
+                        tay("anh", file=str((args.anh / f"{ten}.png").resolve()))
+                    report["ca"][ten] = {"sai": sai, "giay": round(time.monotonic() - luc, 1)}
+                    print(f"{'HỎNG' if sai else 'ĐẠT '} {ten} ({report['ca'][ten]['giay']} giây)", *(f"     - {x}" for x in sai), sep="\n", file=sys.stderr, flush=True)
+            finally:
+                tay.dong()
+        if all(not ca["sai"] for ca in report["ca"].values()):
+            report["result"] = "pass"
+    except (HarnessError, OSError, ValueError, KeyError) as exc:
+        report["error"] = f"{type(exc).__name__}: {str(exc)[-3000:]}"
+    report["seconds"] = round(time.monotonic() - started, 1)
+    if args.report:
+        args.report.parent.mkdir(parents=True, exist_ok=True)
+        args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    return int(report["result"] != "pass" or report["cleanup"] != "verified_and_removed")
+
+
+if __name__ == "__main__":
+    sys.exit(main())
