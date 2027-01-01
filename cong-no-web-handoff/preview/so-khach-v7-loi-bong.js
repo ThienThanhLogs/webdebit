@@ -97,7 +97,7 @@ window.SoKhachV7LoiBong = (() => {
     for (const old of data.legacy_rows ?? []) {
       const row = `legacy:${old.id}`, cur = old.current ?? {};
       dat(row, 'price', cur.unit_price_vnd); dat(row, 'date', cur.event_date); dat(row, 'fee:domestic', old.domestic_vnd);
-      dat(row, 'counted', cur.counted_vnd); phi(row, old.fee_lines);
+      dat(row, 'counted', trang.model.legacyShown(cur.counted_vnd, old)); phi(row, old.fee_lines);
     }
     const order = new Set([...trang.root.querySelectorAll('tr[data-row]')].map(tr => tr.dataset.row).filter(row => HANG.test(row)));
     // Tháng của mọi dòng còn trong sổ, kể cả đang không hiện: đổi tháng trên màn không phải là chuyến bị xóa.

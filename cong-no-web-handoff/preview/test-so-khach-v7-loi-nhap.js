@@ -1041,6 +1041,95 @@ test("mất quyền sau khi mất trả lời: lệnh vẫn là chưa rõ, chỉ
   assert.equal(loi.on.retry().id, m.id);
 });
 
+test("ô Nội địa trống là 'null' như đơn giá, không phải 'missing' như phụ phí", () => {
+  const loi = moi();
+  go(loi, O("trip:1", "fee:domestic"), "7");
+  loi.on.enter();
+  assert.deepEqual(loi.pump().saw, { state: "null", month: T });
+});
+
+test("ghi chú của khoản đi cùng lệnh thêm và lệnh sửa khoản, còn nguyên khi gửi lại, bị từ chối rồi ghi số của tôi", () => {
+  const may = new Map([["trip:1|line:9", "200"], ["trip:1|fee:4", "200"]]), loi = moi({ cells: [...may] });
+  loi.on.add("trip:1", 4, "70", { note: "bốc thêm", saw: { state: "value", vnd: "150" } });
+  const them = loi.pump();
+  assert.deepEqual([them.note, them.saw], ["bốc thêm", { state: "value", vnd: "150", month: T }], "số đã thấy do khung chụp thắng số lõi đang có");
+  loi.on.reply(them.id, { lost: true });
+  assert.deepEqual(loi.on.retry(), them);
+  loi.on.reply(them.id, { ok: false, code: "CELL_CHANGED" });
+  assert.equal(loi.s.notices[0].note, "bốc thêm");
+  loi.on.snapshot(6, new Map(may), BA);
+  loi.on.mine(them.id);
+  const lai = loi.pump();
+  assert.deepEqual([lai.op, lai.value, lai.note], ["add", "70", "bốc thêm"]);
+  loi.on.reply(lai.id, { ok: true, version: 7 });
+  loi.on.click(O("trip:1", "line:9"));
+  loi.on.input("300", { note: "sửa ghi chú" });
+  loi.on.enter();
+  const sua = loi.pump();
+  assert.deepEqual([sua.op, sua.value, sua.note], ["set", "300", "sửa ghi chú"]);
+});
+
+test("chỉ đổi ghi chú của khoản cũng là một lệnh; ô không phải khoản thì lệnh không mang ghi chú", () => {
+  const loi = moi({ cells: [["trip:1|line:9", "200"]] });
+  loi.on.click(O("trip:1", "line:9"));
+  loi.on.input("200", { note: "ghi chú mới" });
+  loi.on.enter();
+  assert.deepEqual([loi.pump().note], ["ghi chú mới"]);
+  const gia = moi();
+  gia.on.click(O("trip:2"));
+  gia.on.input("5", { note: "không dùng" });
+  gia.on.enter();
+  assert.equal("note" in gia.pump(), false);
+});
+
+test("ghi chú theo số vào khay khi chuyến mất, rồi theo số vào khoản được chọn", () => {
+  const loi = moi({ cells: [["trip:2|line:9", "200"], ["trip:1|line:8", "100"]] });
+  loi.on.add("trip:2", 4, "70", { note: "bốc thêm" });
+  loi.on.snapshot(6, new Map([["trip:1|line:8", "100"]]), ["trip:1", "trip:3"]);
+  assert.equal(loi.s.notices[0].note, "bốc thêm");
+  loi.on.click(O("trip:1", "line:8"));
+  loi.on.pick("70");
+  loi.on.enter();
+  assert.deepEqual([loi.pump().note], ["bốc thêm"]);
+});
+
+const doiNgayXong = ({ hoi, sau = "2026-12-31", thang = "2026-12" } = {}) => {
+  const loi = moi({ cells: [["trip:1|date", "2027-01-05"]], hoi });
+  loi.on.click(O("trip:1", "date"));
+  loi.on.input(sau);
+  loi.on.enter();
+  loi.on.answer(true);
+  const doi = loi.pump();
+  loi.on.reply(doi.id, { ok: true, version: 6 });
+  loi.on.snapshot(6, new Map([["trip:1|date", sau]]), ["trip:1", "trip:2", "trip:3"], new Map([...thangCua(BA), ["trip:1", thang]]));
+  return loi;
+};
+
+test("hoàn tác đổi ngày: lệnh move về ngày cũ, số đã thấy là ngày và tháng lệnh gốc để lại, không hỏi lại", () => {
+  const loi = doiNgayXong();
+  // Đồng nghiệp đổi tiếp ngày đó: hoàn tác vẫn nói đúng số lệnh gốc để lại, để máy chủ chặn.
+  loi.on.snapshot(7, new Map([["trip:1|date", "2026-12-20"]]), ["trip:1", "trip:2", "trip:3"], new Map([...thangCua(BA), ["trip:1", "2026-12"]]));
+  assert.equal(loi.on.undo(O("trip:1", "date")), true);
+  const m = loi.pump();
+  assert.deepEqual([m.op, m.source, m.value, m.saw], ["move", "undo", "2027-01-05", { state: "value", text: "2026-12-31", month: "2026-12" }]);
+  assert.equal(loi.on.undo(O("trip:1", "date")), false, "đang hoàn tác thì không xếp thêm");
+  loi.on.reply(m.id, { ok: true, version: 8 });
+  assert.equal(loi.on.undo(O("trip:1", "date")), false, "hoàn tác xong là hết, không có gì để hoàn tác nữa");
+});
+
+test("hoàn tác: chưa đổi gì, hay lệnh đổi chưa xong, thì không có gì để làm; bị từ chối thì còn bấm lại được", () => {
+  const loi = moi({ cells: [["trip:1|date", "2027-01-05"]] });
+  assert.equal(loi.on.undo(O("trip:1", "date")), false);
+  loi.on.click(O("trip:1", "date"));
+  loi.on.input("2027-01-09");
+  loi.on.enter();
+  assert.equal(loi.on.undo(O("trip:1", "date")), false, "lệnh đổi còn trong hàng đợi");
+  const xong = doiNgayXong();
+  xong.on.undo(O("trip:1", "date"));
+  xong.on.reply(xong.pump().id, { ok: false, code: "MONTH_LOCKED" });
+  assert.equal(xong.on.undo(O("trip:1", "date")), true);
+});
+
 test("dòng sổ gốc: Thành tiền đã thấy khác số ngay trước lệnh vừa lưu thì để nguyên cho máy chủ xét", () => {
   const { loi } = soGoc();
   go(loi, O("legacy:9"), "2000");
