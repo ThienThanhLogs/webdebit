@@ -98,7 +98,7 @@
     const clear = questionOf(item);
     return { clear, same: clear?.seen === item.seen, amount: item.amount };
   }
-  const feeWaits = () => [...waiting.values()].map(({ target, type, count, amount }) => ({ row: target.replace(':', '-'), type, count, amount }));
+  const feeWaits = () => ctx.loiPhiCho?.() ?? [...waiting.values()].map(({ target, type, count, amount }) => ({ row: target.replace(':', '-'), type, count, amount }));
 
   // Sau mỗi lần vẽ: khoản vừa bị người khác đổi, dòng thành chờ kiểm, hay cột vừa bị bỏ thì thôi chờ. Người dùng trả lời cho số cũ, không phải số mới.
   function feeWaitAfterRender() {

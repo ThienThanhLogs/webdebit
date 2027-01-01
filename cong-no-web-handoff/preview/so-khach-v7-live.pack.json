@@ -38,6 +38,7 @@
     "so-khach-v7-loi-nhap.js",
     "so-khach-v7-loi-gui.js",
     "so-khach-v7-loi-bong.js",
+    "so-khach-v7-loi-dom.js",
     "sheet-refresh.js",
     "so-khach-v7-ctx.js",
     "so-khach-v7-lich-su-cau.js",

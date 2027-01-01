@@ -173,8 +173,8 @@ const TINH_HUONG = [
     await chenChuyen(moi);
     await page.keyboard.type('46000000'); await gia(page, 11).click(); await dau(page);
   }],
+  ['gõ lại đúng phí đang có: cả hai đường đều không gửi', {}, async ({ page }) => { await goVao(page, phi(page, 11), '200000'); await bam(page, 'Enter'); }, ['200000']],
   // Từ đây là các chỗ lệch thật.
-  ['gõ lại đúng phí đang có: chỉ lõi gửi', { loiThua: 1 }, async ({ page }) => { await goVao(page, phi(page, 11), '200000'); await bam(page, 'Enter'); }, ['200000']],
   ['ngày sang tháng khác rồi giữ ngày cũ: lõi đã gửi trước câu hỏi', { loiThua: 1 }, async ({ page }) => {
     await goVao(page, tripCell(page, 'event_date'), '10/08/2026'); await bam(page, 'Enter');
     await page.locator('.move-no').click();

@@ -8,7 +8,7 @@
  * Trường ctx đọc/ghi: so-khach-v7-ctx.js. */
 (window.SoKhachV7LiveParts ??= {}).held = ctx => {
   'use strict';
-  const { root, api, model, escape, fmt, monthKey, columns, showNotice } = ctx;
+  const { root, api, model, escape, fmt, monthKey, columns, showNotice, nhapLoi } = ctx;
   const Move = SoKhachV7ConTro, Rule = SoKhachV7GiaLa;
   const held = new Map();     // khóa dòng ("trip-11") → { value, name, html, label }; html, label: ô theo sổ, để trả lại khi bỏ số chờ
   let extra = [];             // số gõ ở chỗ sổ không nhận được: { month, row (null: ở ô dừng), col, value, end (ở ô dừng vì hết chuyến) }
@@ -101,7 +101,8 @@
   }
   // Bảng lúc này, cho luật con trỏ. Đọc các hàng là đọc cả sổ trên màn, nên chỉ đọc khi luật cần tới.
   const sheet = () => { let list = null; return { get rows() { return list ??= rows(); }, todo: todo(), kindOf }; };
-  const cursorHolds = row => Move.holds(cursor, shownMonth(), row);   // đang lọc thì chưa được ẩn hàng này (so-khach-v7-kieu-bang-ui.js)
+  // Đang lọc thì chưa được ẩn hàng này (so-khach-v7-kieu-bang-ui.js).
+  const cursorHolds = row => ctx.loiGiu?.(shownMonth(), row) || Move.holds(cursor, shownMonth(), row);
 
   // Con trỏ vừa tới một chỗ (null: ra khỏi bảng). from: ô vừa rời mới được gõ một số; rời nó không phải bằng Enter hay Tab thì tính như đã Enter trước.
   function stand(to, how, from) {
@@ -215,12 +216,18 @@
       : { no: 'Giữ nguyên', yes: 'Đồng ý', how: 'Enter để sửa số, mũi tên phải rồi Enter để đồng ý.' };
     return clear && { text: clear.text, more: clear.more, ...words, fix: () => { shut(); ctx.feeUnhold(cell); goBack(cell); }, agree: acceptFee };
   }
-  function askPrice(cell, key) {
-    const { value } = held.get(key), item = find(ctx.snapshot, key), now = priceOf(item);
+  // Lời hỏi của một giá chờ ở dòng `key`; so-khach-v7-loi-dom.js dùng chung.
+  function priceWords(key, value) {
+    const item = find(ctx.snapshot, key), now = priceOf(item);
     if (!item) return null;
     const odd = Rule.oddAt(ctx.snapshot, item.kind, item.id, value), loose = isLoose(item);
     const text = loose && !odd ? `Giá ${fmt(value)} đ?` : Rule.question(value, odd), more = now ? `Sổ đang có ${fmt(now)} đ` : loose ? 'Dòng phí lẻ, không phải chuyến' : '';
-    return { text, more, now, how: 'Enter để sửa, mũi tên phải rồi Enter để vẫn ghi.', fix: () => { cell.focus({ preventScroll: true }); cell.click(); }, agree: accept };
+    return { text, more, how: 'Enter để sửa, mũi tên phải rồi Enter để vẫn ghi.' };
+  }
+  const priceMustAsk = (key, value) => { const item = find(ctx.snapshot, key); return Boolean(item) && (isLoose(item) || Boolean(Rule.oddAt(ctx.snapshot, item.kind, item.id, value))); };
+  function askPrice(cell, key) {
+    const words = priceWords(key, held.get(key).value);
+    return words && { ...words, now: priceOf(find(ctx.snapshot, key)), fix: () => { cell.focus({ preventScroll: true }); cell.click(); }, agree: accept };
   }
   function shut() {
     if (!ask) return;
@@ -281,6 +288,7 @@
     for (const text of target.texts.slice(1)) if (cut()) said.lastChild.data = text;
   }) : null;
   function paintFoot() {
+    if (nhapLoi) return;   // dòng tổng là của so-khach-v7-loi-dom.js
     const box = card(), note = box?.querySelector('.subtotal-note');
     if (!note) return;
     const month = shownMonth(), list = [...extra, ...typing ? [typing] : []].filter(item => item.month === month), said = list.length ? sentence(list) : null;
@@ -483,7 +491,8 @@
     if (!cursor.at) cursor = { ...cursor, at: stopOf(shownMonth()) };   // đang ở ngoài bảng: như đứng ở ô dừng, nên nút dẫn sang tháng khác thì vẫn nhớ chỗ đang gõ dở
     if (shown.length) go(shown[(shown.findIndex(place => Move.same(place, cursor.at)) + 1) % shown.length], 'back');
   }
-  if (typeof root.querySelectorAll === 'function') {
+  // Đường mới bật (?nhap-loi=1) thì các ô số không nghe ở đây nữa: mỗi ô chỉ một đường ghi. Ô chữ vẫn xuống hàng bằng enterFrom, arrowFrom.
+  if (!nhapLoi && typeof root.querySelectorAll === 'function') {
     document.addEventListener('pointerdown', () => { press += 1; begin('back'); }, true);
     document.addEventListener('keydown', event => begin(event.key !== 'Tab' ? 'back' : event.shiftKey ? 'up' : 'on', event.key), true);
     document.addEventListener('input', event => typed[event.inputType === 'historyUndo' ? 'delete' : 'add'](event.target), true);
@@ -499,7 +508,7 @@
   }
 
   // ---- cho phần khác ----
-  const heldPrices = data => [...held].flatMap(([key, { value }]) => { const item = find(data, key); return item ? [{ key, month: monthKey(item.row.month), value }] : []; });
+  const heldPrices = data => ctx.loiCho?.() ?? [...held].flatMap(([key, { value }]) => { const item = find(data, key); return item ? [{ key, month: monthKey(item.row.month), value }] : []; });
   const heldValue = cell => held.get(keyOf(cell))?.value ?? null;
   // Chép: số của sổ ở một ô giá hay ô phí có số chưa ghi, liền không dấu chấm.
   const heldText = cell => { const item = find(ctx.snapshot, keyOf(cell)); return cell.matches('.fee-held') ? String(model.feeOf(item.row, Number(cell.dataset.feeType)) ?? '') : priceOf(item); };
@@ -534,9 +543,9 @@
   }
   // Đang gõ dở một số ở chỗ sổ không nhận: sổ chưa được vẽ lại. Chuyến vừa hết chờ kiểm hay dòng vừa có giá thì ô đó gõ được, vẽ giữa chừng là
   // con số bị cắt đôi: phần đầu ở dòng tổng, phần đuôi vào sổ như một số khác.
-  const midNumber = () => typing !== null;
+  const midNumber = () => typing !== null || ctx.loiDoDang?.() === true;
   const typedIn = input => typed.has(input);
   const waitChanged = () => paintFoot();   // số ô phí đang chờ vừa đổi
   ctx.leaveChecks.push(() => held.size > 0 || extra.length > 0 || midNumber());
-  Object.assign(ctx, { keepPrice, priceSaved, numberPlaced, midNumber, heldPaste, typedIn, heldValue, heldClick, heldPrices, heldText, cursorHolds, enterFrom, arrowFrom, clearStop, heldDraw, heldAfterRender, waitChanged });
+  Object.assign(ctx, { loiHang: rows, hoiGia: priceWords, giaPhaiHoi: priceMustAsk, keepPrice, priceSaved, numberPlaced, midNumber, heldPaste, typedIn, heldValue, heldClick, heldPrices, heldText, cursorHolds, enterFrom, arrowFrom, clearStop, heldDraw, heldAfterRender, waitChanged });
 };
