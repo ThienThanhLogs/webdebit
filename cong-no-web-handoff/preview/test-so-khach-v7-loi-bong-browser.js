@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { build } = require('../../scripts/build-so-khach-pack.js');
-const { withPage, posts, settled, tripCell, legacyCell } = require('./so-khach-v7-browser-world');
+const { withPage, posts, settled, tripCell, legacyCell, nhapLoi } = require('./so-khach-v7-browser-world');
 
 const BONG = 'so-khach-v7-loi-bong.js';
 const doc = name => fs.readFileSync(path.join(__dirname, name), 'utf8').replace(/\r\n/g, '\n');
@@ -184,7 +184,8 @@ const TINH_HUONG = [
   }],
 ];
 for (const [ten, mong, kichBan, phiSan] of TINH_HUONG) {
-  test(`bóng đếm: ${ten}`, async () => {
+  // Đã bật lõi thì không còn đường cũ để chạy bóng so với.
+  test(`bóng đếm: ${ten}`, { skip: nhapLoi && 'lõi đang là đường nhập thật' }, async () => {
     const { bong } = await chay({ kichBan, phiSan });
     assert.deepEqual(bong.tong, { ...KHONG, ...mong });
   });

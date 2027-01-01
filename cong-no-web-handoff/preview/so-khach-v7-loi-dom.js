@@ -354,7 +354,8 @@
     // Ghi chú, menu hay khung phụ phí của ô đang đứng: đóng lại là về ô đó, nên con trỏ vẫn tính là ở đấy. Số đang gõ dở thì xong rồi.
     if (el.closest?.('.note-box,.cn-menu,.fee-drawer')) { if (s.draft || s.loose) leave(); else shut(); return; }
     const o = addrOf(el);
-    if (!o) { const cho = choNgang(el); if (cho || engaged()) { leave(cho, tab); if (s.active) go(); } return; }   // lõi dừng thì tiêu điểm tới ô dừng
+    // Con trỏ còn đứng ở ô lõi không giữ (s.tro.at) mà ra khỏi bảng cũng là rời bảng: không thì dòng đó bị giữ lại khi lọc.
+    if (!o) { const cho = choNgang(el); if (cho || engaged() || s.tro.at) { leave(cho, tab); if (s.active) go(); } return; }   // lõi dừng thì tiêu điểm tới ô dừng
     if (el.matches('input[data-loi]') && opened?.el !== el.closest('td')) { closeCell(); opened = { el: el.closest('td'), value: el.value, hint: '' }; }
     // ⇧Tab trong ô nhập tới chính ô bảng chứa nó: vẫn là rời ô nhập, số vừa gõ được ghi.
     const self = s.draft !== null && el === opened?.el;
