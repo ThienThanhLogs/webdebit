@@ -330,6 +330,8 @@ jobs:
         run: uv run --python 3.14 python cong-no-web-handoff/tools/test_pg_v7_loi_gui_cua.py
       - name: Khung ô Khác, hai người cùng lúc
         run: uv run --python 3.14 python cong-no-web-handoff/tools/test_pg_v7_loi_gui_khung.py --loi
+      - name: Khung ô Khác trên trang thật, người khác ghi trước
+        run: uv run --python 3.14 python cong-no-web-handoff/tools/test_pg_v7_loi_gui_trang.py --loi
       - name: Ảnh màn của ca đỏ (dữ liệu giả)
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
