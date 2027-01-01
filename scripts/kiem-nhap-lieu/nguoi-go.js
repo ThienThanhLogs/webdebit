@@ -90,7 +90,7 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
   const { cot } = chuoi.mau, cong = cot === "khac";
   const ghiVet = (...x) => vet.push(x.join(" "));
   const cho = [], traLoi = new Map(), lenh = [];
-  let hut = 0, boQua = false, cuoi = false, hongMang = false, thuLaiVoCo = false;
+  let hut = 0, boQua, cuoi = false, hongMang = false, thuLaiVoCo = false;
 
   // ---- Mạng: giữ lại, chỉ trả lời khi có bước mang ----
   await page.route((url) => GIU.test(url.pathname) && !/preview|find/.test(url.pathname), async (route) => {
