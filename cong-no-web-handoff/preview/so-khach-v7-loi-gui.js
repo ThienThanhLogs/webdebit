@@ -46,6 +46,31 @@ const SoKhachV7LoiGui = (() => {
     throw Error(`Ô lạ: ${col}.`);
   }
 
+  // ---- Lệnh không phải một số gõ vào một ô (mục 11): không thành ý định của lõi, bật hay tắt ?nhap-loi=1 đều như nhau. Tên lệnh chỉ viết ở
+  // đây; mỗi cửa trả [tên lệnh, thân] để nơi gọi gửi qua đúng đường nó đang dùng (hàng đợi, khóa gửi lại và câu báo không đổi). Việc của một ô
+  // hay một khoản thì ném lỗi: đó là số gõ vào ô, đi đường khác. ----
+  const can = (ok, why) => { if (!ok) throw Error(why); };
+  // Ô chữ của chuyến hay dòng sổ gốc ({kind, id}).
+  function chu({ kind, id: rowId }, field, text) {
+    can(field !== 'event_date' && !field.endsWith('_vnd'), `chu: ${field} không phải ô chữ.`);
+    can(kind === 'trip' || kind === 'legacy', `Dòng lạ: ${kind}.`);
+    return kind === 'trip' ? ['tripInfo', { trip_id: Number(rowId), field, value: text }] : ['legacyEdit', { legacy_row_id: Number(rowId), field, value: text }];
+  }
+  // Đổi loại của một khoản đang có, kèm số và ghi chú sau khi đổi.
+  function doiLoai(line, typeId, amount, note) {
+    can(Number(typeId) !== Number(line.fee_type_id), 'doiLoai: loại không đổi.');
+    return ['feeReplace', { fee_line_id: line.id, fee_type_id: typeId, amount_vnd: amount, note }];
+  }
+  function xoaNhieu(lines) {
+    can(lines.length > 1, 'xoaNhieu: cần từ hai khoản.');
+    return ['feeVoid', { fee_line_ids: lines.map(line => Number(line.id)) }];
+  }
+  // targets: {trip_id} hay {legacy_row_id} của từng dòng.
+  function themNhieu(targets, typeId, amount, note) {
+    can(targets.length > 1, 'themNhieu: cần từ hai dòng.');
+    return ['feeAdd', { targets, fee_type_id: typeId, amount_vnd: amount, ...(note ? { note } : {}) }];
+  }
+
   // ---- bản sổ ----
   const rowOf = (data, { kind, id: rowId }) => (kind === 'trip' ? data?.trips : data?.legacy_rows)?.find(row => String(row.id) === String(rowId));
   const total = (lines, type) => {
@@ -278,6 +303,6 @@ const SoKhachV7LoiGui = (() => {
       get chuaGui() { return core.s.outbox.some(item => item.state !== 'ask'); } };
   }
 
-  return { tao, lenh, giaChuyen, giaDongGoc, phiLoai, khoanPhi, themPhi, noiDia, ngayChuyen, ngayDongGoc };
+  return { tao, lenh, giaChuyen, giaDongGoc, phiLoai, khoanPhi, themPhi, noiDia, ngayChuyen, ngayDongGoc, chu, doiLoai, xoaNhieu, themNhieu };
 })();
 if (typeof module !== 'undefined') module.exports = SoKhachV7LoiGui;

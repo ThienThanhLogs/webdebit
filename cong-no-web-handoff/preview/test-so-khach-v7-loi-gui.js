@@ -718,6 +718,47 @@ both('17. Hoàn tác đổi ngày qua lõi: số đã thấy là ngày lần đ�
 },
 ['Hoàn tác không đợi lần đổi còn đang lưu', () => broken('gui', "if (core.s.outbox.some(item => item.addr.row === row && item.addr.col === 'date')) return 'cho';", '')]);
 
+// ---- Cửa của các lệnh không phải một số gõ vào một ô (mục 11). Mỗi cửa trả [tên lệnh, thân] cho nơi gọi gửi; ở đây gửi bằng api.submit thật. ----
+async function thanGui(command) {
+  const server = fakeServer(), sent = [];
+  const fetcher = async (url, options) => (options?.method === 'POST' ? (sent.push([url, JSON.parse(options.body)]), reply(200, { version: 2 })) : server.fetch(url, options));
+  const api = REAL.api.create({ customerId: 7, fetcher, key: () => 'k1' });
+  await api.read();
+  await api.submit(...command);
+  return sent[0];
+}
+const head = { customer_id: 7, expected_version: 1, idempotency_key: 'k1' };
+const line = { id: 101, fee_type_id: 4 };
+
+both('18. chu: chỉ nhận ô chữ, thân lệnh của chuyến và của dòng sổ gốc', async ({ gui }) => {
+  for (const field of ['unit_price_vnd', 'event_date', 'domestic_vnd', 'other_fee_vnd']) assert.throws(() => gui.chu({ kind: 'trip', id: '11' }, field, '1'), /không phải ô chữ/);
+  assert.deepEqual(await thanGui(gui.chu({ kind: 'trip', id: '11' }, 'carrier', 'Mới')), ['/api/v7/trips/info', { ...head, trip_id: 11, field: 'carrier', value: 'Mới' }]);
+  assert.deepEqual(await thanGui(gui.chu({ kind: 'legacy', id: '5' }, 'shipper', '')), ['/api/v7/legacy/edit', { ...head, legacy_row_id: 5, field: 'shipper', value: '' }]);
+},
+['ô tiền lọt vào cửa chữ', () => broken('gui', " && !field.endsWith('_vnd')", '')],
+['ô ngày lọt vào cửa chữ', () => broken('gui', "field !== 'event_date' && ", '')]);
+
+both('19. doiLoai: chỉ khi loại đổi, thân lệnh mang loại mới, số và ghi chú', async ({ gui }) => {
+  assert.throws(() => gui.doiLoai(line, '4', '1', ''), /loại không đổi/);
+  assert.deepEqual(await thanGui(gui.doiLoai(line, 6, '70000', 'bốc')),
+    ['/api/v7/trips/fees/replace', { ...head, fee_line_id: 101, fee_type_id: 6, amount_vnd: '70000', note: 'bốc' }]);
+},
+['cùng loại vẫn đi cửa đổi loại', () => broken('gui', 'Number(typeId) !== Number(line.fee_type_id)', 'true')]);
+
+both('20. xoaNhieu: từ hai khoản, một lệnh mang mọi mã khoản', async ({ gui }) => {
+  assert.throws(() => gui.xoaNhieu([line]), /từ hai khoản/);
+  assert.deepEqual(await thanGui(gui.xoaNhieu([line, { id: '102' }])), ['/api/v7/trips/fees/void-many', { ...head, fee_line_ids: [101, 102] }]);
+},
+['một khoản vẫn đi cửa xóa nhiều', () => broken('gui', 'lines.length > 1', 'true')]);
+
+both('21. themNhieu: từ hai dòng, một khoản cho mọi dòng trong một lệnh; không ghi chú thì không gửi trường đó', async ({ gui }) => {
+  const targets = [{ trip_id: 11 }, { legacy_row_id: 5 }];
+  assert.throws(() => gui.themNhieu(targets.slice(1), 4, '1', ''), /từ hai dòng/);
+  assert.deepEqual(await thanGui(gui.themNhieu(targets, 4, '30000', 'neo')), ['/api/v7/trips/fees/add', { ...head, targets, fee_type_id: 4, amount_vnd: '30000', note: 'neo' }]);
+  assert.deepEqual(await thanGui(gui.themNhieu(targets, 4, '30000', '')), ['/api/v7/trips/fees/add', { ...head, targets, fee_type_id: 4, amount_vnd: '30000' }]);
+},
+['một dòng vẫn đi cửa thêm nhiều', () => broken('gui', 'targets.length > 1', 'true')]);
+
 test('thao tác, ô hay loại dòng lạ: ném lỗi, không đoán đường đi', () => {
   const intent = (col, op, kind = 'trip') => ({ id: 'a:1', op, value: '1', saw: {}, cell: { row: { kind, id: 1 }, col } });
   for (const bad of [intent('price', 'void'), intent('fee:4', 'add'), intent('fee:x', 'set'), intent('other', 'set'), intent('container', 'set'), intent('price', 'set', 'receipt')]) {

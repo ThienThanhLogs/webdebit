@@ -263,7 +263,10 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
     const after = { ...before, ...change };
     if (Object.keys(before).every(name => before[name] === after[name])) return null;
     expected.set(line.id, { ...after, note: after.note.trim() });
-    return { action: 'feeReplace', fields: { fee_line_id: line.id, ...after }, change: { replace: { lineId: line.id, amountVnd: BigInt(after.amount_vnd) } } };
+    // Đổi loại đi cửa của tầng gửi; sửa số hay ghi chú là số gõ vào ô.
+    const [action, fields] = after.fee_type_id !== before.fee_type_id ? SoKhachV7LoiGui.doiLoai(line, after.fee_type_id, after.amount_vnd, after.note)
+      : ['feeReplace', { fee_line_id: line.id, ...after }];
+    return { action, fields, change: { replace: { lineId: line.id, amountVnd: BigInt(after.amount_vnd) } } };
   }
 
   // ---- Dấu của việc, câu báo ----

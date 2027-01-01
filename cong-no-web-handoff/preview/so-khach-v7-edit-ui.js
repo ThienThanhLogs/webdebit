@@ -119,7 +119,9 @@
         const before = findRow(kind, id);
         if (field === 'event_date' && !confirmedMove && before && monthKey(value) !== monthKey(before.month)) { askMove(value, before, down); return; }
         // NHAP-NHANH-01: cùng tháng thì ô hiện ngay, lệnh ghi nền; chuyển tháng (đã hỏi) vẫn chờ máy chủ để dời dòng.
-        const [action, fields] = kind === 'trip' ? ['tripInfo', { trip_id: Number(id), field, value }] : ['legacyEdit', { legacy_row_id: Number(id), field, value }];
+        // Ô ngày, ô tiền là số gõ vào ô của đường cũ; ô chữ đi cửa của tầng gửi (specs/so-khach-loi-nhap.md mục 11).
+        const [action, fields] = field !== 'event_date' && !field.endsWith('_vnd') ? SoKhachV7LoiGui.chu({ kind, id }, field, value)
+          : kind === 'trip' ? ['tripInfo', { trip_id: Number(id), field, value }] : ['legacyEdit', { legacy_row_id: Number(id), field, value }];
         if (!confirmedMove) {
           const what = rowValues(kind, before).container || 'phí lẻ';
           let done;
