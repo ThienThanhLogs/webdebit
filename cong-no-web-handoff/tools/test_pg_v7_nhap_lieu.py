@@ -61,8 +61,8 @@ SERIAL = itertools.count(1)
 class So:
     """Một sổ giả cùng bản tính riêng của nó: `hang` giữ số mong đợi, không đọc lại từ DB hay trang."""
 
-    def __init__(self, pg: Pg, vat: bool = True, so_chuyen: int = 6, cuoc_tau: bool = False):
-        self.pg, self.vat = pg, vat
+    def __init__(self, pg: Pg, vat: bool = True, so_chuyen: int = 6, cuoc_tau: bool = False, cot_rieng: bool = True):
+        self.pg, self.vat, self.cot_rieng = pg, vat, cot_rieng
         self.loai = {name: int(i) for i, name in (line.split("|", 1) for line in
                      pg.value("SELECT id||'|'||name FROM sokhach.fee_type WHERE active").splitlines())}
         self.id, cutover = cutover_book(pg, NO_DAU + GIA_GOC)
@@ -92,8 +92,10 @@ class So:
                                       for n, i in enumerate(self.chuyen, 1)}
         self.goc = int(pg.value(f"SELECT id FROM sokhach.legacy_row WHERE customer_id={self.id} AND kind='trip'"))
         # Khoản phí có sẵn ở dòng sổ gốc cũng làm cột Neo hiện trên màn (cột trống thì trang ẩn).
-        self.lenh("set_trip_fee_type", json.dumps({"legacy_row_id": self.goc}), self.loai["Neo"], PHI_GOC)
-        self.hang[f"legacy-{self.goc}"] = {"gia": GIA_GOC, "phi": {self.loai["Neo"]: PHI_GOC}, "ngay": "2026-12-02"}
+        # Sổ chỉ có cột Khác (cot_rieng=False) thì không có khoản đó: ở sổ như vậy Tab từ ô giá là sang ô Khác.
+        if cot_rieng:
+            self.lenh("set_trip_fee_type", json.dumps({"legacy_row_id": self.goc}), self.loai["Neo"], PHI_GOC)
+        self.hang[f"legacy-{self.goc}"] = {"gia": GIA_GOC, "phi": {self.loai["Neo"]: PHI_GOC} if cot_rieng else {}, "ngay": "2026-12-02"}
         self.lenh("record_receipt", "2026-12-10", "THU TIỀN", THU)
         self.moc = int(pg.value(f"SELECT coalesce(max(id),0) FROM sokhach.event WHERE customer_id={self.id}"))
         self.ban = version(pg, self.id)
@@ -216,7 +218,7 @@ class So:
             if thay is None:
                 sai.append(f"Màn {luc}: không có hàng {hang}")
                 continue
-            if man["xem"] == THANG[:7] and neo not in thay["phi"]:   # dòng sổ gốc có khoản Neo nên cột này luôn phải hiện ở tháng 12
+            if self.cot_rieng and man["xem"] == THANG[:7] and neo not in thay["phi"]:   # dòng sổ gốc có khoản Neo nên cột này luôn phải hiện ở tháng 12
                 sai.append(f"Màn {luc}: mất cột Neo ở {hang}")
             for ten, co, phai in (("giá", thay["gia"], row["gia"]), ("Thành tiền", thay["thanhTien"], self.thanh_tien(hang)),
                                   *((f"phí {k}", v, row["phi"].get(int(k))) for k, v in thay["phi"].items() if k.isdigit()),
@@ -327,6 +329,11 @@ class Ca:
         if may not in self.da_mo:   # máy dùng lại từ ca trước: lệnh ca đó gửi muộn không được đếm vào ca này
             self.da_mo.add(may)
             self.tay("lenh", may)
+
+    def so_khac(self, **kieu) -> None:
+        """Đổi sang một sổ giả kiểu khác (tham số của So) trước khi ca bắt đầu gõ."""
+        self.so = So(self.pg, **kieu)
+        self.mo("A")
 
     def go(self, chuoi: list[dict], may: str = "A", nhip: int = 0) -> None:
         self.tay("go", may, chuoi=chuoi, nhip=nhip)

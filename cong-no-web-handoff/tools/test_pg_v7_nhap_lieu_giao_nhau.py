@@ -4,6 +4,7 @@ chủ đã ghi mà trả lời mất, người dùng bấm Thử lại). Mỗi c
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from functools import partial
 
@@ -223,6 +224,49 @@ def khac_chuyen_bi_xoa(ca) -> list[str]:
     return ca.xong()
 
 
+def _go_hang(ca, sua: Callable[[str], None], truoc: bool = False) -> list[str]:
+    """Gõ theo hàng ở sổ chỉ có cột Khác (giá, Tab, phụ phí, Enter) cho ba chuyến đầu, không nhìn màn. Chuyến thứ ba bị người khác đụng tới lúc khoản phí
+    đầu còn chờ trả lời. truoc: người gõ dừng tay chờ khoản đầu xong rồi mới gõ tiếp, vẫn không nhìn màn."""
+    ca.so_khac(cot_rieng=False)
+    a, loai = [f"trip-{i}" for i in ca.so.chuyen[:3]], ca.so.loai["Khác"]
+    so = list(zip(a, (4_100_000, 4_200_000, 4_300_000), (304_000, 150_000, 160_000), strict=True))
+    go = [[{"chu": str(gia)}, {"phim": "Tab"}, {"chu": str(phi)}, {"phim": "Enter"}] for _, gia, phi in so]
+    ca.tay("mang", kieu=[THUONG, {"kieu": "cham", "ms": 3000}])
+    ca.go([{"bam": o_gia(a[0])}, *go[0], *([] if truoc else go[1] + go[2])])
+    sua(a[2])
+    ca.go([{"cho": 3200}])
+    ca.tay("yen")
+    ca.go([{"cho": 500}, *(go[1] + go[2] if truoc else [])])
+    ca.tay("yen")
+    ca.go([{"cho": 1500}])
+    for h, gia, phi in so[:2]:
+        ca.so.dat(h, "gia", gia)
+        ca.so.dat(h, loai, phi)
+    ca.tay("yen")
+    chu = ca.tay("man")["chu"]
+    ca.sai += [f"số {x} của chuyến thứ ba không được nêu ở đâu" for x in ("4.300.000", "160.000") if x not in chu]
+    return ca.xong()
+
+
+def go_hang_bi_xoa(ca, truoc: bool = False) -> list[str]:
+    """Đỏ khi: chuyến giữa lượt gõ theo hàng bị xóa mà giá và phụ phí của nó vào chuyến dưới, đè số đang có."""
+    return _go_hang(ca, lambda hang: ca.so.ben_ngoai(hang, "delete_trip", "trip_delete", hang.partition("-")[2]), truoc)
+
+
+def go_hang_bi_chen(ca) -> list[str]:
+    """Đỏ khi: chuyến mới chen vào giữa lượt gõ theo hàng mà giá và phụ phí vào chuyến mới."""
+    def chen(hang: str) -> None:
+        moi = [{"container": "FAKE-CHEN", "carrier": "FAKE", "date": "04/12/2026", "from": "FAKE-A", "to": "FAKE-B", "unitPriceVnd": None,
+                "otherFeeVnd": None, "note": "", "src": "FAKE"}]
+        ngay = ca.so.hang[hang]["ngay"]
+        ids = ca.so.lenh("paste_trips", "2026-12-01", json.dumps(moi))["trip_ids"]
+        ca.so.hang[f"trip-{ids[0]}"] = {"gia": None, "phi": {}, "ngay": "2026-12-04"}
+        ca.so.su_kien.append(("harness", "paste", "?", None, None))
+        assert ngay > "2026-12-04", "chuyến mới phải đứng trước chuyến thứ ba"
+
+    return _go_hang(ca, chen)
+
+
 def _ba_mang(ten: str, ca) -> dict:
     return {ten: ca, f"{ten}-cham": partial(ca, kieu="cham"), f"{ten}-mat": partial(ca, kieu="mat")}
 
@@ -230,4 +274,5 @@ def _ba_mang(ten: str, ca) -> dict:
 CA_GIAO_NHAU = {**_ba_mang("dan-de", dan_de), "dan-chua-ro": dan_chua_ro, **_ba_mang("xoa-phi", xoa_phi), "xoa-dong-nghiep": xoa_dong_nghiep,
                 **_ba_mang("gia-roi-ngay", gia_roi_ngay), **_ba_mang("hoan-tac", hoan_tac), "hoan-tac-dong-nghiep": hoan_tac_dong_nghiep,
                 "hoan-tac-hai-lan": hoan_tac_hai_lan, "hoan-tac-hai-lan-cham": partial(hoan_tac_hai_lan, kieu="cham"),
-                "hoan-tac-o-khac": hoan_tac_o_khac, **_ba_mang("khac-hai-khoan", khac_hai_khoan), "khac-chuyen-bi-xoa": khac_chuyen_bi_xoa}
+                "hoan-tac-o-khac": hoan_tac_o_khac, **_ba_mang("khac-hai-khoan", khac_hai_khoan), "khac-chuyen-bi-xoa": khac_chuyen_bi_xoa,
+                "go-hang-bi-xoa": go_hang_bi_xoa, "go-hang-bi-xoa-cho": partial(go_hang_bi_xoa, truoc=True), "go-hang-bi-chen": go_hang_bi_chen}
