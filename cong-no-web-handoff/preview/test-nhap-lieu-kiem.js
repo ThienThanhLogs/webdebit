@@ -289,11 +289,11 @@ test("tờ giấy và bộ sinh không nạp mã nào của web", () => {
 
 // Mỗi loại lỗi một tình huống nhỏ viết tay, kèm tình huống sát bên mà đúng: tờ giấy phải đỏ ở cái đầu, im ở cái sau.
 const A = "11:gia", B = "12:gia";
-function ket({ lam, so, man = so, cau = [], daNoi = cau, mo = [], ten, cho = {}, congDon = false, tuChoi = {}, choXoa = [] }) {
+function ket({ lam, so, man = so, cau = [], daNoi = cau, mo = [], ten, cho = {}, congDon = false, tuChoi = {}, choXoa = [], chuaVe = null }) {
   const g = toGiay();
   lam(g);
   g.nghe([daNoi].flat());
-  g.xet({ so: (o) => so[o] ?? [], man: Object.entries(man).map(([o, hien]) => [o, { hien, cho: false, ...cho }]), cau: [cau].flat(), dangMo: mo, ten, congDon: () => congDon, tuChoi: (o) => tuChoi[o], choXoa: (o) => choXoa.includes(o) });
+  g.xet({ so: (o) => so[o] ?? [], man: Object.entries(man).map(([o, hien]) => [o, { hien, cho: false, ...cho }]), cau: [cau].flat(), dangMo: mo, ten, congDon: () => congDon, tuChoi: (o) => tuChoi[o], choXoa: (o) => choXoa.includes(o), chuaVe: chuaVe && { o: (o) => chuaVe.includes(o) } });
   return [...new Set(g.loi.map((x) => x.loai))].sort();
 }
 const BI_DE = (g) => { g.dinhGo(A, "41010000", ["1000"]); g.nguoiKhacGhi(A, "61000000"); };   // gõ, đồng nghiệp ghi trước, sổ từ chối
@@ -336,6 +336,12 @@ const GIAY = [
   ["gõ đè rồi Esc, số bị đè vẫn vào sổ", ["GHI-SO-BO"], { lam: (g) => { goDe(g, A, "41010000", "41020000"); g.tuBo(A, "41020000"); g.trangGhi(A, ["1000"], ["41010000"]); }, so: { [A]: ["41010000"] } }],
   ["ô Khác: gõ đè rồi Enter thì chỉ số sau là một khoản", [], { lam: (g) => { goDe(g, A, "410000", "420000"); g.trangGhi(A, [], ["420000"]); }, so: { [A]: ["420000"] }, congDon: true }],
   ["ô Khác: số bị gõ đè thành thêm một khoản", ["GHI-SO-BO"], { lam: (g) => { goDe(g, A, "410000", "420000"); g.trangGhi(A, [], ["410000"]); g.trangGhi(A, ["410000"], ["410000", "420000"]); }, so: { [A]: ["410000", "420000"] }, congDon: true }],
+  ["ô Khác: câu chưa lưu hết từ lúc khoản sau còn chưa vào sổ", ["BAO-ROI-MAT"], { lam: (g) => { g.dinhGo("11:phi", "410000"); g.nghe(["Chưa lưu Khác (410.000 đ): nhập lại ô đó."]); g.dinhGo("11:phi", "420000"); g.nghe([]); g.trangGhi("11:phi", [], ["420000"]); }, so: { "11:phi": ["420000"] }, congDon: true }],
+  ["đang mở một ô, ô ở dòng khác hiện sai", ["MAN-KHAC-SO"], { lam: goVao(A, "41010000"), so: { [A]: ["41010000"], [B]: ["2000"] }, man: { [A]: ["41010000"], [B]: ["9000"] }, chuaVe: ["12:phi"] }],
+  ["đang mở một ô, giá vừa ghi ở dòng khác còn hiện số cũ của nó", [], { lam: goVao(A, "41010000"), so: { [A]: ["41010000"] }, man: { [A]: ["1000"] }, chuaVe: [B] }],
+  ["đang mở một ô, giá vừa ghi ở dòng khác hiện số sổ chưa từng có", ["MAN-KHAC-SO"], { lam: goVao(A, "41010000"), so: { [A]: ["41010000"] }, man: { [A]: ["9000"] }, chuaVe: [B] }],
+  ["đang mở một ô, người khác vừa sửa dòng khác mà trang chưa vẽ", [], { lam: (g) => g.nguoiKhacGhi(B, "61000000"), so: { [B]: ["61000000"] }, man: { [B]: ["2000"] }, chuaVe: [A] }],
+  ["đang mở một ô, chính ô đó chưa vẽ lại", [], { lam: goVao(A, "41010000"), so: { [A]: ["41010000"] }, man: { [A]: ["1000"] }, chuaVe: [A] }],
   ["ô Khác: số đã nêu chưa lưu, rồi ghi khoản khác ở đúng ô đó thì câu được hết", [], { lam: (g) => { g.dinhGo(A, "410000"); g.nghe(["Chưa lưu Khác (410.000 đ): nhập lại ô đó."]); g.dinhGo(A, "420000"); g.trangGhi(A, [], ["420000"]); g.nghe([]); }, so: { [A]: ["420000"] }, congDon: true }],
   ["ô Khác: số đã nêu chưa lưu mà câu tự mất, chưa ghi gì sau đó", ["BAO-ROI-MAT"], { lam: (g) => { g.dinhGo(A, "410000"); g.nghe(["Chưa lưu Khác (410.000 đ): nhập lại ô đó."]); g.nghe([]); }, so: { [A]: [] }, congDon: true }],
   ["ô Khác: hai lần gõ riêng thì cả hai phải có mặt", ["MAT-IM"], { lam: (g) => { g.dinhGo(A, "410000"); g.dinhGo(A, "420000"); g.trangGhi(A, [], ["420000"]); }, so: { [A]: ["420000"] }, congDon: true }],

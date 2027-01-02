@@ -195,8 +195,11 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
   }, { neo: NEO, congDon: cong }));
   // Ô nhập còn mở và giá đang chờ, kèm ô nó thuộc về.
   const dangMoODau = () => page.evaluate(() => [...document.querySelectorAll(".trip-list input:not([type=checkbox]),.fee-drawer:not([hidden]) input,.price-held")].map((n) => {
-    const khung = n.closest(".fee-drawer"), td = khung ? document.querySelector("td.fee-other.open") : n.closest("td"), dong = td?.closest("tr[data-row]")?.dataset.row ?? "";
-    const cot = td?.dataset.field === "unit_price_vnd" ? "gia" : td?.dataset.field === "event_date" ? "ngay" : td?.matches(".fee") ? "phi" : "?";
+    const khung = n.closest(".fee-drawer"), td = khung ? document.querySelector("td.fee-other.open") : n.closest("td");
+    // Khung của chuyến không còn trên màn (người khác vừa dời hay xóa): không có ô nào sáng, thì đọc tên chuyến ở đầu khung như người gõ.
+    const tenKhung = khung && !td ? /DEMU00000(\d+)/.exec(khung.querySelector("h2")?.textContent ?? "")?.[1] : null;
+    const dong = td?.closest("tr[data-row]")?.dataset.row ?? (tenKhung ? `trip-${tenKhung}` : "");
+    const cot = td?.dataset.field === "unit_price_vnd" ? "gia" : td?.dataset.field === "event_date" ? "ngay" : tenKhung || td?.matches(".fee") ? "phi" : "?";
     return { o: `${dong.replace("trip-", "")}:${cot}`, chu: n.value ?? n.textContent, nhap: n.matches("input") };
   }));
   // Mở một tháng như người bấm nút tháng. Chuỗi làm ở tháng 9; chỉ việc đổi tiếp ngày của chuyến đã chuyển đi mới sang tháng khác.
@@ -505,14 +508,14 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
   await lang();
   const cau = await cauBao(), man = await nhin();
   const dangMo = await dangMoODau();
-  // Ô "đang mở" của lần gõ dở và câu hỏi còn treo thì trang cố ý chưa vẽ lại: không so màn với sổ lúc đó.
+  // Ô "đang mở" của lần gõ dở và câu hỏi còn treo thì trang cố ý chưa vẽ lại: dòng của ô đó, và việc của người khác, chưa so được (to-giay.js, chuaVe).
   // Ô số ở khung ô Khác đang giữ con trỏ cũng vậy (typingBox của so-khach-v7-ui.js); ô bị khóa chờ máy chủ thì không.
   // Ô đánh dấu chọn dòng cũng là input và lúc nào cũng có: tính cả nó thì phép so này không bao giờ chạy (lỗi cài hien-sai canh chỗ đó).
   const conDo = await page.evaluate(() => Boolean(document.querySelector(".trip-list input:not([type=checkbox]),.move-ask,.fee-confirm:not([hidden]),.price-panel") || document.activeElement?.matches(".fee-drawer:not([hidden]) input:read-write")));
   // Màn đã theo chuyến sang tháng khác: ở đó chỉ còn nút đếm "1 khoản chờ xóa". Nút còn thì về tháng 9 nhìn ô đang hỏi; không còn nút thì là màn không nói.
   const man9 = cau.some((c) => /khoản chờ xóa/.test(c)) ? (await veThang(), await nhin()) : man;
   const so = chupSo(world);
-  const { coBao } = giay.xet({ so: (o) => so[o] ?? [], man: conDo ? new Map() : man, tuChoi: (o) => man.get(o)?.cuaToi, choXoa: (o) => man.get(o)?.choXoa || man9.get(o)?.choXoa, cau, dangMo, congDon: (o) => cong && o.endsWith(":phi"), ten: (o) => tenDong(o.split(":")[0]) });
+  const { coBao } = giay.xet({ so: (o) => so[o] ?? [], man, chuaVe: conDo ? { o: (o) => dangMo.some((m) => m.o.split(":")[0] === o.split(":")[0]) } : null, tuChoi: (o) => man.get(o)?.cuaToi, choXoa: (o) => man.get(o)?.choXoa || man9.get(o)?.choXoa, cau, dangMo, congDon: (o) => cong && o.endsWith(":phi"), ten: (o) => tenDong(o.split(":")[0]) });
   ghiVet("sổ cuối", JSON.stringify(so));
   ghiVet("màn cuối", JSON.stringify([...man]), cau.join(" | "));
   const conMo = goDo && dangMo.some((m) => m.nhap && m.o === goDo.o && soTrong(m.chu).includes(goDo.so));

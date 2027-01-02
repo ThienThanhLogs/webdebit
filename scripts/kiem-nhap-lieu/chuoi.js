@@ -89,6 +89,11 @@ function sinh(hat, { tat = [], doDai = 4 } = {}) {
         if (mang !== "nhanh" && r() < 0.15) go.giua = { sau: 1 + Math.floor(r() * 5), ...viecMang() };
         viec.push(go);
       }
+      // Người gõ vừa Tab sang phụ phí, đọc giấy, thì chính chuyến dưới con trỏ bị người khác dời đi và màn đã vẽ lại. Hai việc rời nhau ở chungQuanh gần như
+      // không bao giờ bốc ra đủ thứ tự đó, nên lỗi mất số ở đó từng lọt qua mọi lượt ngẫu nhiên.
+      if (cua === "hang" && bat.has("mat-dong") && viec.at(-1).phim === "Enter" && viec.at(-2)?.phim === "Tab" && r2() < 0.5) {
+        viec.splice(-1, 0, { lam: "nguoi-khac", o: `${id}:ngay`, so: `2026-08-${id}` }, { lam: "tin" }, { lam: "mang", viec: "het", thu: 0 }, { lam: "cho", ms: r2() < 0.5 ? 150 : 700 });
+      }
       viec.push(...chungQuanh());
     }
     const cuoi = viec.findLast((x) => x.so && !x.lam);
