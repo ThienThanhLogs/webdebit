@@ -23,19 +23,26 @@ const MO = { ghi: ['so-khach-v7-loi-gui.js', 'so-khach-v7-model.js'], 'con-tro':
 // Lệnh ghi một ô, theo tên ở bảng ACTIONS của so-khach-v7-api.js. `price` trùng tên cột ở vài chỗ nên chỉ tính khi là tên lệnh (bên dưới).
 const LENH = new Set(['tripDomestic', 'feeAdd', 'feeSet', 'feeReplace', 'feeVoid', 'tripInfo', 'legacyEdit']);
 const DUONG = /^\/api\/v7\/(?:trips\/(?:price|domestic|info|fees\/(?:set|add|replace|void|void-many))|legacy\/edit)$/;
+// Đường dẫn ghép bằng mẫu chuỗi (`/api/v7/trips/${việc}`): không biết ghép ra gì thì coi là đường ghi.
+const DUONG_GHEP = /^\/api\/v7\/(?:trips|legacy)\//;
 const GUI = new Set(['submit', 'submitSeries', 'quick', 'post', 'save', 'send']);
 
 const ten = node => (node?.type === 'ChainExpression' ? ten(node.expression) : node?.type === 'Identifier' ? node.name
   : node?.type === 'MemberExpression' ? (node.computed ? (node.property.type === 'Literal' ? String(node.property.value) : '') : node.property.name) : '');
 
-// Lệnh `price`, kể cả khi nằm trong `điều kiện ? 'price' : …`: tham số đầu của một hàm gửi hay của hàm nào nhận thêm thân lệnh (trừ hàm vá bản
-// đang hiện), `action: 'price'`, biến tên action, hay cặp ['price', thân lệnh].
-const laLenhGia = node => {
+// Chỗ nhận tên lệnh: tham số đầu của một hàm gửi, hay của hàm nào nhận thêm thân lệnh. patchLedger nhận tên lệnh ở tham số sau nên không dính; hàm
+// khác đặt tên patch… thì vẫn tính, kẻo một hàm bọc đổi tên là lọt.
+const choLenh = at => at.parent.type === 'CallExpression' && at.parent.arguments[0] === at && (GUI.has(ten(at.parent.callee)) || at.parent.arguments.length > 1);
+// Lệnh `price`, kể cả khi nằm trong `điều kiện ? 'price' : …`: ở chỗ nhận tên lệnh, `action: 'price'`, biến tên action, cặp ['price', thân lệnh], hay
+// một biến giữ nó rồi được đưa vào chỗ nhận tên lệnh.
+const laLenhGia = (node, scope) => {
   if (node.value !== 'price') return false;
   let at = node;
   while ((at.parent.type === 'ConditionalExpression' && at.parent.test !== at) || at.parent.type === 'LogicalExpression') at = at.parent;
   const up = at.parent;
-  if (up.type === 'CallExpression') return up.arguments[0] === at && (GUI.has(ten(up.callee)) || (up.arguments.length > 1 && !/^patch/.test(ten(up.callee))));
+  if (up.type === 'CallExpression') return choLenh(at);
+  const bien = up.type === 'VariableDeclarator' && up.init === at ? ten(up.id) : up.type === 'AssignmentExpression' && up.right === at ? ten(up.left) : '';
+  for (let s = bien && scope; s; s = s.upper) if (s.set.has(bien)) { if (s.set.get(bien).references.some(ref => choLenh(ref.identifier))) return true; break; }
   if (up.type === 'ArrayExpression') return up.elements[0] === at && ['ObjectExpression', 'Identifier'].includes(up.elements[1]?.type);
   return (up.type === 'Property' && up.value === at && ten(up.key) === 'action') || (up.type === 'VariableDeclarator' && ten(up.id) === 'action')
     || (up.type === 'AssignmentExpression' && up.right === at && ten(up.left) === 'action');
@@ -43,15 +50,21 @@ const laLenhGia = node => {
 
 const plugin = { rules: { 'mot-cua': { meta: { type: 'problem', schema: [] }, create(context) {
   const bao = (node, kind) => context.report({ node, message: kind });
-  // patchLedger(bản sổ, 'feeSet', …) chỉ vá bản đang hiện, không gửi gì.
-  const vaSo = node => node.parent.type === 'CallExpression' && /^patch/.test(ten(node.parent.callee)) && node.parent.arguments[0] !== node;
+  // patchLedger(bản sổ, 'feeSet', …) của so-khach-v7-model.js chỉ vá bản đang hiện, không gửi gì.
+  const vaSo = node => node.parent.type === 'CallExpression' && ten(node.parent.callee) === 'patchLedger' && node.parent.arguments[0] !== node;
+  // api.loi.lost({ path, … }) ghi một số chưa lưu vào danh sách "Chưa lưu", không gửi gì: path ở đó chỉ để nói là việc nào.
+  const chiKe = node => {
+    const thuoc = node.parent.type === 'TemplateLiteral' ? node.parent.parent : node.parent;
+    return thuoc.type === 'Property' && ten(thuoc.key) === 'path' && thuoc.parent.parent.type === 'CallExpression' && ten(thuoc.parent.parent.callee) === 'lost';
+  };
   return {
     Literal(node) {
       if (typeof node.value !== 'string') return;
-      if (DUONG.test(node.value) || laLenhGia(node) || (LENH.has(node.value) && !vaSo(node))) bao(node, 'ghi');
+      if ((DUONG.test(node.value) && !chiKe(node)) || laLenhGia(node, context.sourceCode.getScope(node)) || (LENH.has(node.value) && !vaSo(node))) bao(node, 'ghi');
       if (/\bautofocus\b/.test(node.value)) bao(node, 'con-tro');
     },
     TemplateElement(node) {
+      if (DUONG_GHEP.test(node.value.raw) && node === node.parent.quasis[0] && !chiKe(node)) bao(node, 'ghi');
       if (/\bautofocus\b/.test(node.value.raw)) bao(node, 'con-tro');
     },
     MemberExpression(node) {
