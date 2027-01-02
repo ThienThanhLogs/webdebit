@@ -17,7 +17,7 @@ const { test } = require("./shared-browser.js");
 const BO = path.join(__dirname, "../../scripts/kiem-nhap-lieu");
 const { docCa, soVoiMong, ketQua } = require(path.join(BO, "ca.js"));
 const { choi } = require(path.join(BO, "nguoi-go.js"));
-const { sinh, ke, mauSo, NGOAI_SACH, KEM_SACH } = require(path.join(BO, "chuoi.js"));
+const { sinh, sinhCoDinh, ke, mauSo, NGOAI_SACH, KEM_SACH } = require(path.join(BO, "chuoi.js"));
 const { HAT_XANH, HAT_SACH, SEED_CO_DINH } = require(path.join(BO, "nhanh.js"));
 
 const keHet = (chuoi) => chuoi.buoc.map((b, i) => `  ${i + 1}. ${ke(b)}`).join("\n");
@@ -43,7 +43,7 @@ for (const ca of docCa().filter((c) => c.banGoc)) {
 
 test(`nhập liệu: ${HAT_XANH.length} chuỗi hỗn hợp chạy đúng hết`, { timeout: 120_000 }, async () => {
   for (const hat of HAT_XANH) {
-    const chuoi = sinh(hat), { loi, hut, hong } = await choi(chuoi);
+    const chuoi = sinhCoDinh(hat), { loi, hut, hong } = await choi(chuoi);
     assert.equal(hong, null, `bộ kiểm hỏng ở hạt ${hat}, chưa kết luận gì về web`);
     assert.equal(hut, 0, `bấm hụt ở hạt ${hat}, chưa kiểm đủ chuỗi`);
     assert.deepEqual(loi.map((x) => x.ke), [], `lỗi mới, hạt ${hat}:\n${keHet(chuoi)}`);
@@ -53,14 +53,14 @@ test(`nhập liệu: ${HAT_XANH.length} chuỗi hỗn hợp chạy đúng hết`
 // Seed gặp lỗi đã có thẻ, danh sách cố định nên PR nào cũng chạy đúng chừng đó chuỗi. So từng lỗi với danh sách.
 test(`nhập liệu: ${SEED_CO_DINH.length} seed cố định ra đúng các lỗi đã khai, không thừa không thiếu`, { timeout: 180_000 }, async () => {
   for (const { hat, mong } of SEED_CO_DINH) {
-    const chuoi = sinh(hat), { loi, hut, hong } = await choi(chuoi), { moi, het } = soVoiMong(loi, mong);
+    const chuoi = sinhCoDinh(hat), { loi, hut, hong } = await choi(chuoi), { moi, het } = soVoiMong(loi, mong);
     assert.deepEqual({ hong, hut, moi, het }, { hong: null, hut: 0, moi: [], het: [] }, `hạt ${hat}; "het" là lỗi web vừa hết: sửa seed-co-dinh.json, "moi" là lỗi mới\n${keHet(chuoi)}`);
   }
 });
 
 // Phát lại được mới có nghĩa: cùng chuỗi thì nhật ký phải giống từng chữ, kể cả chuỗi có mất mạng, người khác sửa và lệnh chồng nhau.
 test("nhập liệu: phát lại một chuỗi ra đúng nhật ký cũ", { timeout: 60_000 }, async () => {
-  const chuoi = [docCa().find((c) => c.the === "v446").chuoi, sinh(HAT_XANH.at(-1))];
+  const chuoi = [docCa().find((c) => c.the === "v446").chuoi, sinhCoDinh(HAT_XANH.at(-1))];
   for (const c of chuoi) {
     const [a, b] = [await choi(c), await choi(c)];
     assert.ok(a.vet.length > 5);
@@ -71,7 +71,7 @@ test("nhập liệu: phát lại một chuỗi ra đúng nhật ký cũ", { time
 // Trang gửi lệnh đọc sổ và lệnh ghi giá gần như cùng lúc; máy bận thì hai lệnh tới đảo nhau. Từng đánh số theo thứ tự tới nên seed 4000 có lượt ra
 // kết quả khác. Ép từng loại lệnh tới muộn thì nhật ký vẫn phải giống từng chữ.
 test("nhập liệu: hai lệnh gửi cùng lúc mà tới đảo nhau thì phát lại vẫn y hệt", { timeout: 60_000 }, async () => {
-  const chuoi = sinh(SEED_CO_DINH[0].hat), muon = (loai) => (doc) => (doc === loai ? new Promise((xong) => { setTimeout(xong, 60); }) : null);
+  const chuoi = sinhCoDinh(SEED_CO_DINH[0].hat), muon = (loai) => (doc) => (doc === loai ? new Promise((xong) => { setTimeout(xong, 60); }) : null);
   const [thuong, docMuon, ghiMuon] = [await choi(chuoi), await choi(chuoi, { tre: muon(true) }), await choi(chuoi, { tre: muon(false) })];
   assert.deepEqual(docMuon, thuong);
   assert.deepEqual(ghiMuon, thuong);
@@ -183,7 +183,7 @@ test("nhập liệu: số đang gõ dở ở khay không giữ bảng cũ", { ti
 
 // Trang tự ném lỗi là lỗi web; chuỗi không chạy hết là bộ kiểm hỏng. Lẫn hai thứ thì người đọc đi tìm lỗi sai chỗ.
 test("nhập liệu: bộ kiểm hỏng không bị tính là lỗi web, cũng không bị tính là xanh", async () => {
-  const { loi, hong, vetBuoc } = await choi({ ...sinh(HAT_XANH[0]), buoc: [{ lam: "buoc-khong-co" }] });
+  const { loi, hong, vetBuoc } = await choi({ ...sinhCoDinh(HAT_XANH[0]), buoc: [{ lam: "buoc-khong-co" }] });
   assert.equal(vetBuoc, null, "không chạy hết thì không có vết từng bước");
   assert.deepEqual(loi, []);
   assert.match(hong, /\S/);

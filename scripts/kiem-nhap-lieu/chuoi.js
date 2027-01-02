@@ -38,13 +38,13 @@ function mauSo(cot) {
 
 // Các nhóm thao tác và trọng số. Mỗi chuỗi chỉ dùng vài nhóm bốc ngẫu nhiên: nếu chuỗi nào cũng có đủ nhóm thì lỗi dễ gặp nhất
 // luôn nổ trước và che các lỗi khác.
-const NHOM = { gia: 5, phi: 4, "mui-ten": 2, hang: 3, "xoa-phi": 2, dan: 3, "nguoi-khac": 3, chen: 2, "doi-ngay": 2, "hoan-tac": 1, "sua-lai": 3, "roi-o": 3, esc: 1, "mang-xau": 2 };
+const NHOM = { gia: 5, phi: 4, "mui-ten": 2, hang: 3, "xoa-phi": 2, dan: 3, "nguoi-khac": 3, chen: 2, "doi-ngay": 2, "hoan-tac": 1, "sua-lai": 3, "roi-o": 3, esc: 1, "mang-xau": 2, "mat-dong": 3 };
 
 // Lượt sạch bỏ các nhóm này: mỗi nhóm hôm nay làm web sai ở vài chuỗi, nên để vào thì lượt nào cũng đỏ và không ai thấy khi gõ thường vừa hỏng thêm.
 // Còn lại: gõ giá và phụ phí liền tay, Enter, bấm chuột rời ô, sửa lại ô vừa gõ, Esc, mạng chậm, mất mạng, máy chủ bận. Sửa xong lỗi của nhóm nào thì
 // bỏ nhóm đó khỏi đây. Chữ bên phải in ở đầu mọi tổng kết, để không ai đọc "đạt" thành "nhập liệu không còn lỗi".
 const NGOAI_SACH = { hang: "Tab sang phụ phí", "mui-ten": "phím mũi tên", dan: "dán cột giá", "xoa-phi": "xóa trắng phụ phí", chen: "chuyến mới chen vào", "doi-ngay": "đổi ngày", "hoan-tac": "Hoàn tác",
-  "nguoi-khac": "người khác sửa cùng lúc" };
+  "nguoi-khac": "người khác sửa cùng lúc", "mat-dong": "người khác chuyển chuyến đi" };
 // Tắt các nhóm trên thì hai tình huống này cũng không còn đường nào sinh ra, nên cũng phải nói. Bài thử so hai lượt với nhau để danh sách không thiếu.
 const KEM_SACH = ["phụ phí ở cột Khác", "trang đọc lại sổ giữa lúc gõ"];
 
@@ -53,8 +53,11 @@ function sinh(hat, { tat = [], doDai = 4 } = {}) {
   const cot = r() < 0.65 ? "rieng" : "khac";
   let n = 0;
   const gia = () => String(41_000_000 + ++n * 10_000), phi = () => String(300_000 + ++n * 1000), cuaHo = () => String(61_000_000 + ++n * 10_000);
-  const duoc = Object.keys(NHOM).filter((k) => k !== "gia" && !tat.includes(k) && !(cot === "khac" && ["phi", "xoa-phi"].includes(k)));
-  const bat = new Set(duoc.filter((k) => r() < 0.18 + NHOM[k] * 0.05));
+  // Gõ theo hàng ở sổ chỉ có cột Khác đã chốt (NHAP-LIEU-01 (8)); ở sổ có cột phí riêng thì chưa: tắt `hang-rieng` để chỉ bỏ nửa sau.
+  const duoc = Object.keys(NHOM).filter((k) => k !== "gia" && !tat.includes(k) && !(cot === "khac" && ["phi", "xoa-phi"].includes(k)) && !(k === "hang" && cot === "rieng" && tat.includes("hang-rieng")));
+  // Nhóm thêm sau dùng nguồn ngẫu nhiên riêng: chuỗi không bốc trúng nó thì vẫn y như trước khi có nó, hạt cũ phát lại được.
+  const r2 = ngauNhien(hat ^ 0x5bd1e995);
+  const bat = new Set(duoc.filter((k) => (k === "mat-dong" ? r2 : r)() < 0.18 + NHOM[k] * 0.05));
   const mang = chon(["nhanh", "cham", "cham", "lon-xon"]);
   const lam = ["gia", "gia", "phi", "hang", "xoa-phi", "dan", "doi-ngay", "hoan-tac", "sua-lai", "esc"].filter((k) => k === "gia" || bat.has(k));
   const buoc = [];
@@ -67,6 +70,7 @@ function sinh(hat, { tat = [], doDai = 4 } = {}) {
   const chungQuanh = () => {
     const x = r();
     if (bat.has("nguoi-khac") && x < 0.12) return [{ lam: "nguoi-khac", o: `${chon(DONG)}:${r() < 0.75 || cot === "khac" ? "gia" : "phi"}`, so: cuaHo() }, ...(r() < 0.6 ? [{ lam: "tin" }] : [])];
+    if (bat.has("mat-dong") && r2() < 0.1) { const id = DONG[1 + Math.floor(r2() * 4)]; return [{ lam: "nguoi-khac", o: `${id}:ngay`, so: `2026-08-${id}` }, ...(r2() < 0.8 ? [{ lam: "tin" }] : [])]; }
     if (bat.has("chen") && x > 0.93) return [{ lam: "chen", truoc: chon(DONG.slice(1)) }, { lam: "tin" }];
     if (mang === "nhanh") return [{ lam: "mang", viec: "het", thu: 0 }];
     return r() < 0.5 ? [viecMang()] : r() < 0.15 ? [{ lam: "cho", ms: chon([100, 400, 1200]) }] : [];
@@ -120,6 +124,9 @@ function sinh(hat, { tat = [], doDai = 4 } = {}) {
   // `ma` theo bước suốt lúc rút gọn, để vết của một lượt chạy (vetBuoc) nói được đúng bước nào bấm hụt.
   return { phien: PHIEN, hat, mau: mauSo(cot), nhip: chon([20, 60, 60, 120]), buoc: buoc.map((b, ma) => ({ ma, ...b })) };
 }
+
+// Seed đã ghim cùng kết quả của nó (seed-co-dinh.json, HAT_XANH) phải ra đúng chuỗi cũ: bỏ các nhóm thêm sau lúc ghim.
+const sinhCoDinh = (hat) => sinh(hat, { tat: ["mat-dong"] });
 
 // ---- Rút gọn ----
 // Các bản nhỏ hơn một bậc. Chỉ bỏ những thứ mà bỏ đi chuỗi vẫn là việc một người làm được: bỏ một số ở giữa lượt gõ thì con trỏ và giấy
@@ -224,4 +231,4 @@ const kePhu = ({ viec, soDinh, soGo }) => {
   return `Đã làm trọn ${dinh - hut}/${dinh} bước phải bấm, gõ ${soGo}/${soDinh} số${hut ? `. Hụt: ${ds.filter(([, x]) => x.hut).map(([lam, x]) => `${VIEC_BAM[lam]} ${x.hut}/${x.dinh}`).join(", ")}` : ""}${khong.length ? `. Không áp dụng (chuyến đã rời tháng, chưa có gì để hoàn tác): ${khong.map(([lam, x]) => `${VIEC_BAM[lam]} ${x.khong}`).join(", ")}` : ""}.`;
 };
 
-module.exports = { VIEC_BAM, doPhu, kePhu, PHIEN, DONG, NHOM, NGOAI_SACH, KEM_SACH, ngauNhien, mauSo, sinh, nhoHon, rutGon, dauHieu, chuDau, ke };
+module.exports = { VIEC_BAM, doPhu, kePhu, PHIEN, DONG, NHOM, NGOAI_SACH, KEM_SACH, ngauNhien, mauSo, sinh, sinhCoDinh, nhoHon, rutGon, dauHieu, chuDau, ke };

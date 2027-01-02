@@ -249,16 +249,19 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
   // Thứ cần bấm chưa hiện dù sổ nói nó phải có: người thật đợi lệnh đang đi, chốt số gõ dở (trang hoãn vẽ khi ô còn mở), bấm Thử lại nếu trang
   // đang hỏi, rồi chờ thêm ba giây. Trong lúc đợi trang có thể tự sang tháng theo chuyến vừa chuyển: mở lại tháng đang làm. Vẫn không hiện thì là hụt.
   async function doiHien(ten, hien, { thang, bo = () => false } = {}) {
+    let cham = 0;   // số giây trang rảnh hẳn mà thứ phải có vẫn chưa hiện
     for (let i = 0, ranh = 0; i < 24 && ranh < 3 && !await hien() && !bo(); i += 1) {
       const thuLai = page.locator(".retry-command");
       if (cho.length) { ghiVet("đợi", ten); await traLai(cho[0], "xong"); }
       else if (goDo) { ghiVet("chốt số gõ dở để màn vẽ lại"); await phim("Enter"); }
       else if (await thuLai.count()) { ghiVet("bấm Thử lại"); await thuLai.first().click(); }
-      else { ranh += 1; await chay(1000); }
+      else { ranh += 1; if (!await banRon()) cham += 1; await chay(1000); }
       await chay(50);
       await lang();
       await veThang(thang);
     }
+    // Trang vẽ lại trong chưa tới nửa giây. Rảnh từ hai giây mới hiện là hiện muộn: người thật đã bỏ đi, không được tính như hiện ngay.
+    if (cham >= 2 && await hien()) loiTrang.push(`${ten} muộn: trang rảnh ${cham} giây mới thấy`);
   }
   // Bấm vào một ô. Ô bị che hay dòng không còn thì người thật thấy ngay nên không làm tiếp (tính là một lần hụt). Bấm được rồi mà con trỏ ở
   // chỗ khác: khi sắp gõ theo giấy thì mắt đã sang tờ giấy nên vẫn gõ (`mu`); việc phải nhìn ô mới làm được thì thôi.
@@ -390,13 +393,14 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
       const dong = nut.nth(thu % co), chu = await dong.evaluate((n) => ({ ghost: n.dataset.ghost, cau: n.closest("tr").innerText }));
       const id = chu.ghost.split("-")[1], [, d, m, y] = /ngày cũ (\d\d)\/(\d\d)\/(\d{4})/.exec(chu.cau) ?? [];
       // Người bấm thấy ngày đang ở tháng nào chứ không thấy ngày người khác vừa sửa, nên `thay` là ngày do chính họ đã đổi.
+      const dangLuuNgay = giay.chuaVao(`${id}:ngay`);   // lúc bấm có đúng là còn một ngày của dòng này chưa vào sổ
       if (d) giay.dinhGo(`${id}:ngay`, `${y}-${m}-${d}`, [], { nut: true });
       ghiVet("hoàn tác", id);
       goDo = null;
       await dong.click();
       await chay(50);
       await lang();
-      if (d && (await cauBao()).some((c) => /Chưa hoàn tác gì|Đang lưu ngày của dòng này\. Đợi xong/.test(c))) { giay.tuBo(`${id}:ngay`, `${y}-${m}-${d}`); ghiVet("hoàn tác bị từ chối", id); }
+      if (d && (await cauBao()).some((c) => c.includes("Chưa hoàn tác gì") || dangLuuNgay && /Đang lưu ngày của dòng này\. Đợi xong/.test(c))) { giay.tuBo(`${id}:ngay`, `${y}-${m}-${d}`); ghiVet("hoàn tác bị từ chối", id); }
     },
     async esc() { await phim("Escape"); },
     async "nguoi-khac"({ o, so }) {

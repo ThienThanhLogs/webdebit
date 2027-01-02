@@ -13,7 +13,7 @@
 
 "use strict";
 
-const { sinh, NGOAI_SACH, VIEC_BAM } = require("./chuoi.js");
+const { sinh, sinhCoDinh, NGOAI_SACH, VIEC_BAM } = require("./chuoi.js");
 const { choi } = require("./nguoi-go.js");
 const { docCa, soVoiMong } = require("./ca.js");
 
@@ -27,7 +27,7 @@ const HAT_SACH = Array.from({ length: 12 }, (_, i) => 1500000 + i);
  * không có lỗi mới; hong: bộ kiểm không chạy hết được chuỗi đó; het: các lỗi đã khai mà không còn ra. `sach`: chạy HAT_SACH theo luật của lượt sạch thay cho bộ nhanh. */
 async function chayNhanh({ goc, sach = false, chay = choi } = {}) {
   let lan = 0;
-  const het = [], viec = sach ? HAT_SACH.map((h) => [h, sinh(h, { tat: Object.keys(NGOAI_SACH) }), []]) : [...docCa().map((ca) => [ca.file, ca.chuoi, ca.mong]), ...HAT_XANH.map((h) => [h, sinh(h), []]), ...SEED_CO_DINH.map((x) => [x.hat, sinh(x.hat), x.mong])];
+  const het = [], viec = sach ? HAT_SACH.map((h) => [h, sinh(h, { tat: Object.keys(NGOAI_SACH) }), []]) : [...docCa().map((ca) => [ca.file, ca.chuoi, ca.mong]), ...HAT_XANH.map((h) => [h, sinhCoDinh(h), []]), ...SEED_CO_DINH.map((x) => [x.hat, sinh(x.hat), x.mong])];
   for (const [hat, chuoi, mong] of viec) {
     lan += 1;
     const { loi, hut, hong, vetBuoc } = await chay(chuoi, { goc, sach }), so = soVoiMong(loi, mong);

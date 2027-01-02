@@ -73,6 +73,8 @@ function toGiay() {
     // dù sau đó người gõ nhấn Enter hay Esc. Chỉ khai khi thấy ô còn mở và còn đúng số đó: đã rời ô rồi thì nó là một số riêng, mất là mất.
     goDe(o, so) { const x = go.findLast((g) => g.o === o && g.so === so); if (x) x.de = true; },
     lanDan: () => ++lanDan,
+    // Ô này còn số nào người gõ yêu cầu mà chưa vào sổ. Trang nói "đang lưu" ô này thì phải có thật, không tin câu đó suông.
+    chuaVao(o) { const dem = (ds) => ds.filter((x) => x.o === o).length; return dem(go.filter((x) => !x.bo)) > dem(vao); },
     // Mọi câu màn đang hiện, mỗi lần nhìn. Giữ thứ tự với các việc: câu hiện ra trước khi bấm thì không nói gì về lần bấm đó.
     nghe(nay) {
       for (const cau of nay) if (!dangNoi.includes(cau)) noiRa.push({ cau, truoc: dangNoi, luc: ++luc });
@@ -135,7 +137,7 @@ function toGiay() {
       const lay = (ds) => new Set(ds.flatMap(soTrong)), noi = lay(cau.filter((c) => !khoeLuu(c))), khoe = lay(noiRa.map((n) => n.cau).filter(khoeLuu));
       const cum = (id) => go.filter((x) => x.cum === id), daGhi = (id) => cum(id).filter((x) => vao.some((v) => v.so === x.so && v.o === x.o)).length;
       // Câu tổng của lượt dán: "Ghi được 2/3 giá." hay "Đã ghi 3 giá."; một dòng có thể nói về vài lượt.
-      const dem = (c) => [...c.matchAll(/Ghi được (\d+)\/(\d+) giá|Đã ghi (\d+) giá/g)].map((m) => ({ ghi: Number(m[1] ?? m[3]), tong: Number(m[2] ?? m[3]) }));
+      const dem = (c) => [...c.matchAll(/Ghi được (\d+)\/(\d+) (?:giá|ô phụ phí)|Đã ghi (\d+) (?:giá|ô phụ phí)/g)].map((m) => ({ ghi: Number(m[1] ?? m[3]), tong: Number(m[2] ?? m[3]) }));
       const dungCum = (ds, x) => x.cum && ds.some((c) => /Các số vừa dán chưa ghi/.test(c));   // chỉ đếm mà không nêu số nào chưa vào thì chưa phải là báo
       // Câu nói gộp "và 2 ô khác" chỉ đủ cho hai số, "Lệnh vừa bấm chưa ghi" chỉ nói về nút bấm sau cùng. Số rơi nhiều hơn thế vẫn là mất im.
       const goi = (o, t) => Boolean(ten(o)) && t.includes(ten(o)) && cotCuaTen(t) === o.split(":")[1];

@@ -560,12 +560,18 @@ test("lượt sạch: bộ sinh thật sự không ra thao tác nào đã nói l
   assert.ok(so / 3000 > 4, `trung bình ${so / 3000} số mỗi chuỗi`);
 });
 
+test("tắt hang-rieng chỉ bỏ gõ theo hàng ở sổ có cột phí riêng", () => {
+  const cot = new Set();
+  for (let hat = 0; hat < 600; hat += 1) { const c = sinh(hat, { tat: ["hang-rieng"] }); if (JSON.stringify(c.buoc).includes('"phim":"Tab"')) cot.add(c.mau.cot); }
+  assert.deepEqual([...cot], ["khac"]);
+});
+
 // So với lượt đầy đủ, lượt sạch thiếu đúng những gì nó nói. Tắt một nhóm có thể kéo theo tình huống khác biến mất: phụ phí ở cột Khác chỉ có trong
 // nhóm "Tab sang phụ phí". Thiếu mà không có tên ở đây thì đỏ.
 test("lượt sạch: mọi tình huống nó không bao giờ gặp đều có tên trong phạm vi được in ra", () => {
   const net = (chuoi) => {
     const ra = new Set(), them = (x) => {
-      if (x.lam) ra.add([x.lam, typeof x.viec === "string" ? x.viec : "", x.tra ?? ""].join(":"));
+      if (x.lam) ra.add([x.lam, typeof x.viec === "string" ? x.viec : "", x.lam === "nguoi-khac" && x.o.endsWith(":ngay") ? "ngay" : x.tra ?? ""].join(":"));
       else { ra.add(`gõ ${x.o.split(":")[1]} ở sổ ${chuoi.mau.cot}`); ra.add(`phím ${x.phim}`); if (x.giua) ra.add(`giữa số:${x.giua.viec}`); }
     };
     for (const b of chuoi.buoc) for (const x of [b, ...(Array.isArray(b.viec) ? b.viec : [])]) them(x);
@@ -574,7 +580,7 @@ test("lượt sạch: mọi tình huống nó không bao giờ gặp đều có 
   const het = (tat) => { const ra = new Set(); for (let hat = 0; hat < 4000; hat += 1) for (const x of net(sinh(hat, { tat }))) ra.add(x); return ra; };
   const sach = het(Object.keys(NGOAI_SACH)), thieu = [...het([])].filter((x) => !sach.has(x));
   const TEN = { "phím Tab": "Tab sang phụ phí", "phím ArrowDown": "phím mũi tên", "dan::": "dán cột giá", "xoa::": "xóa trắng phụ phí", "chen::": "chuyến mới chen vào", "doi-ngay::chuyen": "đổi ngày", "doi-ngay::giu": "đổi ngày",
-    "hoan-tac::": "Hoàn tác", "nguoi-khac::": "người khác sửa cùng lúc", "gõ phi ở sổ khac": "phụ phí ở cột Khác", "tin::": "trang đọc lại sổ giữa lúc gõ" };
+    "hoan-tac::": "Hoàn tác", "nguoi-khac::": "người khác sửa cùng lúc", "nguoi-khac::ngay": "người khác chuyển chuyến đi", "gõ phi ở sổ khac": "phụ phí ở cột Khác", "tin::": "trang đọc lại sổ giữa lúc gõ" };
   assert.deepEqual(thieu.sort(), Object.keys(TEN).sort());
   assert.deepEqual([...new Set(Object.values(TEN))].sort(), [...Object.values(NGOAI_SACH), ...KEM_SACH].sort());
 });
