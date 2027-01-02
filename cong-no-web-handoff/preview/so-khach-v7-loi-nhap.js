@@ -470,9 +470,9 @@ const SoKhachV7LoiNhap = (() => {
         den(s.active, 'on'); sang('enter', true, false); moCauHoi();
       },
       ...Dan.tao(s, { neu, catKhay, traKhay, vaoKhay, veKhay, chot, chonO, nhanSo, duoi, xep, daThay, choO, bang, soTrongSo }),   // paste, pasteAt, traDan
-      // Khung ô Khác sửa hay xóa (value null) một khoản, khung đã hỏi xong: không dời con trỏ, không mở ô, không đụng khay. Trả mã lệnh.
-      line(addr, value, { note } = {}) {
-        return xep(addr, value === null ? 'void' : 'set', daThay(addr), value, 'type', false, { note });
+      // Khung ô Khác sửa hay xóa (value null) một khoản, khung đã hỏi xong: không dời con trỏ, mở ô hay đụng khay. Trả mã lệnh. saw: của sổ lõi chưa được vẽ.
+      line(addr, value, { note, saw } = {}) {
+        return xep(addr, value === null ? 'void' : 'set', { ...daThay(addr), ...saw }, value, 'type', false, { note });
       },
       // Cộng một khoản ở ô Khác: không đè số nào, số đã thấy là tổng của đúng loại phí đó. saw: khung đã chụp ở chữ số đầu thì thắng số lõi đang có;
       // tháng và Thành tiền khung không đưa thì lấy của lõi.

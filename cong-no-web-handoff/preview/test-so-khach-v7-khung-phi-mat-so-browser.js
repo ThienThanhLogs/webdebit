@@ -186,6 +186,63 @@ test('lỗi 3d: khung Phụ phí, sửa số rồi gõ ghi chú ngay thì ghi ch
   assert.equal(body(world, 'trips/fees/replace').length, 2, 'không lệnh nào ghi nửa câu ghi chú');
 }));
 
+// Lần sửa số đợi sau lần đổi loại của chính khoản đó: đổi loại xong khoản mang mã mới, lần sửa đi như số gõ vào đúng khoản mới (ý định của lõi, kèm số
+// người gõ thấy ở đó), không còn là lệnh ghi thẳng.
+for (const [name, target, first] of [['chuyến', 'trip:11', 501], ['dòng sổ gốc', 'legacy:22', 521]]) {
+  test(`đổi loại một khoản rồi sửa số khi chưa xong (${name}): lần sửa gửi cho khoản mới, kèm số đã thấy`, async () => withPage(async ({ page, world }) => {
+    const replace = await gate(page, REPLACE), drawer = box(page);
+    await page.locator(`td.fee-other[data-fee-target="${target}"]`).click();
+    await page.locator('.fee-drawer .fee-line-type').first().selectOption({ label: 'Bảo hiểm' === await page.locator('.fee-drawer .fee-line-type option:checked').first().innerText() ? 'Ghép' : 'Bảo hiểm' });
+    await replace.arrived;
+    await drawer.lines.first().click();
+    const old = (await drawer.line.inputValue()).replace(/\D/g, '');
+    await key(page, '350000');
+    replace.open();
+    await settled(page);
+    const [typed, amount] = body(world, 'trips/fees/replace');
+    assert.deepEqual([typed.fee_line_id, typed.saw], [first, undefined]);
+    assert.notEqual(amount.fee_line_id, first, 'khoản mới mang mã mới');
+    assert.deepEqual([amount.amount_vnd, amount.fee_type_id, amount.saw?.state, amount.saw?.vnd], ['350000', typed.fee_type_id, 'value', old]);
+    assert.equal(await drawer.said(), '');
+    assert.equal(await drawer.lines.first().innerText(), '350.000');
+  }));
+}
+
+// Ô giá đang mở thì bảng chưa vẽ sổ mới, lõi chưa có khoản mang mã mới: số đã thấy đi kèm từ khung.
+test('đổi loại rồi sửa số, đóng khung và đang gõ ở ô giá khi tới lượt: khoản mới vẫn nhận số, chữ ở ô giá còn nguyên', async () => withPage(async ({ page, world }) => {
+  const replace = await gate(page, REPLACE), drawer = box(page);
+  await other(page, 11).click();
+  await page.locator('.fee-drawer .fee-line-type').first().selectOption({ label: 'Bảo hiểm' });
+  await replace.arrived;
+  await drawer.lines.first().click();
+  await key(page, '350000');
+  await page.locator('.fee-drawer .fee-close').click();
+  await price(page, 12).click();
+  await page.keyboard.type('4300');
+  replace.open();
+  await settled(page);
+  const amount = body(world, 'trips/fees/replace')[1];
+  assert.deepEqual([amount?.amount_vnd, amount?.saw?.vnd, lineOf(world, 4)?.amount_vnd], ['350000', '300000', '350000']);
+  await key(page, '0000');
+  await settled(page);
+  assert.deepEqual(prices(world), [[12, '43000000']]);
+}));
+
+test('đổi loại bị từ chối mà có lần sửa số đợi sau: lần sửa vào khoản cũ, như trước', async () => withPage(async ({ page, world }) => {
+  const replace = await gate(page, REPLACE), drawer = box(page);
+  await other(page, 11).click();
+  await page.locator('.fee-drawer .fee-line-type').first().selectOption({ label: 'Bảo hiểm' });
+  await replace.arrived;
+  await drawer.lines.first().click();
+  await key(page, '350000');
+  world.failNext = { error: 'FEE_TYPE_INACTIVE', message: 'Loại phí này đã ngừng dùng.' };
+  replace.open();
+  await settled(page);
+  const [, amount] = body(world, 'trips/fees/replace');
+  assert.deepEqual([amount.fee_line_id, amount.amount_vnd, amount.fee_type_id, amount.saw?.vnd], [501, '350000', 2, '300000']);
+  assert.deepEqual([lineOf(world, 2).amount_vnd, world.trips[0].fee_lines.length], ['350000', 2]);
+}));
+
 // Gõ xong ghi chú rồi mới có trả lời: rời ô trước hay sau câu trả lời đều lưu đủ, đúng khoản, giữ số vừa sửa.
 for (const [name, early, leave] of [['rời ô trước khi máy chủ trả lời', true, 'Tab'], ['gõ xong, chờ trả lời rồi mới Tab', false, 'Tab'],
   ['bấm × khi chưa có trả lời', true, '×'], ['bấm ra ngoài khi chưa có trả lời', true, 'ngoài']]) {
