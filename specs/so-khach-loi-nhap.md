@@ -248,7 +248,7 @@ Ca bắt buộc nằm ở [`hai-may.js`](../scripts/kiem-nhap-lieu/hai-may.js): 
 
 ## 11. Chặng 6: gỡ gì, còn gì
 
-ĐỀ XUẤT của Claude 1/1/2027, đang làm ở PR 1241. Công tắc, và đường cũ trong `edit-ui`, `fee-ui`, `hoan-tac-ui`, `cau-hoi-mo`, `api.js`, đã gỡ 2/1/2027, cùng `loi-bong`, `gia-cho-ui`, `phi-cho-ui`; lệnh ghi cuối trong `khung-phi-gui` cũng đã gỡ (mức trần một cửa: ghi 0).
+ĐỀ XUẤT của Claude 1/1/2027, đã có mã ở PR 1241, chưa merge, chưa triển khai. Công tắc, và đường cũ trong `edit-ui`, `fee-ui`, `hoan-tac-ui`, `cau-hoi-mo`, `api.js`, đã gỡ 2/1/2027, cùng `loi-bong`, `gia-cho-ui`, `phi-cho-ui`; lệnh ghi cuối trong `khung-phi-gui` cũng đã gỡ (mức trần một cửa: ghi 0).
 
 | Phần | Kết cục |
 | --- | --- |
