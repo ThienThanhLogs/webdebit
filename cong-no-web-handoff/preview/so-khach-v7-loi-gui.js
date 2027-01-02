@@ -372,23 +372,35 @@ const SoKhachV7LoiGui = (() => {
     }
     // Khung ô Khác sau cú bấm bị chặn (KHUNG-PHU-PHI-01 (5), NHAP-LIEU-01 (11)): chữ số gõ tiếp là số rời, không nối vào số trong khung. Lõi giữ
     // như số gõ lúc đang có hộp (ask), không tạo lệnh; xong thì vào khay "Chưa vào ô nào" (enter lúc hết số thì đóng hộp). chan: vừa bị chặn,
-    // từ đây không phím nào sửa số trong khung; thoi: quay lại sửa số đó, hay khung đã nhận nó.
+    // từ đây không phím nào sửa số trong khung; thoi: quay lại khung (bấm trong khung, Esc, đóng khung) hay khung đã nhận số đó. Tab, Shift+Tab chỉ
+    // kết số mới, không chuyển tiêu điểm. Đã có số vào khay thì Enter không có số mới không làm gì: người đang gõ cả dãy mà không nhìn.
     function soRoi() {
-      let bat = false, hop = false;   // hop: đã mở hộp của lõi cho số rời, xong phải đóng
-      const go = chu => { giao(on => { if (!core.s.loose) on.leave(); on.ask(); on.digit(chu); }); hop = true; };
-      const xong = (tiep = false) => { bat = tiep; if (hop) { hop = false; giao(on => { on.done(); on.ask(); on.enter(); }); } };
+      let bat = false, moi = false, gui = false;   // moi: đang gõ một số mới; gui: trạng thái này đã có số vào khay
+      const dong = () => giao(on => { on.done(); on.ask(); on.enter(); });
+      const go = chu => {
+        if (moi && !core.s.loose) gui = true;   // số trước đã được nơi khác cất vào khay
+        giao(on => { if (!core.s.loose) on.leave(); on.ask(); on.digit(chu); });
+        moi = true;
+      };
+      const xong = (tiep = false) => { bat = tiep; gui = tiep && (gui || moi); if (moi) { moi = false; dong(); } };
       return {
         chan: () => xong(true),
         thoi: () => xong(),
         dang: () => bat,
         // true: khung không nhận phím này. oTien: gõ ở ô Số tiền. lap: phím đang giữ.
         phim(key, oTien, lap) {
-          if (!bat || !oTien) return false;
+          if (!bat) return false;
+          if (key === 'Escape') { xong(); return false; }
+          if (key === 'Tab') { if (moi) xong(true); return true; }
+          if (!oTien) return false;
           const so = core.s.loose;
           if (/^[0-9]$/.test(key) || !so && key === '-') go(key);
-          else if (key === 'Enter') { if (!so && !lap) return false; xong(true); }
+          else if (key === 'Enter') { if (moi) xong(true); else if (!gui && !lap) return false; }
           else if (!/^(Backspace|Delete|Home|End|Arrow\w+)$/.test(key)) return false;
-          else if (key === 'Backspace' && so) giao(on => { on.ask(); on.input(so.slice(0, -1)); });
+          else if (key === 'Backspace' && so) {
+            giao(on => { on.ask(); on.input(so.slice(0, -1)); });
+            if (!core.s.loose) { moi = false; dong(); }   // xóa hết chữ số: coi như chưa có số mới
+          }
           return true;
         },
         // Mỗi dòng hay ô dán là một số.
@@ -415,6 +427,24 @@ const SoKhachV7LoiGui = (() => {
     // Lệnh sửa khoản bị trả lại vì người khác đã thay khoản đó: id lệnh → { row, line: khoản mới, value, note } (fee-ui lần ra từ Lịch sử).
     const biThay = new Map();
     const cua = {
+      // Khung phụ phí đóng bằng × khi còn số tiền chưa gửi (HANG-DOI-GIU-SO-01 (1)): số vào "Chưa lưu …" theo dòng và loại phí như ô cột phí,
+      // nên còn tới khi bấm × ở câu đó hay ô được gõ lại và lưu. o: [ô nhập, loại phí], ô khoản mới đứng trước; dong: các dòng khung đang nhắm.
+      // Ô của một khoản trùng loại với số đứng trước thì giữ theo khoản đó, để hai số không đè nhau. Ô đã vào danh sách thì xóa chữ; còn lại
+      // (không đọc ra số, chưa có loại) theo câu ngắn lúc đóng.
+      boSo(o, dong) {
+        const daCo = new Set();
+        for (const [nhap, loai] of o) {
+          if (!loai || !dong.length) continue;
+          let so; try { so = String(model().parseFeeInput(nhap.value, phiModel().feeSign(loai))); } catch { continue; }
+          const trung = daCo.has(loai.id) && Number(nhap.dataset.line), typeId = Number(loai.id);
+          daCo.add(loai.id);
+          for (const { payload, what } of dong) {
+            api.loi.lost({ path: `/api/v7/trips/fees/${trung ? 'replace' : 'set'}`, label: `${api.tenLoai(typeId)} của ${what}`,
+              intent: { ...(trung ? { fee_line_id: trung } : { target: payload }), fee_type_id: typeId, amount_vnd: so } }, [], null);
+          }
+          nhap.value = nhap.defaultValue;
+        }
+      },
       // Số người gõ đang thấy ở dòng này, chụp lúc gõ chữ số đầu: tổng từng loại phí, tháng, Thành tiền của dòng sổ gốc.
       chup(row) {
         const so = core.s.so.cells, [kind, code] = row.split(':');

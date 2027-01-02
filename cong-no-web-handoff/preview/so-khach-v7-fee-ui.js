@@ -295,11 +295,9 @@
   // Còn số chưa lưu thì cả cú bấm (nhấn, thả, click) không tới trang: menu Thêm cột phí, menu ghi chú (chuột phải) hay nút khác mà mở ra và giữ bàn phím thì Enter
   // chạy việc của nó, không lưu số vừa gõ như câu nhắc nói.
   let held = false;
-  // Sau cú bấm bị chặn, số gõ tiếp ở ô Số tiền là số rời (api.nhapLoi.roi), không phím nào sửa số trong khung; Enter khi không có số mới thì lưu
-  // số đó như câu nhắc. Bấm vào ô Số tiền, hay Tab quay về ô, mới là sửa tiếp: khung tự đưa con trỏ về (keepTyping) thì không.
-  const oTien = node => node.matches('.fee-add-amount,.fee-line-amount'); let tab = false;
-  for (const type of ['keydown', 'keyup']) document.addEventListener(type, event => { if (event.key === 'Tab') tab = type === 'keydown'; }, true);
-  drawerEl.addEventListener('focusin', event => { if (tab && oTien(event.target)) api.nhapLoi.roi.thoi(); });
+  // Sau cú bấm bị chặn, số gõ tiếp ở ô Số tiền là số rời và Tab không rời ô (api.nhapLoi.roi), không phím nào sửa số trong khung; Enter khi chưa có
+  // số nào vào khay thì lưu số đó như câu nhắc. Chỉ bấm trong khung, Esc hay đóng khung mới quay lại khung.
+  const oTien = node => node.matches('.fee-add-amount,.fee-line-amount');
   drawerEl.addEventListener('beforeinput', event => { if (event.inputType !== 'insertLineBreak' && oTien(event.target) && api.nhapLoi.roi.dang()) event.preventDefault(); });   // insertLineBreak là Enter
   drawerEl.addEventListener('keydown', event => {
     if (event.ctrlKey || event.metaKey || event.altKey || !api.nhapLoi.roi.phim(event.key, oTien(event.target), event.repeat)) return;
@@ -311,13 +309,13 @@
   for (const type of ['pointerdown', 'mousedown', 'click', 'contextmenu']) document.addEventListener(type, event => {
     const press = type === 'pointerdown', blocked = held;
     if (type !== 'mousedown') held = false;
-    if (!drawer || !confirmEl.hidden || drawerEl.contains(event.target)) { if (press && oTien(event.target)) api.nhapLoi.roi.thoi(); return; }
+    if (!drawer || !confirmEl.hidden || drawerEl.contains(event.target)) { if (press) api.nhapLoi.roi.thoi(); return; }
     const retry = event.target.closest?.('.retry-command');   // Thử lại ở đầu sổ: khung ở lại, theo kết quả
     if (retry || drawer.batch) { if (retry && type === 'click') focusTyped(); return; }
     if (press ? unsaved() : blocked) {
       event.preventDefault();
       event.stopImmediatePropagation();
-      if (press) { held = true; tab = false; api.nhapLoi.roi.chan(); keepTyping(); }   // tab: phím nhả ngoài trang thì cờ còn đứng, keepTyping không phải Tab về
+      if (press) { held = true; api.nhapLoi.roi.chan(); keepTyping(); }
     } else if (press) {
       if (drawerEl.contains(document.activeElement)) document.activeElement.blur();
       closeDrawer(false);
@@ -433,8 +431,10 @@
     sender.change(lineJob(line, { note }, `ghi chú "${note}"`), line);
   }
 
+  const boSo = () => api.nhapLoi.boSo([...drawerEl.querySelectorAll('.fee-add-amount,.fee-line-amount')].filter(box.unsaved)   // đóng bằng ×: số tiền vào "Chưa lưu …", chữ khác theo câu ngắn
+    .reverse().map(o => [o, typeOf(o.dataset.line ? lineOf(o.dataset.line)?.fee_type_id : adder('type')?.value)]), (drawer.batch ? selected() : [drawer.target]).map(findTarget).filter(Boolean));
   drawerEl.addEventListener('click', async event => {
-    if (event.target.closest('.fee-close')) { closeDrawer(); return; }
+    if (event.target.closest('.fee-close')) { boSo(); closeDrawer(); return; }
     // Mũi tên ở ô tên mới nằm đúng chỗ mũi tên của danh sách: bấm là về danh sách và mở luôn.
     if (event.target.closest('.fee-add-back')) {
       nameNew(false);
@@ -444,7 +444,7 @@
     const amount = event.target.closest('.fee-amt');
     if (amount && !amount.querySelector('input')) {
       const id = Number(amount.dataset.line);
-      editing = { id, blank: box.onLine(id).some(job => job.change.amount_vnd) }; api.nhapLoi.roi.thoi(); renderDrawer();   // bấm số của khoản là mở ô để gõ
+      editing = { id, blank: box.onLine(id).some(job => job.change.amount_vnd) }; renderDrawer();
       const input = drawerEl.querySelector('.fee-line-amount'); input.focus(); input.select(); return;
     }
     const dismiss = event.target.closest('.fee-dismiss, .fee-keep');
