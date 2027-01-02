@@ -40,20 +40,91 @@ async function refusedClick(page, id = 11) {
   assert.match(await drawer(page).locator('.fee-error').innerText(), /Chưa lưu số vừa gõ/);
 }
 
-test('bấm ô giá khác bị chặn rồi gõ tiếp: số mới vào khay, không dính vào số trong khung; Enter sau đó mới lưu số trong khung', async () => withPage(async ({ page, world }) => {
+test('bấm ô giá khác bị chặn rồi gõ tiếp: số mới vào khay; Enter nữa không làm gì, bấm vào ô rồi Enter mới lưu số trong khung', async () => withPage(async ({ page, world }) => {
   await unsavedInFrame(page);
   await refusedClick(page);
   await page.keyboard.type('41100000');
+  await page.keyboard.press('Enter');
   await page.keyboard.press('Enter');
   await settled(page);
   assert.deepEqual(feePosts(world), []);
   assert.equal(await amount(page).inputValue(), '309000');
   await inTray(page, '41.100.000');
+  await amount(page).click();
   await page.keyboard.press('Enter');
   await settled(page);
   assert.deepEqual([feePosts(world), prices(world)], [[['add', '12', '309000']], [[12, '41080000']]]);
   await inTray(page, '41.100.000');
 }));
+
+// Danh sách số gõ mà không nhìn: giá chuyến 11, phí chuyến 11, giá chuyến 12. Không số nào vào khung, vào ghi chú hay vào ô giá nào.
+test('gõ cả dãy số bằng Tab, Enter sau cú bấm bị chặn: cả ba vào khay, khung còn số cũ, không gửi gì', async () => withPage(async ({ page, world }) => {
+  await unsavedInFrame(page, '305000');
+  await refusedClick(page);
+  for (const key of ['41070000', 'Tab', '308000', 'Enter', '41090000', 'Tab']) await (/^\d+$/.test(key) ? page.keyboard.type(key) : page.keyboard.press(key));
+  await settled(page);
+  assert.deepEqual([await amount(page).inputValue(), await drawer(page).locator('.fee-add-note').inputValue()], ['305000', '']);
+  assert.deepEqual([feePosts(world), prices(world)], [[], [[12, '41080000']]]);
+  await inTray(page, '41.070.000', '308.000', '41.090.000');
+}));
+
+test('sau cú bấm bị chặn, Tab và Shift+Tab không chuyển tiêu điểm; chưa gõ số mới thì Enter vẫn lưu số trong khung', async () => withPage(async ({ page, world }) => {
+  await unsavedInFrame(page);
+  await refusedClick(page);
+  for (const key of ['Tab', 'Tab', 'Shift+Tab']) {
+    await page.keyboard.press(key);
+    assert.equal(await amount(page).evaluate(node => node === document.activeElement), true, key);
+  }
+  await page.keyboard.press('Enter');
+  await settled(page);
+  assert.deepEqual([feePosts(world), await tray(page)], [[['add', '12', '309000']], '']);
+}));
+
+const LIST_GOES_ON = {
+  'Enter, gõ một chữ số rồi xóa, Enter': [['4110', 'Enter', '5', 'Backspace', 'Enter'], ['4.110']],
+  'Shift+Tab rồi Enter': [['4110', 'Shift+Tab', 'Enter', 'Enter'], ['4.110']],
+};
+for (const [name, [keys, numbers]] of Object.entries(LIST_GOES_ON)) {
+  test(`đã có số vào khay thì Enter không có số mới không làm gì: ${name}`, async () => withPage(async ({ page, world }) => {
+    await unsavedInFrame(page);
+    await refusedClick(page);
+    for (const key of keys) await (/^\d+$/.test(key) ? page.keyboard.type(key) : page.keyboard.press(key));
+    await settled(page);
+    assert.deepEqual([feePosts(world), await amount(page).inputValue()], [[], '309000']);
+    await inTray(page, ...numbers);
+  }));
+}
+
+test('đã có số vào khay vì cú bấm bị chặn lần hai: Enter vẫn không lưu số trong khung', async () => withPage(async ({ page, world }) => {
+  await unsavedInFrame(page);
+  await refusedClick(page);
+  await page.keyboard.type('4110');
+  await refusedClick(page);
+  await page.keyboard.press('Enter');
+  await settled(page);
+  assert.deepEqual([feePosts(world), await amount(page).inputValue()], [[], '309000']);
+  await inTray(page, '4.110');
+}));
+
+test('bấm chỗ khác trong khung là quay lại khung: Tab lại đi tiếp', async () => withPage(async ({ page }) => {
+  await unsavedInFrame(page);
+  await refusedClick(page);
+  const note = drawer(page).locator('.fee-add-note');
+  await note.click();
+  await page.keyboard.press('Tab');
+  assert.equal(await note.evaluate(node => node === document.activeElement), false);
+}));
+
+test('Esc ở ô số của một khoản cũng là quay lại khung: gõ ở ô Số tiền vào ô đó', async () => withPage(async ({ page }) => {
+  await other(page, 12).click();
+  await drawer(page).locator('.fee-amt').click();
+  await page.keyboard.type('309000');
+  await refusedClick(page);
+  await page.keyboard.press('Escape');
+  await amount(page).focus();
+  await page.keyboard.type('5000');
+  assert.deepEqual([await amount(page).inputValue(), await tray(page)], ['5000', '']);
+}, { line: true }));
 
 test('ô số của một khoản đang có: cùng luật', async () => withPage(async ({ page, world }) => {
   await other(page, 12).click();
@@ -66,6 +137,7 @@ test('ô số của một khoản đang có: cùng luật', async () => withPage
   assert.deepEqual(feePosts(world), []);
   assert.equal(await drawer(page).locator('.fee-line-amount').inputValue(), '309000');
   await inTray(page, '41.100.000');
+  await drawer(page).locator('.fee-line-amount').click();
   await page.keyboard.press('Enter');
   await settled(page);
   assert.deepEqual(feePosts(world), [['replace', 701, '309000']]);
@@ -81,24 +153,17 @@ test('sau cú bấm bị chặn, bấm số tiền của một khoản để m�
   assert.deepEqual([await drawer(page).locator('.fee-line-amount').inputValue(), await tray(page)], ['5000', '']);
 }, { line: true }));
 
-// Chỉ bấm vào ô Số tiền, hay Tab rồi quay về ô đó, mới là quay lại sửa số trong khung: gõ tiếp nối vào như thường.
-const BACK = {
-  'bấm vào ô Số tiền': async page => { await amount(page).click(); await page.keyboard.press('End'); },
-  'Tab rồi Shift+Tab': async page => { await page.keyboard.press('Tab'); await page.keyboard.press('Shift+Tab'); await page.keyboard.press('End'); },
-};
-for (const [name, act] of Object.entries(BACK)) {
-  test(`sau cú bấm bị chặn, ${name}: gõ tiếp sửa số trong khung`, async () => withPage(async ({ page, world }) => {
-    await unsavedInFrame(page);
-    await refusedClick(page);
-    await act(page);
-    await page.keyboard.type('5');
-    assert.equal(await amount(page).inputValue(), '3090005');
-    assert.equal(await tray(page), '');
-    await page.keyboard.press('Enter');
-    await settled(page);
-    assert.deepEqual(feePosts(world), [['add', '12', '3090005']]);
-  }));
-}
+test('sau cú bấm bị chặn, bấm vào ô Số tiền: gõ tiếp sửa số trong khung', async () => withPage(async ({ page, world }) => {
+  await unsavedInFrame(page);
+  await refusedClick(page);
+  await amount(page).click();
+  await page.keyboard.press('End');
+  await page.keyboard.type('5');
+  assert.deepEqual([await amount(page).inputValue(), await tray(page)], ['3090005', '']);
+  await page.keyboard.press('Enter');
+  await settled(page);
+  assert.deepEqual(feePosts(world), [['add', '12', '3090005']]);
+}));
 
 // Từ cú bấm bị chặn, không phím nào sửa số trong khung: phím sửa và phím đi là của số mới (hay không làm gì), chữ số gõ tiếp vẫn là số mới.
 const NEW_NUMBER = {
@@ -175,6 +240,8 @@ test('dán sau cú bấm bị chặn: số dán vào khay, không dính vào s�
     return !node.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
   });
   assert.equal(stopped, true);
+  await page.keyboard.press('Enter');
+  await settled(page);
   await inTray(page, '41.100.000', '41.200.000');
   assert.deepEqual([feePosts(world), await amount(page).inputValue()], [[], '309000']);
 }));

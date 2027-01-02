@@ -372,23 +372,35 @@ const SoKhachV7LoiGui = (() => {
     }
     // Khung ô Khác sau cú bấm bị chặn (KHUNG-PHU-PHI-01 (5), NHAP-LIEU-01 (11)): chữ số gõ tiếp là số rời, không nối vào số trong khung. Lõi giữ
     // như số gõ lúc đang có hộp (ask), không tạo lệnh; xong thì vào khay "Chưa vào ô nào" (enter lúc hết số thì đóng hộp). chan: vừa bị chặn,
-    // từ đây không phím nào sửa số trong khung; thoi: quay lại sửa số đó, hay khung đã nhận nó.
+    // từ đây không phím nào sửa số trong khung; thoi: quay lại khung (bấm trong khung, Esc, đóng khung) hay khung đã nhận số đó. Tab, Shift+Tab chỉ
+    // kết số mới, không chuyển tiêu điểm. Đã có số vào khay thì Enter không có số mới không làm gì: người đang gõ cả dãy mà không nhìn.
     function soRoi() {
-      let bat = false, hop = false;   // hop: đã mở hộp của lõi cho số rời, xong phải đóng
-      const go = chu => { giao(on => { if (!core.s.loose) on.leave(); on.ask(); on.digit(chu); }); hop = true; };
-      const xong = (tiep = false) => { bat = tiep; if (hop) { hop = false; giao(on => { on.done(); on.ask(); on.enter(); }); } };
+      let bat = false, moi = false, gui = false;   // moi: đang gõ một số mới; gui: trạng thái này đã có số vào khay
+      const dong = () => giao(on => { on.done(); on.ask(); on.enter(); });
+      const go = chu => {
+        if (moi && !core.s.loose) gui = true;   // số trước đã được nơi khác cất vào khay
+        giao(on => { if (!core.s.loose) on.leave(); on.ask(); on.digit(chu); });
+        moi = true;
+      };
+      const xong = (tiep = false) => { bat = tiep; gui = tiep && (gui || moi); if (moi) { moi = false; dong(); } };
       return {
         chan: () => xong(true),
         thoi: () => xong(),
         dang: () => bat,
         // true: khung không nhận phím này. oTien: gõ ở ô Số tiền. lap: phím đang giữ.
         phim(key, oTien, lap) {
-          if (!bat || !oTien) return false;
+          if (!bat) return false;
+          if (key === 'Escape') { xong(); return false; }
+          if (key === 'Tab') { if (moi) xong(true); return true; }
+          if (!oTien) return false;
           const so = core.s.loose;
           if (/^[0-9]$/.test(key) || !so && key === '-') go(key);
-          else if (key === 'Enter') { if (!so && !lap) return false; xong(true); }
+          else if (key === 'Enter') { if (moi) xong(true); else if (!gui && !lap) return false; }
           else if (!/^(Backspace|Delete|Home|End|Arrow\w+)$/.test(key)) return false;
-          else if (key === 'Backspace' && so) giao(on => { on.ask(); on.input(so.slice(0, -1)); });
+          else if (key === 'Backspace' && so) {
+            giao(on => { on.ask(); on.input(so.slice(0, -1)); });
+            if (!core.s.loose) { moi = false; dong(); }   // xóa hết chữ số: coi như chưa có số mới
+          }
           return true;
         },
         // Mỗi dòng hay ô dán là một số.
