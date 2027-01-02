@@ -500,8 +500,9 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
   const cau = await cauBao(), man = await nhin();
   const dangMo = await dangMoODau();
   // Ô "đang mở" của lần gõ dở và câu hỏi còn treo thì trang cố ý chưa vẽ lại: không so màn với sổ lúc đó.
+  // Ô số ở khung ô Khác đang giữ con trỏ cũng vậy (typingBox của so-khach-v7-ui.js); ô bị khóa chờ máy chủ thì không.
   // Ô đánh dấu chọn dòng cũng là input và lúc nào cũng có: tính cả nó thì phép so này không bao giờ chạy (lỗi cài hien-sai canh chỗ đó).
-  const conDo = await page.evaluate(() => Boolean(document.querySelector(".trip-list input:not([type=checkbox]),.move-ask,.fee-confirm:not([hidden]),.price-panel") || document.activeElement?.matches(".fee-drawer:not([hidden]) input")));
+  const conDo = await page.evaluate(() => Boolean(document.querySelector(".trip-list input:not([type=checkbox]),.move-ask,.fee-confirm:not([hidden]),.price-panel") || document.activeElement?.matches(".fee-drawer:not([hidden]) input:read-write")));
   // Màn đã theo chuyến sang tháng khác: ở đó chỉ còn nút đếm "1 khoản chờ xóa". Nút còn thì về tháng 9 nhìn ô đang hỏi; không còn nút thì là màn không nói.
   const man9 = cau.some((c) => /khoản chờ xóa/.test(c)) ? (await veThang(), await nhin()) : man;
   const so = chupSo(world);
