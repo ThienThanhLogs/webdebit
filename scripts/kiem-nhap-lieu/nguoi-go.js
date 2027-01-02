@@ -266,7 +266,7 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
   }
   // Bấm vào một ô. Ô bị che hay dòng không còn thì người thật thấy ngay nên không làm tiếp (tính là một lần hụt). Bấm được rồi mà con trỏ ở
   // chỗ khác: khi sắp gõ theo giấy thì mắt đã sang tờ giấy nên vẫn gõ (`mu`); việc phải nhìn ô mới làm được thì thôi.
-  async function bamO(o, { mu = false, thang = "2026-09" } = {}) {
+  async function bamO(o, { mu = false, thang = "2026-09", lai = false } = {}) {
     await veThang(thang);
     // Chuyến vừa về tháng này mà màn chưa vẽ vì còn lệnh đang đi: người thật đợi nó hiện ra.
     await doiHien(`chuyến hiện ra ${o}`, () => page.locator(oTren(o)).count(), { thang, bo: () => thangCua(Number(o.split(":")[0])) !== thang });
@@ -285,10 +285,17 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
     await lang();
     const vao = await page.evaluate((chon) => {
       const td = document.querySelector(chon), day = document.activeElement;
-      return Boolean(td && (td.contains(day) || document.querySelector(".fee-drawer:not([hidden])")?.contains(day)));
+      // Khung ô Khác chỉ tính cho đúng ô đang mở nó: cú bấm sang ô khác bị chặn thì con trỏ còn ở khung, chưa vào ô vừa bấm.
+      return Boolean(td && (td.contains(day) || (td.closest("td").classList.contains("open") && document.querySelector(".fee-drawer:not([hidden])")?.contains(day))));
     }, oTren(o));
     if (vao) goDo = conDo;
     ghiVet("bấm", o, vao ? "" : "(không vào)");
+    // Khung ô Khác còn số chưa lưu thì chặn cú bấm và nói vì sao. Người đang nhìn màn bấm vào ô số ở khung, Enter để lưu, rồi bấm lại; một lần thôi.
+    if (!vao && !mu && !lai && await bam(page.locator(".fee-drawer:not([hidden]) input[inputmode]").first())) {
+      ghiVet("lưu số ở khung rồi bấm lại");
+      await phim("Enter");
+      return bamO(o, { mu, thang, lai: true });
+    }
     if (!vao && !mu) { hut += 1; return null; }
     return thay;
   }
@@ -494,9 +501,11 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
   const dangMo = await dangMoODau();
   // Ô "đang mở" của lần gõ dở và câu hỏi còn treo thì trang cố ý chưa vẽ lại: không so màn với sổ lúc đó.
   // Ô đánh dấu chọn dòng cũng là input và lúc nào cũng có: tính cả nó thì phép so này không bao giờ chạy (lỗi cài hien-sai canh chỗ đó).
-  const conDo = await page.evaluate(() => Boolean(document.querySelector(".trip-list input:not([type=checkbox]),.move-ask,.fee-confirm:not([hidden]),.price-panel")));
+  const conDo = await page.evaluate(() => Boolean(document.querySelector(".trip-list input:not([type=checkbox]),.move-ask,.fee-confirm:not([hidden]),.price-panel") || document.activeElement?.matches(".fee-drawer:not([hidden]) input")));
+  // Màn đã theo chuyến sang tháng khác: ở đó chỉ còn nút đếm "1 khoản chờ xóa". Nút còn thì về tháng 9 nhìn ô đang hỏi; không còn nút thì là màn không nói.
+  const man9 = cau.some((c) => /khoản chờ xóa/.test(c)) ? (await veThang(), await nhin()) : man;
   const so = chupSo(world);
-  const { coBao } = giay.xet({ so: (o) => so[o] ?? [], man: conDo ? new Map() : man, tuChoi: (o) => man.get(o)?.cuaToi, choXoa: (o) => man.get(o)?.choXoa, cau, dangMo, congDon: (o) => cong && o.endsWith(":phi"), ten: (o) => tenDong(o.split(":")[0]) });
+  const { coBao } = giay.xet({ so: (o) => so[o] ?? [], man: conDo ? new Map() : man, tuChoi: (o) => man.get(o)?.cuaToi, choXoa: (o) => man.get(o)?.choXoa || man9.get(o)?.choXoa, cau, dangMo, congDon: (o) => cong && o.endsWith(":phi"), ten: (o) => tenDong(o.split(":")[0]) });
   ghiVet("sổ cuối", JSON.stringify(so));
   ghiVet("màn cuối", JSON.stringify([...man]), cau.join(" | "));
   const conMo = goDo && dangMo.some((m) => m.nhap && m.o === goDo.o && soTrong(m.chu).includes(goDo.so));
