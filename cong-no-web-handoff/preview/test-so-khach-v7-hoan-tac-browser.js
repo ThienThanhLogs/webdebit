@@ -64,7 +64,21 @@ test('sau Hoàn tác, sổ hiện tháng dòng vừa về, kể cả khi tháng 
   assert.equal(await tripCell(page, 'event_date').innerText(), '15/09/2026');
 }, open));
 
-test('dòng sổ gốc: sửa thêm ngày trong tháng mới rồi Hoàn tác thì về đúng ngày dòng mờ in', async () => withPage(async ({ page, world }) => {
+// Dòng sổ gốc có ô ngày trống: không có ngày nào để đưa về.
+const undated = world => { open(world); world.legacy[0].current.event_date = null; world.legacy[0].display.date = ''; };
+test('dòng sổ gốc chưa có ngày vừa sang tháng khác: dòng mờ đọc được và không có Hoàn tác; lần đổi sau vẫn hoàn tác được', async () => withPage(async ({ page, world }) => {
+  await move(page, legacyCell(page, 21, 'event_date'), '20/08/2026', '2026-08');
+  assert.match(await ghostText(page, '2026-09'), /OLDU0000001 \(trước đó chưa có ngày\) đã chuyển sang tháng 8\/2026/);
+  assert.equal(await ghost(page, '2026-09').locator('.ghost-undo').count(), 0);
+  await viewMonth(page, '2026-08');
+  await move(page, legacyCell(page, 21, 'event_date'), '10/07/2026', '2026-07');
+  assert.match(await ghostText(page, '2026-09'), /\(trước đó chưa có ngày\) đã chuyển sang tháng 7\/2026/);
+  assert.equal(await ghost(page, '2026-09').locator('.ghost-undo').count(), 0);
+  await undo(page, '2026-08');
+  assert.deepEqual(sent(world), ['2026-08-20', '2026-07-10', '2026-08-20']);
+}, undated));
+
+test('dòng sổ gốc: sửa thêm ngày trong tháng mới rồi Hoàn tác thì về đúng ngày dòng mờ in',async () => withPage(async ({ page, world }) => {
   await move(page, legacyCell(page, 21, 'event_date'), '20/08/2026', '2026-08');
   await legacyCell(page, 21, 'event_date').click();
   await page.locator('.info-input').fill('22/08/2026');
