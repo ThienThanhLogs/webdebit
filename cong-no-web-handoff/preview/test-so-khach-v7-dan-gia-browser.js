@@ -243,7 +243,7 @@ test('người khác đổi một ô sắp dán lúc màn chưa vẽ: bấm Ghi 
   await page.locator('.cn-toast .live-notice', { hasText: 'Ghi được 2/3 giá.' }).waitFor();
   await settled(page);
   assert.match(await toast(page).innerText(), /Chưa lưu Đơn giá chuyến DEMU0000013 \(30\.000\.000 đ\)/);
-  assert.deepEqual(w.trips.filter(trip => [11, 13, 15].includes(trip.id)).map(trip => trip.unit_price_vnd).sort(), ['42000000', '45000000', '52000000']);
+  assert.deepEqual(Object.fromEntries(w.trips.filter(trip => [11, 13, 15].includes(trip.id)).map(trip => [trip.id, trip.unit_price_vnd])), { 11: '45000000', 13: '52000000', 15: '42000000' });
 }, world));
 
 test('khung xem lại còn mở mà một ô khác đang lưu: khung còn nguyên; người khác đổi ô sắp dán thì khung đóng, không gửi gì', async () => withPage(async ({ page, world: w }) => {
@@ -394,8 +394,8 @@ for (const [name, [refusal, sentFee]] of Object.entries(FEE_WHILE_PASTING)) {
     await page.locator('.paste-write').click();
     await page.waitForFunction(() => document.querySelector('td.editable[data-trip="13"]')?.textContent.startsWith('30.000.000'));
     await settled(page);
-    assert.deepEqual(posts(w).filter(([path]) => /fees|trips\/price/.test(path)).map(([, body]) => body.amount_vnd ?? [body.trip_id, body.unit_price_vnd, body.other_fee_vnd]),
-      ['700000', [11, '45000000', undefined], [13, '30000000', undefined]]);
+    assert.deepEqual(posts(w).filter(([path]) => /fees|trips\/price/.test(path)).map(([, body]) => body.amount_vnd ? [body.target.trip_id, body.amount_vnd] : [body.trip_id, body.unit_price_vnd, body.other_fee_vnd]),
+      [[11, '700000'], [11, '45000000', undefined], [13, '30000000', undefined]]);
     assert.equal(w.trips[0].other_fee_vnd, sentFee);
   }, wb => {
     feeWorld(wb, [1]);

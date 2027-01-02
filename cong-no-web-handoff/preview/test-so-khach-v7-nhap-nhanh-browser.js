@@ -195,7 +195,7 @@ test('đơn giá gõ 45 (dưới 1.000.000 đ): số chờ ở ô, chưa gửi; 
   await page.keyboard.press('Enter');
   assert.equal(await page.locator('.price-ask,.price-held').count(), 0, '45.000.000 là giá thường, không hỏi');
   await settled(page);
-  assert.deepEqual(writes(world).map(([path, body]) => [path, body.unit_price_vnd]), [['/api/v7/trips/price', '45000000']]);
+  assert.deepEqual(writes(world).map(([path, body]) => [path, body.trip_id, body.unit_price_vnd]), [['/api/v7/trips/price', 11, '45000000']]);
 }));
 
 test('đơn giá gõ 45 rồi chọn Vẫn ghi: lệnh gửi đúng 45; trên 1 tỷ cũng hỏi', async () => withPage(async ({ page, world }) => {
@@ -213,7 +213,7 @@ test('đơn giá gõ 45 rồi chọn Vẫn ghi: lệnh gửi đúng 45; trên 1 
   await cell.click();
   await page.locator('.price-yes').click();
   await settled(page);
-  assert.deepEqual(writes(world).map(([path, body]) => [path, body.unit_price_vnd]), [['/api/v7/trips/price', '45']]);
+  assert.deepEqual(writes(world).map(([path, body]) => [path, body.trip_id, body.unit_price_vnd]), [['/api/v7/trips/price', 11, '45']]);
 }));
 
 // Lệnh trước ghi xong thì sổ vẽ lại. Trước 24/12/2026 lần vẽ đó xóa luôn câu hỏi về giá vừa gõ, tiêu điểm rơi ra ngoài bảng.
@@ -240,8 +240,8 @@ test('lệnh trước ghi xong lúc đang hỏi giá lạ: câu hỏi còn nguy�
     }
     await settled(page);
     await page.waitForFunction(() => !document.querySelector('td.editable input'));
-    assert.deepEqual(writes(world).map(([path, body]) => [path.split('/').at(-1), body.value ?? body.unit_price_vnd, body.expected_version]),
-      [['info', 'Tàu 1', 1], ...(agree ? [['price', '38', 2]] : [])]);
+    assert.deepEqual(writes(world).map(([path, body]) => [path.split('/').at(-1), body.trip_id, body.value ?? body.unit_price_vnd, body.expected_version]),
+      [['info', 11, 'Tàu 1', 1], ...(agree ? [['price', 11, '38', 2]] : [])]);
     assert.equal(await shown(page), agree ? '38' : '38 ?');
   });
 });
@@ -381,7 +381,7 @@ test('đơn giá lạ, sang sửa ô chữ khác cùng hàng rồi thôi: số v
       await cell.click();
       await press(page, ['38000000', 'Enter']);
       await settled(page);
-      assert.deepEqual([writes(world).map(([, body]) => body.unit_price_vnd ?? body.value), errors], [['38000000'], []], spot);
+      assert.deepEqual([writes(world).map(([, body]) => [body.trip_id ?? body.legacy_row_id, body.unit_price_vnd ?? body.value]), errors], [[[spot === TRIP ? 11 : 21, '38000000']], []], spot);
     });
 });
 
@@ -396,7 +396,7 @@ test('đơn giá lạ, cố ý ghi bằng bàn phím: phím → sang nút Ghi r�
     assert.equal(await inCell(page, spot), true, 'phím khác thì về ô');
     await press(page, ['ArrowRight', 'Enter']);
     await settled(page);
-    assert.deepEqual(writes(world).map(([, body]) => body.unit_price_vnd ?? body.value), ['38'], spot);
+    assert.deepEqual(writes(world).map(([, body]) => [body.trip_id ?? body.legacy_row_id, body.unit_price_vnd ?? body.value]), [[spot === TRIP ? 11 : 21, '38']], spot);
   });
   await withPage(async ({ page, world }) => {
     const { cell } = await odd(page, TRIP, '38500000');
@@ -404,7 +404,7 @@ test('đơn giá lạ, cố ý ghi bằng bàn phím: phím → sang nút Ghi r�
     assert.equal(await cell.locator('input').count(), 0);
     assert.equal(await page.evaluate(() => Boolean(document.activeElement?.matches('td.fee'))), true);
     await settled(page);
-    assert.deepEqual(writes(world).map(([, body]) => body.unit_price_vnd), ['38500000']);
+    assert.deepEqual(writes(world).map(([, body]) => [body.trip_id, body.unit_price_vnd]), [[11, '38500000']]);
   });
 });
 
@@ -481,14 +481,14 @@ test('hai chuyến liền nhau có giá chờ, bấm hai lần chậm ở bất 
     await page.waitForTimeout(700);
     await page.mouse.click(at[0] + 3, at[1] + 2);   // tay không đứng yên hẳn
     await settled(page);
-    assert.deepEqual(writes(world).map(([, body]) => body.unit_price_vnd), ['51000000', '38'], name);
+    assert.deepEqual(writes(world).map(([, body]) => [body.trip_id, body.unit_price_vnd]), [[14, '51000000'], [12, '38']], name);
     await cell(14).focus();
     await cell(13).click();
     const next = await page.locator('.price-yes').boundingBox();
     await page.mouse.move(next.x, next.y - 200);
     await page.mouse.click(next.x + next.width / 2, next.y + next.height / 2);
     await settled(page);
-    assert.deepEqual(writes(world).map(([, body]) => body.unit_price_vnd), ['51000000', '38', '39'], `${name}: bấm có chủ ý`);
+    assert.deepEqual(writes(world).map(([, body]) => [body.trip_id, body.unit_price_vnd]), [[14, '51000000'], [12, '38'], [13, '39']], `${name}: bấm có chủ ý`);
   }, fourTrips);
 });
 
@@ -620,5 +620,5 @@ test('đơn giá lạ, câu hỏi mở bằng phím lúc chuột đang nằm s�
   await cell.focus();
   await page.mouse.click(x + width / 2, y + height / 2);
   await settled(page);
-  assert.deepEqual(writes(world).map(([, body]) => body.unit_price_vnd), ['800000']);
+  assert.deepEqual(writes(world).map(([, body]) => [body.trip_id, body.unit_price_vnd]), [[11, '800000']]);
 }));

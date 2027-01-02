@@ -17,7 +17,9 @@ const drawer = page => page.locator('.fee-drawer');
 const amount = page => page.locator('.fee-drawer .fee-add-amount');
 const price = (page, id) => page.locator(`td.editable[data-trip="${id}"]`);
 const other = (page, id) => page.locator(`td.fee-other[data-fee-target="trip:${id}"]`);
-const feePosts = world => posts(world).filter(([path]) => path.includes('/fees/')).map(([path, body]) => [path.split('/').at(-1), body.amount_vnd]);
+// [việc, đích, số]: đích là chuyến của khoản thêm, hay mã khoản được thay.
+const feePosts = world => posts(world).filter(([path]) => path.includes('/fees/'))
+  .map(([path, body]) => [path.split('/').at(-1), body.fee_line_id ?? body.targets.map(target => target.trip_id).join(), body.amount_vnd]);
 const prices = world => posts(world).filter(([path]) => path === '/api/v7/trips/price').map(([, body]) => [body.trip_id, body.unit_price_vnd]);
 const tray = async page => (await page.locator('.odd-extra').allInnerTexts()).join(' ').replace(/\s+/g, ' ');
 const inTray = async (page, ...numbers) => {
@@ -49,7 +51,7 @@ test('bấm ô giá khác bị chặn rồi gõ tiếp: số mới vào khay, kh
   await inTray(page, '41.100.000');
   await page.keyboard.press('Enter');
   await settled(page);
-  assert.deepEqual([feePosts(world), prices(world)], [[['add', '309000']], [[12, '41080000']]]);
+  assert.deepEqual([feePosts(world), prices(world)], [[['add', '12', '309000']], [[12, '41080000']]]);
   await inTray(page, '41.100.000');
 }));
 
@@ -66,7 +68,7 @@ test('ô số của một khoản đang có: cùng luật', async () => withPage
   await inTray(page, '41.100.000');
   await page.keyboard.press('Enter');
   await settled(page);
-  assert.deepEqual(feePosts(world), [['replace', '309000']]);
+  assert.deepEqual(feePosts(world), [['replace', 701, '309000']]);
 }, { line: true }));
 
 // Bấm vào ô Số tiền, Backspace hay phím mũi tên trong đó là quay lại sửa số trong khung: gõ tiếp nối vào như thường.
@@ -85,7 +87,7 @@ for (const [name, act] of Object.entries(BACK)) {
     assert.equal(await tray(page), '');
     await page.keyboard.press('Enter');
     await settled(page);
-    assert.deepEqual(feePosts(world), [['add', name === 'Backspace' ? '309005' : '3090005']]);
+    assert.deepEqual(feePosts(world), [['add', '12', name === 'Backspace' ? '309005' : '3090005']]);
   }));
 }
 
@@ -122,7 +124,7 @@ test('Enter lưu số trong khung rồi thì chữ số gõ tiếp lại là kho
   await page.keyboard.press('Enter');
   await settled(page);
   await page.keyboard.type('5000');
-  assert.deepEqual([feePosts(world), await amount(page).inputValue(), await tray(page)], [[['add', '309000']], '5000', '']);
+  assert.deepEqual([feePosts(world), await amount(page).inputValue(), await tray(page)], [[['add', '12', '309000']], '5000', '']);
 }));
 
 test('Enter bị chặn vì còn lệnh nhiều dòng chưa rõ: chữ số gõ tiếp vẫn là số mới, không nối vào số trong khung', async () => withPage(async ({ page, world }) => {

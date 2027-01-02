@@ -387,7 +387,7 @@ both('4. cùng một ô gõ hai lần liền: lệnh sau thấy số của lện
   server.free();
   await rest();
   assert.deepEqual(server.posts[1].body.saw, { state: 'value', vnd: '1500000', month: '2027-01' });
-  assert.deepEqual([server.writes.map(write => write.value), server.trip(11).unit_price_vnd], [['1500000', '1700000'], '1700000']);
+  assert.deepEqual([server.writes.map(write => [write.cell, write.value]), server.trip(11).unit_price_vnd], [[['trip:11|price', '1500000'], ['trip:11|price', '1700000']], '1700000']);
 },
 ['khóa lệnh theo ô thay vì theo số gõ', () => broken('gui', 'idempotency_key: y.id,', 'idempotency_key: y.cell.col,')]);
 
