@@ -1,5 +1,5 @@
-/* Sổ khách V7 bản live — câu hỏi "Chuyển sang tháng…" và ô còn mở trong bảng đi qua một lần vẽ lại sổ (HANG-DOI-GIU-SO-01). Giá lạ đang chờ không mở ô
- * nào nên không ở đây (so-khach-v7-gia-cho-ui.js).
+/* Sổ khách V7 bản live — câu hỏi "Chuyển sang tháng…" và ô còn mở trong bảng đi qua một lần vẽ lại sổ (HANG-DOI-GIU-SO-01). Giá lạ đang chờ do lõi nhập
+ * giữ (so-khach-v7-loi-nhap.js), không đi qua đây.
  * Câu hỏi có thể mở rất lâu. Hoãn vẽ tới lúc trả lời thì người dùng đọc số nợ cũ mà không biết, nên vẫn vẽ: gỡ ô đang hỏi (còn chữ đã gõ) cùng
  * câu hỏi ra, vẽ xong đặt lại đúng chỗ. Ô mang theo số cũ, nên hỏi xong lõi vẽ thêm lần nữa.
  * Trả lời "Chuyển" rồi thì câu hỏi đóng nhưng ô còn đó, khóa lại, tới khi máy chủ trả lời: cũng đi qua lượt vẽ y như vậy. Mất ô thì màn hiện

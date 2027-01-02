@@ -100,7 +100,7 @@
     } catch (problem) { return problem.message; }
     return '';
   }
-  // Câu hỏi trước khi xóa khoản bằng phím Delete: tiêu điểm ở Thôi. Ô bị xóa trắng rồi rời đi thì hỏi ngay tại ô (so-khach-v7-phi-cho-ui.js).
+  // Câu hỏi trước khi xóa khoản bằng phím Delete: tiêu điểm ở Thôi.
   function askVoid(items, blocked = new Map()) {
     const rows = [...new Map(items.map(item => [item.info.target, item.info])).values()];   // một dòng sổ có thể chọn nhiều ô
     const list = items.map(({ info, line }) => `<li><b>${escape(info.what)}</b> · ${escape(ctx.feeTypeName(line.fee_type_id))} ${vndText(line.amount_vnd)}</li>`).join('');
@@ -317,7 +317,7 @@
     if (press ? unsaved() : blocked) {
       event.preventDefault();
       event.stopImmediatePropagation();
-      if (press) { held = true; api.nhapLoi.roi.chan(); keepTyping(); }
+      if (press) { held = true; tab = false; api.nhapLoi.roi.chan(); keepTyping(); }   // tab: phím nhả ngoài trang thì cờ còn đứng, keepTyping không phải Tab về
     } else if (press) {
       if (drawerEl.contains(document.activeElement)) document.activeElement.blur();
       closeDrawer(false);
@@ -444,7 +444,7 @@
     const amount = event.target.closest('.fee-amt');
     if (amount && !amount.querySelector('input')) {
       const id = Number(amount.dataset.line);
-      editing = { id, blank: box.onLine(id).some(job => job.change.amount_vnd) }; renderDrawer();
+      editing = { id, blank: box.onLine(id).some(job => job.change.amount_vnd) }; api.nhapLoi.roi.thoi(); renderDrawer();   // bấm số của khoản là mở ô để gõ
       const input = drawerEl.querySelector('.fee-line-amount'); input.focus(); input.select(); return;
     }
     const dismiss = event.target.closest('.fee-dismiss, .fee-keep');
