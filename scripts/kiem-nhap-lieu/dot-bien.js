@@ -61,7 +61,7 @@ const LOI_CAI = [
     tim: "      await settle(channel, y, await channel.send(command.path, command.body));",
     thay: "      let tra = await channel.send(command.path, command.body);\n      if (tra.result?.error === 'CELL_CHANGED' && y.op === 'clear') {\n        await read(channel);\n        const co = (rowOf(channel.data(), y.cell.row)?.fee_lines ?? []).find(l => Number(l.fee_type_id) === Number(y.cell.col.slice(4)));\n        tra = await channel.send(command.path, { ...command.body, idempotency_key: `${y.id}b`, saw: { ...command.body.saw, state: 'value', vnd: String(co?.amount_vnd ?? 0) } });\n      }\n      await settle(channel, y, tra);" },
   { ten: "ghi-hai-lan", nhom: "ghi hai lần", loai: ["GHI-HAI-LAN", "BAO-SAI"], file: API, ke: "Thử lại gửi như một lệnh mới, không cùng khóa: ghi hai lần, hay báo chưa lưu một số đã vào sổ",
-    tim: "        const sent = pending ??= { cell: true, path, body:", thay: "        if (pending) pending = { ...pending, body: { ...pending.body, idempotency_key: key() } };\n        const sent = pending ??= { cell: true, path, body:" },
+    tim: "        const sent = pending ??= { cell: true, path, body:", thay: "        if (pending) pending = { ...pending, body: { ...pending.body, idempotency_key: crypto.randomUUID() } };\n        const sent = pending ??= { cell: true, path, body:" },
   // ---- lời trên màn ----
   { ten: "bao-luu-sai", nhom: "báo lưu sai", loai: ["MAT-IM", "BAO-DA-LUU", "BAO-ROI-MAT"], file: GUI, ke: "máy chủ từ chối mà trang coi như đã lưu",
     tim: "      if (response.ok) await saved(channel, y, result, from);", thay: "      if (response.ok || result?.error === 'CELL_CHANGED') await saved(channel, y, { version: channel.data().version, ...result }, from);" },
