@@ -196,7 +196,7 @@
 
   // ---- khay "Chưa vào ô nào", nút đếm, dòng đã dừng (so-khach-v7-loi-dong-tong.js) ----
   const { paintFoot, paintStopped, loiChuaLuu } = SoKhachV7LoiDongTong.tao({ root, s, card, shownMonth, button, escape, fmt, typeName, domRow, ten, boDo,
-    veChan: (...args) => ctx.veChan(...args), feeClear: (row, type) => ctx.feeClear(row, type) });
+    veChan: (...args) => ctx.veChan(...args), feeClear: (row, type) => ctx.feeClear(row, type), chuyenDi: on.chuyenDi });
   // Viên tháng, nút Cần xử lý, nhãn tạm tính đếm cả số đang chờ hỏi (loiCho) và dòng còn số chưa lưu (loiChuaLuu): đổi hai tập đó thì sổ vẽ lại một nhịp sau.
   let counted = '', countedFees = '';
   // Gõ lại đúng số cũ của ô phí mà sổ vừa đọc có số khác, màn chưa kịp vẽ: người gõ tưởng ô đang là số mình gõ. Nói như trang hôm nay.

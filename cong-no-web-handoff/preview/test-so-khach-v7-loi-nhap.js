@@ -1229,7 +1229,7 @@ test("dán vào đúng các ô (on.pasteAt): số đã thấy chụp lúc gọi,
   assert.deepEqual(cot.s.notices.map((x) => [x.value, x.giay.row, x.giay.end]), [["6", null, true]]);
 });
 
-test("số gõ ở ô dừng lúc một chuyến của tháng đang chuyển đi mang dấu giay.roi (màn sang tháng khác vẫn phải nêu); không chuyển tháng thì không", () => {
+test("số gõ ở ô dừng lúc một chuyến của tháng đang chuyển đi: tháng đó tính là có chuyến đi (màn sang tháng khác vẫn phải nêu); không chuyển tháng thì không", () => {
   // daLuu: máy chủ đã trả lời đổi ngày. daVe: bảng cũng đã vẽ lại không còn chuyến đó; giấy đang chép vẫn có nó và trang còn có thể sang tháng của nó.
   for (const [ngay, roi, daLuu, daVe] of [["2027-02-21", true], ["2027-02-21", true, true], ["2027-02-21", true, true, true], ["2027-01-21", false], ["2027-01-21", false, true], [null, false]]) {
     const loi = moi({ cells: [["trip:3|date", "2027-01-15"]], order: ["trip:3", "trip:1", "trip:2"] });
@@ -1240,8 +1240,24 @@ test("số gõ ở ô dừng lúc một chuyến của tháng đang chuyển đi
     loi.on.enter();                                    // hết chuyến
     for (const x of "73000") loi.on.digit(x);
     loi.on.enter();
-    assert.deepEqual(loi.s.notices.map((x) => [x.value, x.giay.row, Boolean(x.giay.roi)]), [["73000", null, roi]], String(ngay));
+    assert.deepEqual(loi.s.notices.map((x) => [x.value, x.giay.row, loi.on.chuyenDi(x.giay.month)]), [["73000", null, roi]], String(ngay));
   }
+});
+
+test("số đã vào khay rồi chuyến mới đổi tháng: lúc vẽ dòng tổng vẫn tính là tháng đó có chuyến đi", () => {
+  const loi = moi({ cells: [["trip:3|date", "2027-01-15"]], order: ["trip:3", "trip:1", "trip:2"] });
+  go(loi, O("trip:2"), "5");
+  loi.on.enter();
+  for (const x of "73000") loi.on.digit(x);
+  loi.on.enter();
+  const [{ giay }] = loi.s.notices;
+  assert.equal(loi.on.chuyenDi(giay.month), false);
+  loi.on.click(O("trip:3", "date"));
+  loi.on.input("2027-02-21");
+  loi.on.leave();
+  assert.equal(loi.on.chuyenDi(giay.month), true, "lệnh chưa gửi");
+  guiHet(loi);
+  assert.equal(loi.on.chuyenDi(giay.month), true, "đã lưu");
 });
 
 test("chuyến đổi ngày thêm lần nữa ở tháng mới vẫn tính là đã rời tháng đầu; đổi về lại tháng đó thì thôi", () => {
@@ -1257,11 +1273,11 @@ test("chuyến đổi ngày thêm lần nữa ở tháng mới vẫn tính là �
     loi.on.enter();
     for (const x of "73000") loi.on.digit(x);
     loi.on.enter();
-    assert.deepEqual(loi.s.notices.map((x) => [x.value, Boolean(x.giay.roi)]), [["73000", roi]], lan2);
+    assert.deepEqual(loi.s.notices.map((x) => [x.value, loi.on.chuyenDi(x.giay.month)]), [["73000", roi]], lan2);
   }
 });
 
-test("số gõ ở ô dừng của tháng vừa nhận một chuyến cũng mang dấu giay.roi: trang tự theo chuyến sang đó, giấy đang chép vẫn là tháng cũ", () => {
+test("số gõ ở ô dừng của tháng vừa nhận một chuyến cũng phải nêu ở tháng khác: trang tự theo chuyến sang đó, giấy đang chép vẫn là tháng cũ", () => {
   const loi = moi({ cells: [["trip:3|date", "2027-01-15"]], order: ["trip:3", "trip:1", "trip:2"] });
   loi.on.click(O("trip:3", "date"));
   loi.on.input("2027-02-21");
@@ -1272,7 +1288,7 @@ test("số gõ ở ô dừng của tháng vừa nhận một chuyến cũng mang
   loi.on.enter();
   for (const x of "73000") loi.on.digit(x);
   loi.on.enter();
-  assert.deepEqual(loi.s.notices.map((x) => [x.value, x.giay.month, Boolean(x.giay.roi)]), [["73000", "2027-02", true]]);
+  assert.deepEqual(loi.s.notices.map((x) => [x.value, x.giay.month, loi.on.chuyenDi(x.giay.month)]), [["73000", "2027-02", true]]);
 });
 
 test("đang lọc Cần xử lý: chuyến có giá dán còn trong hàng đợi được đi qua; lưu xong thì không còn là lý do để đi qua", () => {
@@ -1289,13 +1305,13 @@ test("đang lọc Cần xử lý: chuyến có giá dán còn trong hàng đợi
   assert.deepEqual(loi.s.active, O("trip:2"));
 });
 
-test("dán ở tháng đã đổi một chuyến đi: số thừa cũng mang dấu giay.roi; dán lại không thành hai số", () => {
+test("dán ở tháng đã đổi một chuyến đi: số thừa cũng phải nêu ở tháng khác; dán lại không thành hai số", () => {
   const loi = moi({ cells: [["trip:3|date", "2027-01-15"]], order: ["trip:3", "trip:1", "trip:2"] });
   loi.on.click(O("trip:3", "date"));
   loi.on.input("2027-02-21");
   loi.on.leave();
   for (let lan = 0; lan < 2; lan += 1) loi.on.pasteAt([[O("trip:2"), ""]], { du: ["80", "80"] });
-  assert.deepEqual(loi.s.notices.map((x) => [x.value, x.giay.row, x.giay.end, x.giay.roi]), [["80", null, true, true], ["80", null, true, true]]);
+  assert.deepEqual(loi.s.notices.map((x) => [x.value, x.giay.row, x.giay.end, loi.on.chuyenDi(x.giay.month)]), [["80", null, true, true], ["80", null, true, true]]);
 });
 
 // Đầu sổ nêu ba ô rồi đếm, nên lượt dán bị trả lại có hơn ba số thì dòng tổng nêu đủ (review 2/1/2027).

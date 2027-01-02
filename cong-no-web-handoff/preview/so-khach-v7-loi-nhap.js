@@ -60,7 +60,7 @@ const SoKhachV7LoiNhap = (() => {
     const goCau = c => { s.notices = s.notices.filter(x => !(x.kind === 'xung-dot' && x.at < c.at && khoa(x.addr) === khoa(c.addr))); };
 
     // ---- khay "Chưa vào ô nào" (so-khach-v7-loi-khay.js) ----
-    const { cotDang, danhDau, vaoKhay, giuODung, goKhoiCau, catKhay, dat, traKhay, veKhay, phimKhay } = Khay.tao(s, { neu, choO: o => choO(o), daThay });
+    const { cotDang, chuyenDi, vaoKhay, giuODung, goKhoiCau, catKhay, dat, traKhay, veKhay, phimKhay } = Khay.tao(s, { neu, choO: o => choO(o), daThay });
     const lac = (row, thang) => s.thang.get(row) !== thang;
     function xetHang() {
       const maLac = row => (s.thang.has(row) ? 'ROW_MOVED' : row.startsWith('legacy:') ? 'LEGACY_NOT_FOUND' : 'TRIP_NOT_FOUND');
@@ -456,7 +456,7 @@ const SoKhachV7LoiNhap = (() => {
         s.tro = { ...s.tro, chosen: true };
       },
       // Số đang gõ ở chỗ sổ không nhận thì xong, con trỏ ở yên.
-      done() { catKhay(); }, phimKhay,
+      done() { catKhay(); }, phimKhay, chuyenDi,
       // Tới ô dừng mà không phải do gõ tiếp: gõ số lúc đang đứng ở một nút của bảng.
       stop(het) { toiDung(false, het); },
       ask() { s.dialog = true; },
@@ -469,7 +469,7 @@ const SoKhachV7LoiNhap = (() => {
         s.active = { row, col: 'price' }; s.tuMay = false; s.cho = s.ve = s.mocCho = null;
         den(s.active, 'on'); sang('enter', true, false); moCauHoi();
       },
-      ...Dan.tao(s, { neu, catKhay, traKhay, vaoKhay, veKhay, danhDau, chot, chonO, nhanSo, duoi, xep, daThay, choO, bang, soTrongSo }),   // paste, pasteAt, traDan
+      ...Dan.tao(s, { neu, catKhay, traKhay, vaoKhay, veKhay, chot, chonO, nhanSo, duoi, xep, daThay, choO, bang, soTrongSo }),   // paste, pasteAt, traDan
       // Khung ô Khác sửa hay xóa (value null) một khoản, khung đã hỏi xong: không dời con trỏ, không mở ô, không đụng khay. Trả mã lệnh.
       line(addr, value, { note } = {}) {
         return xep(addr, value === null ? 'void' : 'set', daThay(addr), value, 'type', false, { note });

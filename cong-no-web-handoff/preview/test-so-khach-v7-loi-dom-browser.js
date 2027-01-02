@@ -300,6 +300,16 @@ test('số gõ ở ô dừng lúc chuyến cuối đang chuyển tháng: sổ v�
   }, world => { withFee(world); world.trips[1].fee_lines = world.trips.at(-1).fee_lines; delete world.trips.at(-1).fee_lines; });   // cột phí còn ở tháng 9 sau khi chuyến 15 đi
 });
 
+test('số gõ quá chuyến cuối, sau đó mới đổi chuyến sang tháng khác: trang sang tháng đó vẫn nêu số', async () => withPage(async ({ page }) => {
+  await price(page, 15).click();
+  await type(page, '72000000', 'Enter', '73000000');
+  await settled(page);
+  await sangThang8(page, 15);
+  await settled(page);
+  assert.equal(await page.locator('tr[data-row="trip-15"]').count(), 1, 'trang đã theo chuyến sang tháng 8');
+  assert.match(await text(page.locator('.subtotal-note')), /73\.000\.000/);
+}, five));
+
 test('dán ba giá sau khi chuyến cuối đã sang tháng khác: khung xem lại nêu số thừa trước khi Ghi, Ghi xong số đó còn ở dòng tổng', async () => withPage(async ({ page, world }) => {
   await sangThang8(page, 15);
   await settled(page);
