@@ -390,7 +390,8 @@ const SoKhachV7LoiGui = (() => {
         ghep.da = true; o.value = truoc;   // đánh dấu trước: đặt lại chữ của ô có thể phát compositionend ngay
         if (!da) nhan(cum);
       };
-      const xong = (tiep = false) => { tra(); bat = tiep; gui = tiep && (gui || moi); if (moi) { moi = false; dong(); } };
+      // Số đang gõ dở nằm ở lõi, ai đưa vào cũng vậy (so-khach-v7-go-hang.js gõ thẳng vào đó sau Enter đầu): bị chặn hay đang trạng thái này thì kết.
+      const xong = (tiep = false) => { tra(); const co = moi || (bat || tiep) && core.s.loose !== ''; bat = tiep; gui = tiep && (gui || co); moi = false; if (co) dong(); };
       const xoaLui = () => {
         if (!core.s.loose) return;
         giao(on => { on.ask(); on.input(core.s.loose.slice(0, -1)); });
@@ -399,10 +400,10 @@ const SoKhachV7LoiGui = (() => {
       // true: khung không nhận phím này. oTien: gõ ở ô Số tiền. lap: phím đang giữ.
       function phim(key, oTien, lap) {
         if (key === 'Escape') { xong(); return false; }
-        if (key === 'Tab') { tra(); if (moi) xong(true); return true; }
+        if (key === 'Tab') { xong(true); return true; }
         if (!oTien) return false;
         if (/^[0-9]$/.test(key) || !core.s.loose && key === '-') go(key);
-        else if (key === 'Enter') { if (moi) xong(true); else return gui || lap; }
+        else if (key === 'Enter') { if (moi || core.s.loose) xong(true); else return gui || lap; }
         else if (key === 'Backspace') xoaLui();
         else return /^(Delete|Home|End|Arrow\w+)$/.test(key);
         return true;
