@@ -952,6 +952,25 @@ test("Delete ở số chờ đang ghé: đứng tại ô, mốc giấy của ch�
   });
 });
 
+test("trả lời số chờ rồi về chỗ đang chép: thứ tự trên giấy là của chỗ đó, không phải của lúc đi ghé", () => {
+  batDuoc("về chỗ cũ mà lấy thứ tự lúc ghé", [["if (ve) s.moc = ve.moc;", ""]], (thuVien) => {
+    const order = ["trip:1", "trip:2", "trip:3", "trip:4", "trip:5"];
+    const loi = voi(thuVien, { order, hoi: LA, thang: thangCua([...order, "trip:9"]) });
+    go(loi, O("trip:1", "fee:1"), "25");
+    loi.on.enter();
+    loi.on.click(O("trip:2"));   // chỗ chép: cột giá, gõ liền ba giá rồi đứng ở chuyến 5
+    for (const gia of ["11", "12", "13"]) dong(loi, gia);
+    loi.ve([...order, "trip:9"]);   // chuyến mới chen dưới chỗ đang chép, trước lượt ghé
+    loi.on.click(O("trip:1", "fee:1"));
+    loi.on.answer(true);
+    assert.deepEqual(loi.s.active, O("trip:5"), "trả lời xong thì về chỗ đang chép");
+    dong(loi, "14");
+    assert.equal(loi.s.active, null, "hàng kế không có trên giấy thì dừng");
+    dong(loi, "31");
+    assert.deepEqual([guiHet(loi).filter((m) => m.cell.col === "price").map((m) => [m.cell.row.id, m.value]), so(loi)], [[[2, "11"], [3, "12"], [4, "13"], [5, "14"]], ["31"]]);
+  });
+});
+
 test("đi ngang một ô chữ không phải là ra khỏi bảng: số gõ ở đó vẫn tính vào luật con trỏ", () => {
   batDuoc("ô chữ tính như ra ngoài bảng", [["if (ngang) s.tro = Move.arrive(", "if (false) s.tro = Move.arrive("]], (thuVien) => {
     const loi = voi(thuVien, { order: ["trip:1", "trip:2", "trip:3", "trip:4", "trip:5"], hoi: LA });
