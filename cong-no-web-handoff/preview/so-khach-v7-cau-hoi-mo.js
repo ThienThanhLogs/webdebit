@@ -87,6 +87,23 @@ globalThis.SoKhachV7OpenAsks = options => {
   // wait: đã vẽ bản này rồi, chỉ còn chờ trả lời.
   return { draw, note, wait: data => drawnAsking === data && list().length + openCells().length > 0 };
 };
+// Khung phụ phí đóng bằng × còn số tiền chưa gửi (HANG-DOI-GIU-SO-01 (1)): số vào "Chưa lưu …" theo dòng và loại phí như ô cột phí, còn tới khi
+// bấm × ở câu đó hay ô được gõ lại và lưu. o: [ô nhập, loại phí], ô khoản mới đứng trước; dong: các dòng khung đang nhắm. Trùng loại thì số ở ô
+// của khoản giữ theo khoản đó. Ô đã vào danh sách thì xóa chữ; còn lại (không đọc ra số, chưa có loại) theo câu ngắn lúc đóng.
+globalThis.SoKhachV7OpenAsks.boSoKhung = ({ api, model, tenLoai }, o, dong) => {
+  const daCo = new Set();
+  for (const [nhap, loai] of o) {
+    if (!loai || !dong.length) continue;
+    let so; try { so = String(model.parseFeeInput(nhap.value, model.feeSign(loai))); } catch { continue; }
+    const trung = daCo.has(loai.id) && Number(nhap.dataset.line), typeId = Number(loai.id);
+    daCo.add(loai.id);
+    for (const { payload, what } of dong) {
+      api.loi.lost({ path: `/api/v7/trips/fees/${trung ? 'replace' : 'set'}`, label: `${tenLoai(typeId)} của ${what}`,
+        intent: { ...(trung ? { fee_line_id: trung } : { target: payload }), fee_type_id: typeId, amount_vnd: so } }, [], null);
+    }
+    nhap.value = nhap.defaultValue;
+  }
+};
 // Bảng xem lại giá dán (so-khach-v7-edit-ui.js) giữ qua lượt vẽ khi các ô sắp dán còn đúng số bảng đang nêu; người khác vừa đổi thì bảng đóng như
 // trước, dán lại để xem số mới. Đang ghi thì giữ nguyên. plan(data): kế hoạch dán tính theo bản sổ đó; html(kế hoạch): ruột bảng.
 globalThis.SoKhachV7OpenAsks.keepPaste = (box, shown, plan, writing, html) => {

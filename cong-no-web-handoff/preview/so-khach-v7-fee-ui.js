@@ -297,15 +297,7 @@
   let held = false;
   // Sau cú bấm bị chặn, số gõ tiếp ở ô Số tiền là số rời và Tab không rời ô (api.nhapLoi.roi), không phím nào sửa số trong khung; Enter khi chưa có
   // số nào vào khay thì lưu số đó như câu nhắc. Chỉ bấm trong khung, Esc hay đóng khung mới quay lại khung.
-  const oTien = node => node.matches('.fee-add-amount,.fee-line-amount');
-  drawerEl.addEventListener('beforeinput', event => { if (event.inputType !== 'insertLineBreak' && oTien(event.target) && api.nhapLoi.roi.dang()) event.preventDefault(); });   // insertLineBreak là Enter
-  drawerEl.addEventListener('keydown', event => {
-    if (event.ctrlKey || event.metaKey || event.altKey || !api.nhapLoi.roi.phim(event.key, oTien(event.target), event.repeat)) return;
-    event.preventDefault(); event.stopImmediatePropagation();
-  }, true);
-  drawerEl.addEventListener('paste', event => {
-    if (oTien(event.target) && api.nhapLoi.roi.dan(event.clipboardData.getData('text/plain'))) event.preventDefault();
-  }, true);
+  for (const type of ['keydown', 'paste', 'beforeinput', 'compositionstart', 'compositionupdate', 'compositionend']) drawerEl.addEventListener(type, event => api.nhapLoi.roi.su(event), true);
   for (const type of ['pointerdown', 'mousedown', 'click', 'contextmenu']) document.addEventListener(type, event => {
     const press = type === 'pointerdown', blocked = held;
     if (type !== 'mousedown') held = false;
@@ -431,7 +423,7 @@
     sender.change(lineJob(line, { note }, `ghi chú "${note}"`), line);
   }
 
-  const boSo = () => api.nhapLoi.boSo([...drawerEl.querySelectorAll('.fee-add-amount,.fee-line-amount')].filter(box.unsaved)   // đóng bằng ×: số tiền vào "Chưa lưu …", chữ khác theo câu ngắn
+  const boSo = () => window.SoKhachV7OpenAsks.boSoKhung({ api, model, tenLoai: ctx.feeTypeName }, [...drawerEl.querySelectorAll('.fee-add-amount,.fee-line-amount')].filter(box.unsaved)   // đóng bằng ×: số tiền vào "Chưa lưu …", chữ khác theo câu ngắn
     .reverse().map(o => [o, typeOf(o.dataset.line ? lineOf(o.dataset.line)?.fee_type_id : adder('type')?.value)]), (drawer.batch ? selected() : [drawer.target]).map(findTarget).filter(Boolean));
   drawerEl.addEventListener('click', async event => {
     if (event.target.closest('.fee-close')) { boSo(); closeDrawer(); return; }
