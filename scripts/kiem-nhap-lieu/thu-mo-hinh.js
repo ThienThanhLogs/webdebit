@@ -41,7 +41,7 @@ function nguoi(order, cells, ten, thang) {
   const roiO = () => { hetRoi(); if (n.dang) { if (n.dang.g.o.col === ten.gia) n.giaCuoi = n.dang.g.o.row; vaoCho(n.dang.k, n.dang.g); } n.dang = null; };
   const dong = () => n.giay[n.dong] ?? "DUNG", manKe = (row) => n.thuTu[n.thuTu.indexOf(row) + 1] ?? "DUNG";
   const mat = () => { if (n.tro) n.cot = n.tro.col; n.tro = null; n.ve = null; n.dung ??= []; };
-  const chonO = (o) => { n.denCho = Boolean(dangCho(o)); n.tro = { ...o }; n.tay = true; n.giay = [...n.thuTu]; n.dong = n.giay.indexOf(o.row); };
+  const chonO = (o) => { n.denCho = Boolean(dangCho(o)); n.tro = { ...o }; n.tay = true; n.coGo = false; n.giay = [...n.thuTu]; n.dong = n.giay.indexOf(o.row); };
   // Bấm chọn chỗ khác, hay dán: giấy có thể ở đó, có thể còn ở chỗ cũ. Gõ liền bốn số thì chắc là đang chép ở đây (GIA-DON-VI-01, sửa đổi (2)).
   const nhayCho = () => { n.nhay += 1; n.lien = 0; };
   const datVao = (g) => { Object.assign(g, { o: { ...n.tro }, thay: daThay(n.tro), thang: thangCua(n.tro), khay: false, chonLai: true, dongY: false, guiLai: true }); n.dat = g; };
@@ -107,6 +107,7 @@ function nguoi(order, cells, ten, thang) {
       boDat(); // vừa bấm chọn ô rồi gõ thẳng: số mới thế chỗ, số từ khay về lại khay
       n.dang = { k: khoa(o), v, g };
       n.tay = true;
+      n.coGo = true; // đã gõ ở ô này, kể cả rồi Esc: đây là chỗ dở, không phải ô bấm vào xem
       return g;
     },
     enter() {
@@ -119,12 +120,12 @@ function nguoi(order, cells, ten, thang) {
       roiO();
       if (n.ve) { veCho(true); return; }
       if (n.tro?.row === "DUNG") return;
-      // Gõ số khác ở ô lúc tới đã chờ cũng là trả lời: còn hai chỗ dở thì trang được dừng.
-      if (n.denCho && g0) { n.nhe = true; n.phu = []; }
+      // Gõ số khác ở ô lúc tới đã chờ cũng là trả lời: trang được dừng, hay về chỗ dở trước khi bấm tới đó.
+      if (n.denCho && g0) { n.nhe = true; n.phu = n.truoc ? [n.truoc] : []; }
       n.dong += 1;
       if (!n.tro) return;
       const ke = manKe(n.tro.row);
-      n.tay = false;
+      n.tay = n.coGo = false;
       if (ke === dong()) n.tro = { row: ke, col: n.tro.col }; else mat();
       n.denCho = Boolean(n.tro && dangCho(n.tro));
       // Sửa lại một số vừa dán: giấy ở ngay sau khối đã dán, hay người gõ đang gõ lại từ ô này.
@@ -149,13 +150,13 @@ function nguoi(order, cells, ten, thang) {
         n.ve = ve ?? (boDo ? { tro: ke && { row: ke.row, col: tro.col }, tay: false, giay, dong: ke?.dong ?? d + 1, dung: [], phi: tro.col === ten.phi } : { ...goc, phi: false, truoc: n.truoc });
       } else {
         if (boDo) { const ke = chuaChep(tro, giay, d); n.truoc = ke && { row: ke.row, col: tro.col }; }
-        else if (!tay && tro && tro.row !== "DUNG") n.truoc = { ...tro };
+        else if ((!tay || n.coGo) && tro && tro.row !== "DUNG" && tro.col !== ten.khac) n.truoc = { ...tro };
         nhayCho();
       }
       if (o.col !== ten.khac) n.truocKhac = null;
       else if (tro?.col !== ten.khac) {
         const ke = boDo ? chuaChep(tro, giay, d) : null;
-        n.truocKhac = boDo ? { tro: ke && { row: ke.row, col: tro.col }, tay: false, giay, dong: ke?.dong ?? d + 1, dung: [], cot: tro.col } : { tro, tay, giay, dong: d, dung: [], cot: tro?.col ?? n.cot };
+        n.truocKhac = ve ? { ...ve, dung: ve.dung && [] } : boDo ? { tro: ke && { row: ke.row, col: tro.col }, tay: false, giay, dong: ke?.dong ?? d + 1, dung: [], cot: tro.col } : { tro, tay, giay, dong: d, dung: [], cot: tro?.col ?? n.cot };
       }
       chonO(o);
       if (g && nhanSo(o)) datVao(g);
