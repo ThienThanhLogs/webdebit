@@ -221,7 +221,7 @@ const SoKhachV7LoiGui = (() => {
       }
       if (traLoi.length) api.loi.answered(traLoi);
       if (!hong.length && !bo.length) return;
-      // Một câu trả lời đưa tới nhiều nhất một số bị từ chối; các số bị bỏ theo vào cùng lượt để hai số của một ô không thế chỗ nhau.
+      // Một câu trả lời đưa tới nhiều nhất một số bị từ chối; các số bị bỏ theo vào cùng lượt, nên ô có cả hai chỉ còn tên số bấm sau.
       const [first = bo[0], ...rest] = hong, dropped = hong.length ? bo : bo.slice(1);
       const why = GONE_ROW.includes(first.code) ? 'dòng này không còn trong sổ.' : ['CELL_CHANGED', 'ROW_MOVED'].includes(first.code) ? undefined
         : first.code === 'CELL_STOPPED' ? null : messages.get(first.lenh) || 'chưa lưu được.';
@@ -370,6 +370,34 @@ const SoKhachV7LoiGui = (() => {
       day();
       return moi?.id ?? null;
     }
+    // Khung ô Khác sau cú bấm bị chặn (KHUNG-PHU-PHI-01 (5), NHAP-LIEU-01 (11)): chữ số gõ tiếp là số rời, không nối vào số trong khung. Lõi giữ
+    // như số gõ lúc đang có hộp (ask), không tạo lệnh; xong thì vào khay "Chưa vào ô nào" (enter lúc hết số thì đóng hộp). chan: vừa bị chặn;
+    // thoi: quay lại sửa số trong khung, hay khung đã nhận số đó.
+    function soRoi() {
+      let bat = false, moi = false;
+      const go = chu => { giao(on => { if (!moi) on.leave(); on.ask(); on.digit(chu); }); moi = true; };
+      const xong = (tiep = false) => { bat = tiep; if (moi) { moi = false; giao(on => { on.done(); on.ask(); on.enter(); }); } };
+      return {
+        chan: () => xong(true),
+        thoi: () => xong(),
+        // true: phím là của số rời, khung không nhận. oTien: gõ ở ô Số tiền. lap: phím đang giữ.
+        phim(key, oTien, lap) {
+          if (!bat) return false;
+          if (/^(Backspace|Delete|Tab|Home|End|Arrow\w+)$/.test(key)) { xong(); return false; }
+          if (!oTien) return false;
+          if (/^[0-9]$/.test(key) || !moi && key === '-') go(key);
+          else if (key === 'Enter' && (moi || lap)) xong(true);
+          else return moi && /^[.,\s]$/.test(key);
+          return true;
+        },
+        // Mỗi dòng hay ô dán là một số.
+        dan(text) {
+          if (!bat) return false;
+          for (const so of text.split(/[\t\r\n]+/)) { for (const chu of so.replace(/[^\d-]/g, '')) go(chu); xong(true); }
+          return true;
+        },
+      };
+    }
     // Lời hứa trả kết quả sau khi lượt gửi đã đọc lại sổ, để bên gọi thấy dòng ở chỗ mới. doc(): null là chưa có gì để trả.
     const sauLuot = doc => new Promise(done => {
       const xem = () => {
@@ -410,6 +438,7 @@ const SoKhachV7LoiGui = (() => {
         const saw = chup && { ...(vnd === undefined ? { state: 'missing' } : { state: 'value', vnd }), month: chup.month, ...(chup.counted === undefined ? {} : { counted: chup.counted }) };
         return giao(on => on.add(row, type, value, { note: note || undefined, saw }));
       },
+      roi: soRoi(),
       // Lõi chỉ biết khoản khi bản sổ đưa vào nó có ô `line:`; không có thì khung gửi bằng hàng việc của khung.
       coKhoan: (row, lineId) => core.s.so.cells.has(`${row}|line:${lineId}`),
       // Sửa hay xóa một khoản không chọn ô nào: con trỏ, số đang gõ và số ở khay của người dùng ở nguyên (on.line).

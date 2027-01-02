@@ -53,6 +53,8 @@ def _sau_enter(ca, hang: str, loai: int, cua_ho: str, cua_toi: str, khoan: list[
     """Sau Enter của A: sổ chỉ có số của B; khung nêu số của A, số của B và hai nút; chưa bấm gì thì không gửi thêm."""
     if _khoan(ca, hang, loai) != khoan:
         ca.sai.append(f"DB: khoản {hang} là {_khoan(ca, hang, loai)}, phải là {khoan}")
+    # Khoản người khác vừa thay: khung chỉ có hai nút sau khi đọc xong Lịch sử, lượt đọc mà "yen" không đợi. Chờ đúng cái nút, có hạn.
+    _cho_ve(ca, f'{KHUNG} button:has-text("{GIU}")')
     if not _dem(ca, f'{KHUNG} .fee-refused:has-text("{cua_toi}")'):
         ca.sai.append(f"khung không nêu số chưa lưu {cua_toi}")
     if not _dem(ca, f'{KHUNG} tr[data-khoan]:has-text("{cua_ho}"), {KHUNG} .fee-refused:has-text("{cua_ho}")'):

@@ -3620,10 +3620,15 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DsKhach;
     };
     // refused: ô bị máy chủ từ chối, kèm lý do (null: không có); dropped: các ô bị bỏ theo.
     // Ô đã có số bấm sau trong danh sách thì số bấm trước, dù bị từ chối hay bị bỏ, không thay nó. Mục không có `at` (lostCell) là số vừa gõ: mới nhất.
+    // Hai số của một ô bị trả cùng lượt thì còn số bấm sau; nó chỉ bị bỏ theo (why null) thì mang lý do của số bị từ chối.
     const notSaved = (refused, dropped, why) => {
-      const fresh = [...refused ? [[refused, why]] : [], ...dropped.map(item => [item, null])]
-        .map(([item, reason]) => ({ cell: cellOf(item), name: nameOf(item), why: reason, at: item.at ?? ++acts, lenh: item.lenh }))
-        .filter(item => !unsaved.some(old => old.cell === item.cell && old.at > item.at));
+      const moi = new Map();
+      for (const [item, reason] of [...refused ? [[refused, why]] : [], ...dropped.map(item => [item, null])]) {
+        const sau = { cell: cellOf(item), name: nameOf(item), why: reason, at: item.at ?? ++acts, lenh: item.lenh }, truoc = moi.get(sau.cell);
+        const [giu, bo] = truoc && truoc.at > sau.at ? [truoc, sau] : [sau, truoc];
+        moi.set(giu.cell, { ...giu, why: giu.why ?? bo?.why ?? null });
+      }
+      const fresh = [...moi.values()].filter(item => !unsaved.some(old => old.cell === item.cell && old.at > item.at));
       unsaved = [...unsaved.filter(old => !fresh.some(item => item.cell === old.cell)), ...fresh];
     };
     // Lệnh chờ ở cửa (whenReady) tới lượt thì bị trả lại. Trong lúc nó chờ mà người dùng đã gõ lại đúng ô đó thì số gõ sau mới là số cần nhớ,
@@ -5264,7 +5269,7 @@ const SoKhachV7LoiGui = (() => {
       }
       if (traLoi.length) api.loi.answered(traLoi);
       if (!hong.length && !bo.length) return;
-      // Một câu trả lời đưa tới nhiều nhất một số bị từ chối; các số bị bỏ theo vào cùng lượt để hai số của một ô không thế chỗ nhau.
+      // Một câu trả lời đưa tới nhiều nhất một số bị từ chối; các số bị bỏ theo vào cùng lượt, nên ô có cả hai chỉ còn tên số bấm sau.
       const [first = bo[0], ...rest] = hong, dropped = hong.length ? bo : bo.slice(1);
       const why = GONE_ROW.includes(first.code) ? 'dòng này không còn trong sổ.' : ['CELL_CHANGED', 'ROW_MOVED'].includes(first.code) ? undefined
         : first.code === 'CELL_STOPPED' ? null : messages.get(first.lenh) || 'chưa lưu được.';
@@ -5413,6 +5418,34 @@ const SoKhachV7LoiGui = (() => {
       day();
       return moi?.id ?? null;
     }
+    // Khung ô Khác sau cú bấm bị chặn (KHUNG-PHU-PHI-01 (5), NHAP-LIEU-01 (11)): chữ số gõ tiếp là số rời, không nối vào số trong khung. Lõi giữ
+    // như số gõ lúc đang có hộp (ask), không tạo lệnh; xong thì vào khay "Chưa vào ô nào" (enter lúc hết số thì đóng hộp). chan: vừa bị chặn;
+    // thoi: quay lại sửa số trong khung, hay khung đã nhận số đó.
+    function soRoi() {
+      let bat = false, moi = false;
+      const go = chu => { giao(on => { if (!moi) on.leave(); on.ask(); on.digit(chu); }); moi = true; };
+      const xong = (tiep = false) => { bat = tiep; if (moi) { moi = false; giao(on => { on.done(); on.ask(); on.enter(); }); } };
+      return {
+        chan: () => xong(true),
+        thoi: () => xong(),
+        // true: phím là của số rời, khung không nhận. oTien: gõ ở ô Số tiền. lap: phím đang giữ.
+        phim(key, oTien, lap) {
+          if (!bat) return false;
+          if (/^(Backspace|Delete|Tab|Home|End|Arrow\w+)$/.test(key)) { xong(); return false; }
+          if (!oTien) return false;
+          if (/^[0-9]$/.test(key) || !moi && key === '-') go(key);
+          else if (key === 'Enter' && (moi || lap)) xong(true);
+          else return moi && /^[.,\s]$/.test(key);
+          return true;
+        },
+        // Mỗi dòng hay ô dán là một số.
+        dan(text) {
+          if (!bat) return false;
+          for (const so of text.split(/[\t\r\n]+/)) { for (const chu of so.replace(/[^\d-]/g, '')) go(chu); xong(true); }
+          return true;
+        },
+      };
+    }
     // Lời hứa trả kết quả sau khi lượt gửi đã đọc lại sổ, để bên gọi thấy dòng ở chỗ mới. doc(): null là chưa có gì để trả.
     const sauLuot = doc => new Promise(done => {
       const xem = () => {
@@ -5453,6 +5486,7 @@ const SoKhachV7LoiGui = (() => {
         const saw = chup && { ...(vnd === undefined ? { state: 'missing' } : { state: 'value', vnd }), month: chup.month, ...(chup.counted === undefined ? {} : { counted: chup.counted }) };
         return giao(on => on.add(row, type, value, { note: note || undefined, saw }));
       },
+      roi: soRoi(),
       // Lõi chỉ biết khoản khi bản sổ đưa vào nó có ô `line:`; không có thì khung gửi bằng hàng việc của khung.
       coKhoan: (row, lineId) => core.s.so.cells.has(`${row}|line:${lineId}`),
       // Sửa hay xóa một khoản không chọn ô nào: con trỏ, số đang gõ và số ở khay của người dùng ở nguyên (on.line).
@@ -10673,7 +10707,7 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
       if (!drawerEl.hidden && chuaRo?.unsure) cau.push(cauChuaRo(chuaRo));
       if (cau.length) showNotice(cau.join(' '));
     }
-    drawerEl.hidden = !drawer;
+    drawerEl.hidden = !drawer; if (!drawer) api.nhapLoi.roi.thoi();
     const lost = box.redraw(drawer ? `${drawerHtml()}<form id="fee-add-form" hidden></form>` : '', !fresh && Boolean(drawer));
     if (lost.length) showNotice(`Chưa lưu "${lost.join('", "')}": khoản này vừa đổi.`);
     root.querySelectorAll('.fee-other.open').forEach(cell => cell.classList.remove('open'));
@@ -10722,16 +10756,25 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
   // Còn số chưa lưu thì cả cú bấm (nhấn, thả, click) không tới trang: menu Thêm cột phí, menu ghi chú (chuột phải) hay nút khác mà mở ra và giữ bàn phím thì Enter
   // chạy việc của nó, không lưu số vừa gõ như câu nhắc nói.
   let held = false;
+  // Sau cú bấm bị chặn, số gõ tiếp ở ô Số tiền là số rời (api.nhapLoi.roi); Enter khi không có số mới thì lưu số trong khung như câu nhắc.
+  const oTien = node => node.matches('.fee-add-amount,.fee-line-amount');
+  drawerEl.addEventListener('keydown', event => {
+    if (event.ctrlKey || event.metaKey || event.altKey || !api.nhapLoi.roi.phim(event.key, oTien(event.target), event.repeat)) return;
+    event.preventDefault(); event.stopImmediatePropagation();
+  }, true);
+  drawerEl.addEventListener('paste', event => {
+    if (oTien(event.target) && api.nhapLoi.roi.dan(event.clipboardData.getData('text/plain'))) event.preventDefault();
+  }, true);
   for (const type of ['pointerdown', 'mousedown', 'click', 'contextmenu']) document.addEventListener(type, event => {
     const press = type === 'pointerdown', blocked = held;
     if (type !== 'mousedown') held = false;
-    if (!drawer || !confirmEl.hidden || drawerEl.contains(event.target)) return;
+    if (!drawer || !confirmEl.hidden || drawerEl.contains(event.target)) { if (press) api.nhapLoi.roi.thoi(); return; }
     const retry = event.target.closest?.('.retry-command');   // Thử lại ở đầu sổ: khung ở lại, theo kết quả
     if (retry || drawer.batch) { if (retry && type === 'click') focusTyped(); return; }
     if (press ? unsaved() : blocked) {
       event.preventDefault();
       event.stopImmediatePropagation();
-      if (press) { held = true; keepTyping(); }
+      if (press) { held = true; api.nhapLoi.roi.chan(); keepTyping(); }
     } else if (press) {
       if (drawerEl.contains(document.activeElement)) document.activeElement.blur();
       closeDrawer(false);
@@ -10914,13 +10957,14 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
     event.preventDefault();
     const input = event.target, line = lineOf(input.dataset.line);
     if (!line) return;
-    const close = () => { editing = null; drawerError = ''; renderDrawer(); };
+    const close = () => { api.nhapLoi.roi.thoi(); editing = null; drawerError = ''; renderDrawer(); };
     if (editing.blank && !input.value.trim()) { close(); return; }
     let amount;
     try { amount = model.parseFeeInput(input.value, model.feeSign(typeOf(line.fee_type_id))); }
     catch (problem) { drawerError = `${problem.message}${problem.message.startsWith('Nhập số') ? ' — muốn bỏ khoản thì bấm thùng rác' : ''}`; renderDrawer(); return; }
     if (amount !== BigInt(line.amount_vnd)) {
       if (mustRetry()) return;
+      api.nhapLoi.roi.thoi();
       const job = lineJob(line, { amount_vnd: amount.toString() }, `${ctx.feeTypeName(line.fee_type_id)} ${model.formatVnd(amount)}`);
       const asked = askFirst(job, { replace: { lineId: line.id, amountVnd: amount } });
       if (asked && !await asked) { drawerEl.querySelector('.fee-line-amount')?.focus({ preventScroll: true }); return; }
@@ -10955,6 +10999,7 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
     catch (problem) { drawerError = problem.message; renderDrawer(); adder('amount').focus(); return; }
     if (mustRetry()) return;
     if (drawer.naming && !(name = newName())) return;
+    api.nhapLoi.roi.thoi();
     const targets = drawer.batch ? selected() : [drawer.target];
     const job = { where: where(), lo: Boolean(drawer.batch), targets, typeId, name, amount, note: adder('note').value.trim(), whose: whose(targets),
       what: `${name || ctx.feeTypeName(typeId)} ${model.formatVnd(amount)}${drawer.batch ? ` cho ${targets.length} chuyến` : ''}` };
@@ -18806,9 +18851,10 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
   // Sau lần chuyển tay mà máy đổi ngày theo Sheet thì chuyến không còn ở tháng `to`: dòng này hết đúng, không vẽ.
   const stillThere = (ghost, trips) => ghost.kind !== 'trip' || monthKey(trips.find(trip => String(trip.id) === String(ghost.id))?.month) === ghost.to;
   const ghostRows = (trips, key) => ghosts.map(ghost => ghost.month !== key || !stillThere(ghost, trips) ? '' : `<tr class="ghost"><td colspan="${columns.count()}">`
-    + `↪ ${escape(ghost.container || 'Chuyến')} (ngày cũ ${escape(dateText(ghost.oldIso))}) đã chuyển sang tháng ${monthLabel(ghost.to)}`
+    + `↪ ${escape(ghost.container || 'Chuyến')} (${ghost.oldIso ? `ngày cũ ${escape(dateText(ghost.oldIso))}` : 'trước đó chưa có ngày'}) đã chuyển sang tháng ${monthLabel(ghost.to)}`
     + `<button type="button" class="ghost-go" data-go-row="${escape(`${ghost.kind}-${ghost.id}`)}">Xem</button>`
-    + `<button type="button" class="ghost-undo" data-ghost="${escape(`${ghost.kind}-${ghost.id}-${ghost.month}`)}">Hoàn tác</button></td></tr>`).join('') + sheetGhostRows(trips, key);
+    // Dòng trước đó chưa có ngày thì không có gì để hoàn tác: máy chủ không nhận ngày trống (INVALID_DATE).
+    + `${ghost.oldIso ? `<button type="button" class="ghost-undo" data-ghost="${escape(`${ghost.kind}-${ghost.id}-${ghost.month}`)}">Hoàn tác</button>` : ''}</td></tr>`).join('') + sheetGhostRows(trips, key);
 
   // Dòng tổng: tổng từng cột phụ phí (chuyến đã tính tiền và dòng sổ gốc của tháng) và Thành tiền của server. Đã thu ở số nợ của tháng và
   // khối phiếu thu (SO-GON-06). Không có chữ "Cộng" (SO-KHACH-MOT-TO-01 (7)): dòng đậm dưới cột số tự nói là tổng.

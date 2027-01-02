@@ -529,7 +529,7 @@ for (const saved of [false, true]) {
     assert.doesNotMatch(await said(page), /chưa đọc được sổ mới/, 'sổ mới đã đọc về thì câu báo không nói là chưa');
   }, psStale));
 }
-test('giá 60 triệu còn chờ che giá 55 triệu người khác vừa ghi, sửa tiếp thành 61 triệu: Thử lại không ghi số nào, câu báo nêu cả hai; giá chuyến 12 vẫn ghi', async () => withPage(async ({ page, world }) => {
+test('giá 60 triệu còn chờ che giá 55 triệu người khác vừa ghi, sửa tiếp thành 61 triệu: Thử lại không ghi số nào, câu báo giữ số gõ sau; giá chuyến 12 vẫn ghi', async () => withPage(async ({ page, world }) => {
   await priceWaitsBehindMove(page, world);
   assert.equal(await price(page, 11).innerText(), '60.000.000', 'màn chưa cho thấy giá người khác ghi');
   await price(page, 11).focus();
@@ -543,7 +543,7 @@ test('giá 60 triệu còn chờ che giá 55 triệu người khác vừa ghi, s
   assert.equal(tripOf(world, 13).event_date, '2026-10-05');
   // Giá 60 triệu được gửi kèm số đã thấy rồi bị máy chủ từ chối; 61 triệu đứng sau nó không gửi. Số người khác còn nguyên.
   assert.deepEqual([tripOf(world, 11).unit_price_vnd, prices(world)], ['55000000', [[11, '60000000'], [12, '42000000']]]);
-  assert.match(await said(page), /Chưa lưu Đơn giá chuyến DEMU0000011 \(60\.000\.000 đ\): Sổ vừa thay đổi.*Chưa lưu Đơn giá chuyến DEMU0000011 \(61\.000\.000 đ\): nhập lại ô đó\./);
+  assert.equal(await said(page), 'Chưa lưu Đơn giá chuyến DEMU0000011 (61.000.000 đ): Sổ vừa thay đổi. Kiểm tra dữ liệu mới rồi thực hiện lại.');   // HANG-DOI-GIU-SO-01
   // Trả lời tại ô bằng "Ghi số của tôi": ghi số gõ sau cùng, câu "Chưa lưu" hết.
   await page.getByRole('button', { name: 'Ghi số của tôi' }).click();
   await settled(page);

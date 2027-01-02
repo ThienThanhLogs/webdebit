@@ -387,7 +387,7 @@ both('4. cùng một ô gõ hai lần liền: lệnh sau thấy số của lện
   server.free();
   await rest();
   assert.deepEqual(server.posts[1].body.saw, { state: 'value', vnd: '1500000', month: '2027-01' });
-  assert.deepEqual([server.writes.map(write => write.value), server.trip(11).unit_price_vnd], [['1500000', '1700000'], '1700000']);
+  assert.deepEqual([server.writes.map(write => [write.cell, write.value]), server.trip(11).unit_price_vnd], [[['trip:11|price', '1500000'], ['trip:11|price', '1700000']], '1700000']);
 },
 ['khóa lệnh theo ô thay vì theo số gõ', () => broken('gui', 'idempotency_key: y.id,', 'idempotency_key: y.cell.col,')]);
 
@@ -881,7 +881,7 @@ const named = async (libs, server, session) => {
 };
 const STALE = 'Sổ vừa thay đổi. Kiểm tra dữ liệu mới rồi thực hiện lại.';
 
-both('27. đụng số người khác: cả số bị từ chối và số gõ sau ở ô đó đều có tên; trả lời tại ô thì tên đó rời câu', async libs => {
+both('27. đụng số người khác ở ô đã gõ lại: câu giữ số gõ sau (HANG-DOI-GIU-SO-01); trả lời tại ô thì tên đó rời câu', async libs => {
   const server = fakeServer(), a = await named(libs, server), b = await open(server, libs, 'b');
   b.type('trip:11', 'price', '2000000');
   await rest();
@@ -891,19 +891,40 @@ both('27. đụng số người khác: cả số bị từ chối và số gõ s
   a.type('trip:11', 'price', '1550000');
   server.free();
   await rest();
-  const [first, second] = ['1.500.000', '1.550.000'].map(money => `Đơn giá chuyến DEMU0000011 (${money} đ)`);
-  assert.equal(a.api.notSaved(), `Chưa lưu ${first}: ${STALE} Chưa lưu ${second}: nhập lại ô đó.`);
+  const later = `Chưa lưu Đơn giá chuyến DEMU0000011 (1.550.000 đ): ${STALE}`;
+  assert.equal(a.api.notSaved(), later);
   assert.equal(a.notices.at(-1), a.api.notSaved(), 'một câu, không kèm câu thứ hai');
   const [x, y] = a.core.s.notices.filter(item => item.kind === 'xung-dot');
   a.core.on.dismiss(x.id);
   a.gui.day();
-  assert.equal(a.api.notSaved(), `Chưa lưu ${second}: nhập lại ô đó.`);
+  assert.equal(a.api.notSaved(), later);
   a.core.on.dismiss(y.id);
   a.gui.day();
   assert.deepEqual([a.api.notSaved(), a.notices.at(-1)], ['', '']);
 },
 ['lệnh không được ghi nhận trước khi gửi', () => broken('gui', 'soat();   // ghi nhận lệnh mới', '// ghi nhận lệnh mới')],
 ['trả lời tại ô không gỡ tên', () => broken('gui', 'if (traLoi.length) api.loi.answered(traLoi);', '')]);
+
+// Ô đã gõ lại trong lúc lệnh chờ, cả hai bị trả lại: câu giữ số gõ sau; ô khác trong lượt dán không đổi.
+both('27b. dán hai giá rồi gõ đè ô đầu, đồng nghiệp ghi ô đó trước: ô đó chỉ được nêu số gõ sau, lưu được thì không nêu gì', async libs => {
+  const server = fakeServer(), a = await named(libs, server), b = await open(server, libs, 'b');
+  b.type('trip:12', 'price', '2000000');
+  await rest();
+  server.hold();
+  a.type('trip:11', 'price', '41010000');
+  await rest();
+  a.core.on.pasteAt([[{ row: 'trip:12', col: 'price' }, '41020000'], [{ row: 'trip:13', col: 'price' }, '41030000']], {});
+  a.gui.day();
+  a.type('trip:12', 'price', '41040000');
+  server.free();
+  await rest();
+  assert.match(a.api.notSaved(), /DEMU0000012 \(41\.040\.000 đ\)/);
+  assert.doesNotMatch(a.api.notSaved(), /41\.020\.000/);
+  assert.equal(server.trip(13).unit_price_vnd, '41030000');
+  a.type('trip:12', 'price', '41040000');
+  await rest();
+  assert.deepEqual([a.api.notSaved(), server.trip(12).unit_price_vnd], ['', '41040000']);
+});
 
 both('28. phí cột riêng bị từ chối rồi ghi được cùng loại phí bằng khoản cộng thêm: tên đó rời câu', async libs => {
   const server = fakeServer(), p = await named(libs, server);

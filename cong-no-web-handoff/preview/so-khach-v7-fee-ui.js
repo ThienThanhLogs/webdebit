@@ -246,7 +246,7 @@
       if (!drawerEl.hidden && chuaRo?.unsure) cau.push(cauChuaRo(chuaRo));
       if (cau.length) showNotice(cau.join(' '));
     }
-    drawerEl.hidden = !drawer;
+    drawerEl.hidden = !drawer; if (!drawer) api.nhapLoi.roi.thoi();
     const lost = box.redraw(drawer ? `${drawerHtml()}<form id="fee-add-form" hidden></form>` : '', !fresh && Boolean(drawer));
     if (lost.length) showNotice(`Chưa lưu "${lost.join('", "')}": khoản này vừa đổi.`);
     root.querySelectorAll('.fee-other.open').forEach(cell => cell.classList.remove('open'));
@@ -295,16 +295,25 @@
   // Còn số chưa lưu thì cả cú bấm (nhấn, thả, click) không tới trang: menu Thêm cột phí, menu ghi chú (chuột phải) hay nút khác mà mở ra và giữ bàn phím thì Enter
   // chạy việc của nó, không lưu số vừa gõ như câu nhắc nói.
   let held = false;
+  // Sau cú bấm bị chặn, số gõ tiếp ở ô Số tiền là số rời (api.nhapLoi.roi); Enter khi không có số mới thì lưu số trong khung như câu nhắc.
+  const oTien = node => node.matches('.fee-add-amount,.fee-line-amount');
+  drawerEl.addEventListener('keydown', event => {
+    if (event.ctrlKey || event.metaKey || event.altKey || !api.nhapLoi.roi.phim(event.key, oTien(event.target), event.repeat)) return;
+    event.preventDefault(); event.stopImmediatePropagation();
+  }, true);
+  drawerEl.addEventListener('paste', event => {
+    if (oTien(event.target) && api.nhapLoi.roi.dan(event.clipboardData.getData('text/plain'))) event.preventDefault();
+  }, true);
   for (const type of ['pointerdown', 'mousedown', 'click', 'contextmenu']) document.addEventListener(type, event => {
     const press = type === 'pointerdown', blocked = held;
     if (type !== 'mousedown') held = false;
-    if (!drawer || !confirmEl.hidden || drawerEl.contains(event.target)) return;
+    if (!drawer || !confirmEl.hidden || drawerEl.contains(event.target)) { if (press) api.nhapLoi.roi.thoi(); return; }
     const retry = event.target.closest?.('.retry-command');   // Thử lại ở đầu sổ: khung ở lại, theo kết quả
     if (retry || drawer.batch) { if (retry && type === 'click') focusTyped(); return; }
     if (press ? unsaved() : blocked) {
       event.preventDefault();
       event.stopImmediatePropagation();
-      if (press) { held = true; keepTyping(); }
+      if (press) { held = true; api.nhapLoi.roi.chan(); keepTyping(); }
     } else if (press) {
       if (drawerEl.contains(document.activeElement)) document.activeElement.blur();
       closeDrawer(false);
@@ -487,13 +496,14 @@
     event.preventDefault();
     const input = event.target, line = lineOf(input.dataset.line);
     if (!line) return;
-    const close = () => { editing = null; drawerError = ''; renderDrawer(); };
+    const close = () => { api.nhapLoi.roi.thoi(); editing = null; drawerError = ''; renderDrawer(); };
     if (editing.blank && !input.value.trim()) { close(); return; }
     let amount;
     try { amount = model.parseFeeInput(input.value, model.feeSign(typeOf(line.fee_type_id))); }
     catch (problem) { drawerError = `${problem.message}${problem.message.startsWith('Nhập số') ? ' — muốn bỏ khoản thì bấm thùng rác' : ''}`; renderDrawer(); return; }
     if (amount !== BigInt(line.amount_vnd)) {
       if (mustRetry()) return;
+      api.nhapLoi.roi.thoi();
       const job = lineJob(line, { amount_vnd: amount.toString() }, `${ctx.feeTypeName(line.fee_type_id)} ${model.formatVnd(amount)}`);
       const asked = askFirst(job, { replace: { lineId: line.id, amountVnd: amount } });
       if (asked && !await asked) { drawerEl.querySelector('.fee-line-amount')?.focus({ preventScroll: true }); return; }
@@ -528,6 +538,7 @@
     catch (problem) { drawerError = problem.message; renderDrawer(); adder('amount').focus(); return; }
     if (mustRetry()) return;
     if (drawer.naming && !(name = newName())) return;
+    api.nhapLoi.roi.thoi();
     const targets = drawer.batch ? selected() : [drawer.target];
     const job = { where: where(), lo: Boolean(drawer.batch), targets, typeId, name, amount, note: adder('note').value.trim(), whose: whose(targets),
       what: `${name || ctx.feeTypeName(typeId)} ${model.formatVnd(amount)}${drawer.batch ? ` cho ${targets.length} chuyến` : ''}` };
