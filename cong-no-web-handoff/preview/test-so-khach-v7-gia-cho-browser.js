@@ -1065,11 +1065,15 @@ test('gõ dư ba, bốn số: cửa sổ cỡ nào câu ở dòng tổng cũng �
   assert.deepEqual(await footParts(page), [['Hết chuyến · chưa ghi 77.000.000, 78.000.000, 79.000.000, 80.000.000', true]]);
   // Tới tám số thì nêu đủ tên, không vừa một dòng thì xuống dòng hai; từ số thứ chín mới đếm.
   await type(page, '81000000', 'Enter', '82000000', 'Enter', '83000000', 'Enter', '84000000', 'Enter', '85000000', 'Enter');
-  await resize(page, 1280, 768);
-  await settled(page);
-  await frames(page);
-  const [[said, whole]] = await footParts(page);
-  assert.deepEqual([said.replace(/^Hết chuyến · /, ''), whole], ['chưa ghi 77.000.000, 78.000.000, 79.000.000, 80.000.000, 81.000.000, 82.000.000, 83.000.000, 84.000.000 và 1 số khác', true]);
+  // Ở 1280px phông rộng (máy không có Segoe UI) thì hai dòng không đủ tám số: nêu ít hơn, vẫn đọc trọn và đếm đủ chín.
+  for (const width of [1280, 1920]) {
+    await resize(page, width, 768);
+    await settled(page);
+    await frames(page);
+    const [[said, whole]] = await footParts(page);
+    assert.deepEqual([whole, counted(said), /\d{2}\.000\.000/.test(said)], [true, 9, true], `${width}: ${said}`);
+    if (width === 1920) assert.equal(said.replace(/^Hết chuyến · /, ''), 'chưa ghi 77.000.000, 78.000.000, 79.000.000, 80.000.000, 81.000.000, 82.000.000, 83.000.000, 84.000.000 và 1 số khác');
+  }
 }, twoFees));
 
 // Cửa sổ hẹp, bảng cuộn ngang: cuộn tới đâu thì hộp vẫn trọn (menu trái đè lên mọi hộp nổi), số gõ dư vẫn đọc đủ ở đoạn còn thấy của dòng tổng.
