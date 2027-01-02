@@ -222,10 +222,12 @@
   }
 
   /** Cửa để phần khác (dán, đổi ngày, khung ô Khác) đưa việc vào lõi: chạy job(on), vẽ lại, gửi, đưa tiêu điểm theo nếu lõi dời con trỏ; trả đúng thứ job trả. */
-  function loiViec(job) {
+  // xuongHang: gõ theo hàng vừa xuống giá hàng kế (so-khach-v7-go-hang.js): tiêu điểm tới chỗ lõi đứng, kể cả ô dừng khi lõi vừa dừng.
+  function loiViec(job, xuongHang = false) {
     const truoc = s.active && khoa(s.active), ra = job(on);
     after();
-    if ((s.active && khoa(s.active)) !== truoc) go();
+    if (xuongHang || (s.active && khoa(s.active)) !== truoc) go();
+    if (xuongHang) doneNotice({ col: 'price' });
     return ra;
   }
 
@@ -254,7 +256,10 @@
     paintFoot();
   }
   let tab = 'back';   // phím vừa rồi có phải Tab: tiêu điểm tới bằng Tab, ⇧Tab khác với bấm chuột
-  document.addEventListener('keydown', event => { tab = event.key !== 'Tab' ? 'back' : event.shiftKey ? 'up' : 'on'; }, true);
+  document.addEventListener('keydown', event => {
+    tab = event.key !== 'Tab' ? 'back' : event.shiftKey ? 'up' : 'on';
+    if (event.key === 'Escape' && event.target.closest?.('.fee-drawer,td.fee-other')) on.moi();   // Esc ở khung hay ô Khác: lượt gõ mới
+  }, true);
   document.addEventListener('pointerdown', () => { tab = 'back'; press += 1; }, true);
   const engaged = () => Boolean(s.active || s.draft || s.loose);
   // Ô của sổ mà lõi không giữ (chữ, ngày, Khác, Thành tiền): hàng nào, cột nào.
@@ -266,7 +271,8 @@
   function arrived(el) {
     if (drawing || moving || el.closest?.('.price-ask,[data-loi-nut],.odd-count')) return;
     // Ghi chú, menu hay khung phụ phí của ô đang đứng: đóng lại là về ô đó, nên con trỏ vẫn tính là ở đấy. Số đang gõ dở thì xong rồi.
-    if (el.closest?.('.note-box,.cn-menu,.fee-drawer')) { if (s.draft || s.loose) leave(); else shut(); return; }
+    // Khung ô Khác không cắt số đang gõ dở ở khay: phím của nó có thể đang đi vào khay từ chính khung đó, khung vẽ lại thì tiêu điểm về ô của nó.
+    if (el.closest?.('.note-box,.cn-menu,.fee-drawer')) { if (s.draft || s.loose && !el.closest('.fee-drawer')) leave(); else shut(); return; }
     const o = addrOf(el);
     // Con trỏ còn đứng ở ô lõi không giữ (s.tro.at) mà ra khỏi bảng cũng là rời bảng: không thì dòng đó bị giữ lại khi lọc.
     if (!o) { const cho = choNgang(el); if (cho || engaged() || s.tro.at) { leave(cho, tab); if (s.active) go(); } return; }   // lõi dừng thì tiêu điểm tới ô dừng
@@ -427,17 +433,16 @@
   function enterFrom(cell) {
     const from = choCua(cell);
     if (!from) { cell?.focus(); return; }
-    // Hết hàng: cột giá xuống ô dừng ở dòng tổng, cột phí ra khỏi bảng, cột khác đứng yên.
+    // Hết hàng: cột phí ra khỏi bảng, cột khác đứng yên.
     const below = Move.below(ctx.loiHang(), from, locViec());
-    const to = below.row === null && from.col !== 'price' && !oCua(from)?.matches('td.fee.own') ? from : below;
-    toi(to);
-    if (locViec() && from.col === 'price' && from.row !== null && to.row === null && !ctx.loiHang().some(h => h.owes)) showNotice(`Đã đủ giá tháng ${Number(shownMonth().slice(-2))}.`);
+    toi(below.row === null && from.col !== 'price' && !oCua(from)?.matches('td.fee.own') ? from : below);
   }
   // true khi có hàng để sang.
   function arrowFrom(cell, way) {
     const from = choCua(cell), row = from && Move.step(ctx.loiHang(), from, way, locViec());
     if (!row || !oCua({ ...from, row })) return false;
     toi({ ...from, row });
+    if (oCua({ ...from, row }).matches('td.fee-other')) on.moi();
     return true;
   }
 
@@ -487,7 +492,7 @@
     if (own) { swallow(event); press_(own.dataset.loiNut, own.dataset.id); return; }
     if (el.closest('.odd-count')) { swallow(event); nextWaiting(); return; }
     const o = addrOf(el);
-    if (!o) return;
+    if (!o) { if (event.detail && el.closest('td.fee-other')) on.moi(); return; }   // bấm chuột mở khung là lượt gõ mới; Enter ở ô Khác thì không
     // Shift, Ctrl, ⌘, Alt + bấm không mở ô nhập nào (mục 10 điểm 13). stopPropagation chứ không chặn hẳn: copy-ui còn nghe ở pha capture để chọn vùng.
     if (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) { if (!el.closest('button,a,label')) event.stopPropagation(); return; }
     if (el.matches('input[data-loi]')) { event.stopImmediatePropagation(); return; }

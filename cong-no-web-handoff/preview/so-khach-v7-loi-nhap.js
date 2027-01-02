@@ -60,7 +60,7 @@ const SoKhachV7LoiNhap = (() => {
     const goCau = c => { s.notices = s.notices.filter(x => !(x.kind === 'xung-dot' && x.at < c.at && khoa(x.addr) === khoa(c.addr))); };
 
     // ---- khay "Chưa vào ô nào" (so-khach-v7-loi-khay.js) ----
-    const { cotDang, danhDau, vaoKhay, giuODung, goKhoiCau, catKhay, dat, traKhay, veKhay } = Khay.tao(s, { neu, choO: o => choO(o), daThay });
+    const { cotDang, danhDau, vaoKhay, giuODung, goKhoiCau, catKhay, dat, traKhay, veKhay, phimKhay } = Khay.tao(s, { neu, choO: o => choO(o), daThay });
     const lac = (row, thang) => s.thang.get(row) !== thang;
     function xetHang() {
       const maLac = row => (s.thang.has(row) ? 'ROW_MOVED' : row.startsWith('legacy:') ? 'LEGACY_NOT_FOUND' : 'TRIP_NOT_FOUND');
@@ -122,11 +122,12 @@ const SoKhachV7LoiNhap = (() => {
       const row = tim ?? DUNG;
       return dungGiay(o.row, row) ? { row, col: o.col } : null;
     }
-    function sang(how, given) {
+    // giay: có xét "giấy có thể không có hàng này" không (mặc định: khi vừa gõ một số).
+    function sang(how, given, giay = given) {
       const o = s.active;
       if (!o || (o.row === DUNG && how !== 'up')) { if (given) den(O_DUNG, 'on', true); return; }
       if (how === 'down' && !given && Move.step(cacHang(), choO(o), 'down', s.loc) === null) return;   // hết hàng: đứng yên
-      const toi = duoi(o, how, given);
+      const toi = duoi(o, how, giay);
       if (!toi) { dung(given); return; }
       if (toi.row === DUNG) { toiDung(given, { col: o.col, end: Move.below(cacHang(), choO(o), s.loc).row === null }); return; }
       if (toi.row !== o.row) { s.tuMay = true; s.tu = o.row; }
@@ -455,10 +456,19 @@ const SoKhachV7LoiNhap = (() => {
         s.tro = { ...s.tro, chosen: true };
       },
       // Số đang gõ ở chỗ sổ không nhận thì xong, con trỏ ở yên.
-      done() { catKhay(); },
+      done() { catKhay(); }, phimKhay,
       // Tới ô dừng mà không phải do gõ tiếp: gõ số lúc đang đứng ở một nút của bảng.
       stop(het) { toiDung(false, het); },
       ask() { s.dialog = true; },
+      // Người tự bấm, mũi tên tới ô Khác, hay Esc ở khung của nó: lượt gõ mới, mốc giấy là bảng lúc này.
+      moi() { s.moc = [...s.order]; s.mocCho = null; },
+      // Gõ theo hàng (mục 8). moLuot: khung mở bằng gõ mà chưa chọn ô số nào từ trước thì lượt bắt đầu từ lúc mở. xongHang: khoản đã nhận thì xuống giá
+      // hàng kế, vẫn lượt đó. Đã gõ phí cho hàng này nên giấy có nó: chỉ xét thứ tự.
+      moLuot(row) { if (!s.moc.includes(row)) on.moi(); },
+      xongHang(row) {
+        s.active = { row, col: 'price' }; s.tuMay = false; s.cho = s.ve = s.mocCho = null;
+        den(s.active, 'on'); sang('enter', true, false); moCauHoi();
+      },
       ...Dan.tao(s, { neu, catKhay, traKhay, vaoKhay, veKhay, danhDau, chot, chonO, nhanSo, duoi, xep, daThay, choO, bang, soTrongSo }),   // paste, pasteAt, traDan
       // Khung ô Khác sửa hay xóa (value null) một khoản, khung đã hỏi xong: không dời con trỏ, không mở ô, không đụng khay. Trả mã lệnh.
       line(addr, value, { note } = {}) {
