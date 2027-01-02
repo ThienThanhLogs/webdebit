@@ -5952,11 +5952,6 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7LoiVe;
   // Đang lọc thì chưa được ẩn hàng này (so-khach-v7-kieu-bang-ui.js).
   const cursorHolds = row => Boolean(ctx.loiGiu?.(shownMonth(), row));
 
-  // so-khach-v7-edit-ui.js còn một dòng void đọc năm tên đầu và còn đăng ký writePrice; so-khach-v7-fee-ui.js còn đọc feeHold và còn đăng ký feeSend.
-  // Hợp đồng ctx đòi mỗi tên có nơi ghi và có người đọc: bỏ hai dòng này cùng các dòng bên đó.
-  void [ctx.writePrice, ctx.feeSend];
-  Object.assign(ctx, { keepPrice: null, priceSaved: null, typedIn: null, heldPaste: null, heldValue: null, feeHold: null });
-
   Object.assign(ctx, { matGia, veChan: drawFoot, loiHang: rows, hoiGia: priceWords, giaPhaiHoi: priceMustAsk, heldPrices, heldText, heldClick, cursorHolds,
     feeClear, feeAsk, feeWaits, tellLostWaits, feeLost, feeChanged });
 };
@@ -6737,7 +6732,6 @@ const SoKhachV7Ctx = (() => {
     editAdjustment: ['edit', 'hàm', 'act', 'mở dòng sửa số/ghi chú của một điều chỉnh cả tháng tại chỗ (SUA-DC-THANG-01)'],
     markOf: ['edit', 'hàm', 'core fee', 'nhận dạng một ô/nút (thẻ, lớp đầu, data-*) để tìm lại sau khi sổ vẽ lại'],
     findMark: ['edit', 'hàm', 'core fee', 'tìm lại ô/nút của markOf trong bảng đang hiện'],
-    writePrice: ['edit', 'hàm', 've', 'không còn ai gọi: chờ edit-ui bỏ đăng ký'],
     showRow: ['undo', 'hàm', 'edit', 'hiện một dòng ("trip-12", "legacy-5") ở tháng của nó rồi cuộn tới'],
     ghostsMoved: ['undo', 'hàm', 'edit', 'dòng vừa sang tháng khác: bỏ dòng mờ không còn đúng, dòng mờ còn lại chỉ sang tháng mới; true khi tháng đó đang có dòng mờ'],
     noteAfterRender: ['note', 'hàm', 'core', 'góc xanh và chữ rê chuột ở các ô có ghi chú, sau khi vẽ (GHI-CHU-CHUYEN-01)'],
@@ -6746,12 +6740,7 @@ const SoKhachV7Ctx = (() => {
     focusMark: ['edit', 'hàm', 'core', 'ghi ô đang có tiêu điểm trước khi vẽ lại'],
     typedBoxes: ['edit', 'hàm', 'core', 'các ô sửa tại chỗ, ô điều chỉnh cả tháng đang mở mà chữ trong ô khác lúc mở: đóng tab lúc này thì hỏi trước'],
     dateWaits: ['edit', 'hàm', 'core', 'còn ngày gõ thêm đang đợi gửi (so-khach-v7-ngay-cho.js): đóng tab, tải lại hay bấm liên kết lúc này thì hỏi trước'],
-    // Số đang chờ hỏi ở ô và con trỏ của bảng chuyến (GIA-DON-VI-01). Năm tên đầu là null: edit-ui còn đọc trong một dòng void, bỏ cùng dòng đó.
-    keepPrice: ['ve', 'giá trị', 'edit', 'không còn dùng'],
-    priceSaved: ['ve', 'giá trị', 'edit', 'không còn dùng'],
-    typedIn: ['ve', 'giá trị', 'edit', 'không còn dùng'],
-    heldPaste: ['ve', 'giá trị', 'edit', 'không còn dùng'],
-    heldValue: ['ve', 'giá trị', 'edit', 'không còn dùng'],
+    // Số đang chờ hỏi ở ô và con trỏ của bảng chuyến (GIA-DON-VI-01).
     heldClick: ['ve', 'hàm', 'fee', 'cú bấm chuột này vào một ô đang chờ: khung phụ phí không mở theo nó'],
     heldText: ['ve', 'hàm', 'copy', 'số của sổ ở một ô giá hay ô phí có số chưa ghi, chữ số liền; trống khi sổ chưa có'],
     heldPrices: ['ve', 'hàm', 'core debit month', 'mọi giá đang chờ của cả sổ: [{ key, month, value }], chung cho chấm việc, nhãn tạm tính, bề ngang cột và câu nhắc của Debit note'],
@@ -6773,9 +6762,7 @@ const SoKhachV7Ctx = (() => {
     // Phụ phí chờ trả lời ở ô (PHI-ROI-O-01 sửa đổi 30/12 và 31/12/2026).
     feeClear: ['ve', 'hàm', 'nhap','các khoản đang gộp ở một ô cột phí ("trip:12", "4" hay "domestic"): số khoản, câu hỏi trước khi xóa, seen để so lại; null khi ô trống hay dòng không nhận phụ phí'],
     feeAsk: ['ve', 'hàm', 'nhap','như feeClear, cho một số vừa gõ làm Thành tiền của dòng sổ gốc tính lại: câu hỏi Thành tiền trước → sau'],
-    feeSend: ['fee', 'hàm', 've', 'không còn ai gọi: chờ fee-ui bỏ đăng ký'],
     feeLinesAhead: ['fee', 'hàm', 've', 'các khoản của một dòng, tính cả việc phụ phí đang đợi gửi trước nó'],
-    feeHold: ['ve', 'giá trị', 'fee', 'không còn dùng: fee-ui còn đọc trong một dòng void, bỏ cùng dòng đó'],
     feeWaits: ['ve', 'hàm', 'core debit', 'mọi ô phí đang chờ của cả sổ: [{ row, type, count, amount }], amount null là chờ xóa'],
     tellLostWaits: ['ve', 'hàm', 'core', 'nói ra các ô phí vừa thôi chờ vì sổ đổi, sau khi vẽ xong'],
     feeLost: ['ve', 'hàm', 'nhap', 'số phí lõi đang giữ chờ mà cột vừa bị bỏ: nói ra bằng câu "Chưa lưu …"'],
@@ -8835,10 +8822,6 @@ window.SoKhachV7NgayCho = (ctx, cell) => {
       try { return api.quick(action, fields, { patch: data => model.patchLedger(data, action, fields), label }); }
       catch (error) { showNotice(error.message); throw error; }
     };
-    // so-khach-v7-gia-cho-ui.js còn gọi tên này ở "Vẫn ghi"; không đường nào tới đó: giá gõ và giá chờ nằm ở lõi (so-khach-v7-loi-dom.js).
-    // File đó cũng còn đăng ký năm hàm của ô giá mà không đường nào gọi, và hợp đồng ctx đòi mỗi trường có người đọc: bỏ dòng void này cùng
-    // 'edit' ở so-khach-v7-ctx.js khi chúng rời file đó.
-    const writePrice = () => { void [ctx.keepPrice, ctx.priceSaved, ctx.typedIn, ctx.heldPaste, ctx.heldValue]; return false; };
     const shownValue = (field, value) => (value === null || value === undefined ? ''
       : field === 'event_date' ? dateText(value) : String(value));
     function savedInPlace(cell, text) {
@@ -9261,7 +9244,7 @@ window.SoKhachV7NgayCho = (ctx, cell) => {
       if (ask.matches('.review-prompt')) closeReview(); else (ask.closest('.pay-asking') ?? ask).remove();
       (back ? root.querySelector(back) : before?.querySelector('button'))?.focus();
     });
-    Object.assign(ctx, { findRow, openInfoEdit, openCell, editAdjustment, markOf, findMark, writePrice, focusMark, focusBack, focusIfFree, typedBoxes, tellUnsaved, dateWaits: dangDoi });
+    Object.assign(ctx, { findRow, openInfoEdit, openCell, editAdjustment, markOf, findMark, focusMark, focusBack, focusIfFree, typedBoxes, tellUnsaved, dateWaits: dangDoi });
 };
 ;
 /* Sổ khách V7 bản live — chuyến vừa đổi ngày sang tháng khác: nút Xem, Hoàn tác ở dòng mờ của tháng cũ.
@@ -11006,10 +10989,7 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
   });
 
   // ---- Gắn vào vòng vẽ của sổ ----
-  // so-khach-v7-phi-cho-ui.js còn gọi tên này ở câu trả lời của ô chờ, và còn đăng ký feeHold không ai gọi (hợp đồng ctx đòi mỗi trường có
-  // người đọc): không đường nào tới đó, số chờ hỏi nằm ở lõi (so-khach-v7-loi-dom.js). Gọi tới là lỗi nên ném ra, không bỏ im số.
-  const feeSend = () => { void ctx.feeHold; throw Error('Chưa lưu: ô phụ phí này không còn gửi theo đường này. Tải lại trang rồi gõ lại.'); };
-  Object.assign(ctx, { feeTarget: findTarget, feeSend, feeLinesAhead: box.linesAfter });
+  Object.assign(ctx, { feeTarget: findTarget, feeLinesAhead: box.linesAfter });
   ctx.feeAfterRender = () => {
     if (typeof document.createElement !== 'function') return;   // trang thử không có DOM thật
     renderDrawer();

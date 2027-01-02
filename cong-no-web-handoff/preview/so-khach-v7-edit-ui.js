@@ -43,10 +43,6 @@
       try { return api.quick(action, fields, { patch: data => model.patchLedger(data, action, fields), label }); }
       catch (error) { showNotice(error.message); throw error; }
     };
-    // so-khach-v7-gia-cho-ui.js còn gọi tên này ở "Vẫn ghi"; không đường nào tới đó: giá gõ và giá chờ nằm ở lõi (so-khach-v7-loi-dom.js).
-    // File đó cũng còn đăng ký năm hàm của ô giá mà không đường nào gọi, và hợp đồng ctx đòi mỗi trường có người đọc: bỏ dòng void này cùng
-    // 'edit' ở so-khach-v7-ctx.js khi chúng rời file đó.
-    const writePrice = () => { void [ctx.keepPrice, ctx.priceSaved, ctx.typedIn, ctx.heldPaste, ctx.heldValue]; return false; };
     const shownValue = (field, value) => (value === null || value === undefined ? ''
       : field === 'event_date' ? dateText(value) : String(value));
     function savedInPlace(cell, text) {
@@ -469,5 +465,5 @@
       if (ask.matches('.review-prompt')) closeReview(); else (ask.closest('.pay-asking') ?? ask).remove();
       (back ? root.querySelector(back) : before?.querySelector('button'))?.focus();
     });
-    Object.assign(ctx, { findRow, openInfoEdit, openCell, editAdjustment, markOf, findMark, writePrice, focusMark, focusBack, focusIfFree, typedBoxes, tellUnsaved, dateWaits: dangDoi });
+    Object.assign(ctx, { findRow, openInfoEdit, openCell, editAdjustment, markOf, findMark, focusMark, focusBack, focusIfFree, typedBoxes, tellUnsaved, dateWaits: dangDoi });
 };

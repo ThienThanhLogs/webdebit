@@ -562,10 +562,7 @@
   });
 
   // ---- Gắn vào vòng vẽ của sổ ----
-  // so-khach-v7-phi-cho-ui.js còn gọi tên này ở câu trả lời của ô chờ, và còn đăng ký feeHold không ai gọi (hợp đồng ctx đòi mỗi trường có
-  // người đọc): không đường nào tới đó, số chờ hỏi nằm ở lõi (so-khach-v7-loi-dom.js). Gọi tới là lỗi nên ném ra, không bỏ im số.
-  const feeSend = () => { void ctx.feeHold; throw Error('Chưa lưu: ô phụ phí này không còn gửi theo đường này. Tải lại trang rồi gõ lại.'); };
-  Object.assign(ctx, { feeTarget: findTarget, feeSend, feeLinesAhead: box.linesAfter });
+  Object.assign(ctx, { feeTarget: findTarget, feeLinesAhead: box.linesAfter });
   ctx.feeAfterRender = () => {
     if (typeof document.createElement !== 'function') return;   // trang thử không có DOM thật
     renderDrawer();
