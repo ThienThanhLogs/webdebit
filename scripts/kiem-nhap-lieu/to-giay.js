@@ -138,7 +138,7 @@ function toGiay() {
     // `ten(o)`: chữ mà màn dùng để gọi dòng của ô (số container). `tuChoi(o)`: số của người gõ mà chính ô đó đang hiện kèm "chưa lưu".
     // `choXoa(o)`: ô đó đang đánh dấu chờ trả lời câu hỏi xóa. Dấu đó chỉ đúng khi trước đó đã xóa trắng ô rồi rời đi (chưa chốt) và khoản còn trong sổ.
     // `chuaVe`: trang cố ý chưa vẽ lại vì người gõ còn ở một ô nhập. { o(ô): chính dòng đó đang mở }. Ô khác được hiện số cũ của
-    // chính nó, không được hiện số mà sổ chưa từng có ở đó. Từng bỏ cả phép so lúc này, và một số sai ở dòng bên cạnh không ai thấy.
+    // chính nó, hay số của người gõ mà màn đang nêu là chưa lưu; không được hiện số nào khác. Từng bỏ cả phép so lúc này, và một số sai ở dòng bên cạnh không ai thấy.
     xet({ so, man, cau, dangMo = [], congDon = () => false, ten = () => null, tuChoi = () => undefined, choXoa = () => false, chuaVe = null }) {
       const khoeLuu = (c) => /đã (?:lưu|ghi)/i.test(c) && !/chưa/i.test(c), chuaLuu = cau.filter((c) => /chưa (?:lưu|ghi)/i.test(c));
       // Một số nằm trong câu "Đã lưu …" không phải là đã được báo chưa lưu: nó là lời báo sai.
@@ -220,7 +220,8 @@ function toGiay() {
         if (choXoa(o) && !(so(o).length && xoa.some((x) => x.o === o && !x.chac.length))) { if (!loi.some((y) => y.loai === "XOA-ROI" && y.o === o)) them("BAO-SAI", o, `${o}: màn hỏi xóa mà ${so(o).length ? "không ai bảo xóa" : "sổ không còn khoản nào"}`); continue; }
         if (thay.cho) continue;
         const gop = (ds) => (thay.tong ? cong(ds) : [...ds].sort().join("+")), a = gop(thay.hien), b = gop(so(o));
-        if (a !== b && !(chuaVe && tungCo.get(o)?.some((cu) => gop(cu) === a))) them("MAN-KHAC-SO", o, `${o}: màn hiện ${a || "trống"}, sổ là ${b || "trống"}`);
+        const dangNeu = (ds) => ds.length > 0 && ds.every((x) => noi.has(x) && go.some((g) => g.o === o && g.so === x));
+        if (a !== b && !(chuaVe && (tungCo.get(o)?.some((cu) => gop(cu) === a) || dangNeu(thay.hien)))) them("MAN-KHAC-SO", o, `${o}: màn hiện ${a || "trống"}, sổ là ${b || "trống"}`);
       }
       return { loi, coBao };
     },

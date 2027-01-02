@@ -340,6 +340,8 @@ const GIAY = [
   ["đang mở một ô, ô ở dòng khác hiện sai", ["MAN-KHAC-SO"], { lam: goVao(A, "41010000"), so: { [A]: ["41010000"], [B]: ["2000"] }, man: { [A]: ["41010000"], [B]: ["9000"] }, chuaVe: ["12:phi"] }],
   ["đang mở một ô, giá vừa ghi ở dòng khác còn hiện số cũ của nó", [], { lam: goVao(A, "41010000"), so: { [A]: ["41010000"] }, man: { [A]: ["1000"] }, chuaVe: [B] }],
   ["đang mở một ô, giá vừa ghi ở dòng khác hiện số sổ chưa từng có", ["MAN-KHAC-SO"], { lam: goVao(A, "41010000"), so: { [A]: ["41010000"] }, man: { [A]: ["9000"] }, chuaVe: [B] }],
+  ["đang mở một ô, giá bị từ chối còn nằm ở dòng cũ mà màn có nêu chưa lưu", [], { lam: (g) => g.dinhGo(A, "41010000", ["1000"]), so: { [A]: ["1000"] }, man: { [A]: ["41010000"] }, cau: "Chưa lưu Đơn giá chuyến XE-11 (41.010.000 đ): sổ vừa đổi.", ten: XE, chuaVe: [B] }],
+  ["đang mở một ô, giá bị từ chối còn nằm ở dòng cũ mà màn không nói", ["MAN-KHAC-SO", "MAT-IM"], { lam: (g) => g.dinhGo(A, "41010000", ["1000"]), so: { [A]: ["1000"] }, man: { [A]: ["41010000"] }, chuaVe: [B] }],
   ["đang mở một ô, người khác vừa sửa dòng khác mà trang chưa vẽ", [], { lam: (g) => g.nguoiKhacGhi(B, "61000000"), so: { [B]: ["61000000"] }, man: { [B]: ["2000"] }, chuaVe: [A] }],
   ["đang mở một ô, chính ô đó chưa vẽ lại", [], { lam: goVao(A, "41010000"), so: { [A]: ["41010000"] }, man: { [A]: ["1000"] }, chuaVe: [A] }],
   ["ô Khác: số đã nêu chưa lưu, rồi ghi khoản khác ở đúng ô đó thì câu được hết", [], { lam: (g) => { g.dinhGo(A, "410000"); g.nghe(["Chưa lưu Khác (410.000 đ): nhập lại ô đó."]); g.dinhGo(A, "420000"); g.trangGhi(A, [], ["420000"]); g.nghe([]); }, so: { [A]: ["420000"] }, congDon: true }],
