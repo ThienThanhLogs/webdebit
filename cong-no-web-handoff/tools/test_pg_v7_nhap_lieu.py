@@ -102,7 +102,14 @@ class So:
         self.su_kien: list[tuple] = []   # (người, hàng, ô, trước, sau) phải có trong Lịch sử, không kể thứ tự
 
     def lenh(self, name: str, *args) -> dict:
-        return call(self.pg, name, self.id, version(self.pg, self.id), f"gia-{next(SERIAL)}", *args)
+        """Lệnh của người khác, không qua trang. Trang đang lưu thì phiên bản sổ có thể nhảy giữa lúc đọc và lúc gọi: lệnh đó chưa ghi gì, làm lại."""
+        for lan in range(5):
+            try:
+                return call(self.pg, name, self.id, version(self.pg, self.id), f"gia-{next(SERIAL)}", *args)
+            except HarnessError as loi:
+                if "STALE_LEDGER" not in str(loi) or lan == 4:
+                    raise
+        raise AssertionError("không tới đây")
 
     def dat(self, hang: str, o: str | int, so: int | None, may: str = "A") -> None:
         """Ghi vào bản tính riêng: người ngồi máy `may` vừa đặt ô này thành `so` (None là xóa trắng); việc đó có đúng một sự kiện, của đúng người ấy."""

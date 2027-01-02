@@ -241,6 +241,7 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
     await chay(300);
     return true;
   }
+  const hoDoi = new Set();   // các chuyến người khác đã đổi ngày
   const thangCua = (id) => world.trips.find((t) => t.id === id)?.event_date.slice(0, 7) ?? null, oThang9 = (id) => thangCua(id) === "2026-09";
   const biKhungChe = (o) => page.evaluate((chon) => {
     const n = document.querySelector(chon), r = n?.getBoundingClientRect();
@@ -274,6 +275,8 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
     const conDo = goDo?.o === o && (await dangMoODau()).some((m) => m.nhap && m.o === o && soTrong(m.chu).includes(goDo.so)) ? goDo : null;
     // Khung ô Khác còn mở và che đúng ô đó: người thật đóng khung trước rồi bấm.
     if (await biKhungChe(o)) { ghiVet("đóng khung ô Khác"); await page.locator(".fee-close").first().click(); await chay(50); }
+    // Người khác đã chuyển chuyến sang tháng khác và màn đã bỏ hàng đó: người thật thấy không còn gì để bấm, không phải bấm hụt.
+    if (hoDoi.has(Number(o.split(":")[0])) && thangCua(Number(o.split(":")[0])) !== thang && !await page.locator(oTren(o)).count()) { boQua = true; ghiVet("không áp dụng: chuyến đã sang tháng khác", o); return null; }
     // Bấm hụt thì con trỏ chưa đi đâu, số đang gõ dở vẫn ở ô cũ: quên nó thì lượt sau gõ nối vào và đổ lỗi cho web.
     const choBam = page.locator(oTren(o)).first();
     if (!await bam(choBam) && !(await depChe(oTren(o)) && await bam(choBam))) { hut += 1; ghiVet("hụt", o, await page.locator(oTren(o)).count() ? "bị che" : "không có trên màn"); return null; }
@@ -413,6 +416,7 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
       t.amount_vnd = String(BigInt(t.unit_price_vnd ?? 0) + phi);
       world.version += 1;
       giay.nguoiKhacGhi(o, so);
+      if (o.endsWith(":ngay")) hoDoi.add(Number(o.split(":")[0]));
       ghiVet("người khác", o, so);
     },
     async chen({ truoc }) {
