@@ -523,6 +523,7 @@
 
   // ---- quanh một lần vẽ lại cả sổ ----
   let held = false;      // trước khi vẽ, tiêu điểm đang ở một ô của file này
+  let onOther = null;    // dòng của ô Khác đang có tiêu điểm: gõ số ở đó ra tiền mà lõi không giữ ô đó
   let agreeing = null;   // đang đứng ở nút đồng ý của câu này
   ctx.leaveChecks.push(() => s.outbox.length > 0 || s.draft !== null || s.loose !== '' || s.mo.size > 0 || boDo.size > 0 || s.notices.some(x => x.value !== null));
   function loiTruocVe() {
@@ -530,6 +531,7 @@
     const now = document.activeElement;
     held = Boolean(now && root.contains(now) && (addrOf(now) || now.closest('.price-ask')));
     agreeing = now?.matches?.('.price-yes') && asked ? asked.said : null;
+    onOther = now && root.contains(now) ? now.closest('td.fee-other')?.closest('tr').dataset.row ?? null : null;
     shut();
     // Gỡ ô nhập trước: sổ không coi là chữ gõ dở bị vẽ đè, vẽ xong mở lại từ lõi.
     for (const box of root.querySelectorAll('input[data-loi]')) { const td = box.closest('td'); box.blur = () => {}; td.innerHTML = original.get(td)?.html ?? ''; }
@@ -550,8 +552,11 @@
     // Cột phí con trỏ đang đứng vừa bị bỏ mà hàng còn: dừng hẳn, kẻo số gõ tiếp vẫn vào chuyến đó.
     const o = s.active;
     if (o && o.row !== DUNG && o.col !== 'price' && !s.draft && !cellAt(o) && root.querySelector(`.trip-list tr[data-row="${CSS.escape(domRow(o.row))}"]`)) on.stop({ col: 'price', end: false });
+    // Ô Khác đang đứng: dòng rời bảng thì dừng như ô lõi giữ mất dòng (NHAP-LIEU-01 (11)); dòng còn thì bộ lọc nào cũng chưa được giấu nó.
+    const other = onOther && root.querySelector(`.trip-list tr[data-row="${CSS.escape(onOther)}"]>td.fee-other`), lost = Boolean(onOther) && !other;
+    if (lost) on.lost(); else if (other && card().matches('.is-todo')) other.closest('tr').classList.add('todo-row');
     after();
-    if (!held) return;
+    if (!held && !lost) return;
     go();
     if (s.active && s.draft && khoa(s.draft.addr) === khoa(s.active)) openCell(s.active, true);
     // Câu y nguyên thì đứng yên ở nút đồng ý; câu đổi thì ở lại ô: Enter không được đồng ý với câu chưa đọc.

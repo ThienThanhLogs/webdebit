@@ -2,6 +2,7 @@
 const SoKhachV7LoiO = (() => {
   'use strict';
   const DUNG = 'DUNG';   // ô dừng: đã qua hàng cuối
+  const FEE_OTHER = 'fee:other';   // loại của số gõ tiếp từ ô Khác vừa rời bảng: là phí, không của cột phí riêng nào
   const khoa = o => `${o.row}|${o.col}`;
   const soTien = text => /^-?\d+$/.test(text);
   const giaTri = saw => (saw.state === 'value' ? saw.vnd ?? saw.text : null);
@@ -83,7 +84,7 @@ const SoKhachV7LoiO = (() => {
     return { cells, thang };
   }
 
-  return { DUNG, khoa, soTien, giaTri, docSan, doan, lamThanhTien, cungO, oDaThay, cungLoai, kemGhiChu, diaChi, chupThang, thanhDaThay, nhinCua, docSo };
+  return { DUNG, FEE_OTHER, khoa, soTien, giaTri, docSan, doan, lamThanhTien, cungO, oDaThay, cungLoai, kemGhiChu, diaChi, chupThang, thanhDaThay, nhinCua, docSo };
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = SoKhachV7LoiO;

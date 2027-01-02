@@ -12,7 +12,7 @@ const SoKhachV7LoiNhap = (() => {
   const POLICY = { arrows: ['ignore', 'commit'], secondMove: ['hold', 'replace'] };
   const LY_DO = ['PRICE_ODD', 'FEE_CLEAR', 'COUNTED_CHANGES'];
   const MAT_DONG = ['ROW_MOVED', 'TRIP_NOT_FOUND', 'LEGACY_NOT_FOUND'];
-  const { DUNG, khoa, giaTri, docSan, doan, lamThanhTien, cungO, oDaThay, cungLoai, kemGhiChu, diaChi, chupThang, thanhDaThay, nhinCua } = typeof SoKhachV7LoiO === 'undefined' ? require('./so-khach-v7-loi-o.js') : SoKhachV7LoiO;
+  const { DUNG, FEE_OTHER, khoa, giaTri, docSan, doan, lamThanhTien, cungO, oDaThay, cungLoai, kemGhiChu, diaChi, chupThang, thanhDaThay, nhinCua } = typeof SoKhachV7LoiO === 'undefined' ? require('./so-khach-v7-loi-o.js') : SoKhachV7LoiO;
 
   /** policy không có mặc định: mỗi khóa là một câu người dùng chưa trả lời (mục 8 của giao thức). hoi(intent): mã lý do phải hỏi tại ô, null là gửi luôn.
    * doc(text, cell): chữ trong ô → { value } hay { error }. */
@@ -454,6 +454,8 @@ const SoKhachV7LoiNhap = (() => {
       done() { catKhay(); }, phimKhay, chuyenDi, ...nhinCua(s),   // banNhin, theoBanNhin, chupPhi: phím gõ theo hàng giữ lại
       // Tới ô dừng mà không phải do gõ tiếp: gõ số lúc đang đứng ở một nút của bảng.
       stop(het) { toiDung(false, het); },
+      // Dòng rời bảng lúc con trỏ ở ô Khác của nó (lõi không giữ ô đó): dừng như khi ô lõi giữ mất dòng. Số nêu đầu tiên là phí (catKhay, vaoKhay).
+      lost() { dung(); s.cot = FEE_OTHER; },
       ask() { s.dialog = true; },
       // Người tự bấm, mũi tên tới ô Khác, hay Esc ở khung của nó: lượt gõ mới ở đó, mốc giấy là bảng lúc này. Chỗ để về (s.ve) giữ thứ tự của nó.
       moi() { s.moc = [...s.order]; },
