@@ -90,8 +90,10 @@ Sổ khách live tách theo khu vực màn hình để các PR ít sửa chung m
 | `so-khach-v7-sua-phieu-ui.js` | sửa tại ô ngày, hình thức, ghi chú của phiếu thu và ngày cấn trừ; hỏi trước khi phiếu sang tháng khác (`PHIEU-ROI-O-01`) |
 | `so-khach-v7-cau-hoi-mo.js` | giữ câu hỏi đổi tháng còn mở, ô ngày đang chờ chuyển tháng và chữ đã gõ qua một lần vẽ lại sổ (`HANG-DOI-GIU-SO-01`) |
 | `so-khach-v7-gia-la.js` | luật đơn giá lạ (`GIA-DON-VI-01`): ngoài 1 triệu đến 1 tỷ, hay lệch từ 5 lần so với giá 90 ngày của sổ; hàm thuần, Sổ khách, dán cột giá và Việc cần làm cùng gọi |
-| `so-khach-v7-gia-cho-ui.js`, `so-khach-v7-gia-cho.css` | giá lạ chờ ở ô: số chờ, câu hỏi, ô dừng và nút "n giá chưa ghi" ở dòng tổng, Enter đưa con trỏ đi đâu |
-| `so-khach-v7-phi-cho-ui.js` | phụ phí chờ ở ô (`PHI-ROI-O-01`): xóa trắng, hay số làm Thành tiền của dòng sổ gốc tính lại; ô nào đang chờ, lời hỏi, thôi chờ khi sổ đổi; khung câu hỏi, nút đếm dùng chung với giá chờ |
+| `so-khach-v7-loi-nhap.js` cùng `-loi-o.js`, `-loi-khay.js`, `-loi-dong-tong.js`, `-loi-bo-go.js`, `-loi-dan.js` | lõi nhập số (`NHAP-LIEU-01`, [giao thức](../specs/so-khach-loi-nhap.md)): mỗi phím của ô giá, phụ phí, nội địa, ngày đi vào đây; con trỏ tới ô nào, số nào gửi, chờ hỏi hay vào "Chưa vào ô nào". Hàm thuần, không đụng trang |
+| `so-khach-v7-loi-dom.js`, `so-khach-v7-loi-ve.js`, `so-khach-v7-gia-cho.css` | nối lõi với trang: `loi-dom` nghe phím, chuột và là chỗ duy nhất dời tiêu điểm của ô số; `loi-ve` vẽ ô đang chờ, câu hỏi cạnh ô (`GIA-DON-VI-01`, `PHI-ROI-O-01`), dòng tổng và câu "Chưa lưu …" |
+| `so-khach-v7-loi-gui.js` | tầng gửi: chỗ duy nhất viết lệnh ghi giá, phụ phí, ngày; gửi kèm số người gõ đã thấy (`saw`) |
+| `so-khach-v7-go-hang.js` | gõ theo hàng ở sổ chỉ có cột Khác: giá, Tab, phụ phí, Enter sang giá chuyến kế (`NHAP-LIEU-01` (8)) |
 | `so-khach-v7-con-tro.js` | luật con trỏ khi gõ giá và quay lại trả lời: nhớ mọi ô mà số kế tiếp có thể vào, còn từ hai ô thì dừng; hàm thuần, thử bằng một người gõ giả chỉ nhìn giấy, ý định gieo ngẫu nhiên (`test-so-khach-v7-con-tro.js`) |
 | `so-khach-v7-hoi-gia.js` | cách trả lời an toàn của câu hỏi đổi tháng (`answers`); hộp hỏi cạnh ô giá đang chờ (`beside`) |
 | `so-khach-v7-ps-ui.js`, `so-khach-v7-ps.css` | tách phụ phí theo bảng PS, phụ phí phát sinh cần xem: nhãn trong ô Khác và hộp nhỏ (PS-HOI-01, PS-O-KHAC-01) |

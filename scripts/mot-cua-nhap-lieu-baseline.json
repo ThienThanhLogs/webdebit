@@ -23,10 +23,6 @@
   "so-khach-v7-ghi-chu-ui.js": {
     "con-tro": 3
   },
-  "so-khach-v7-gia-cho-ui.js": {
-    "ghi": 2,
-    "con-tro": 8
-  },
   "so-khach-v7-head-ui.js": {
     "con-tro": 3
   },
@@ -49,9 +45,6 @@
   "so-khach-v7-loc-ui.js": {
     "con-tro": 1
   },
-  "so-khach-v7-loi-bong.js": {
-    "ghi": 5
-  },
   "so-khach-v7-month-ui.js": {
     "con-tro": 2
   },
@@ -60,9 +53,6 @@
   },
   "so-khach-v7-pay-ui.js": {
     "con-tro": 1
-  },
-  "so-khach-v7-phi-cho-ui.js": {
-    "ghi": 3
   },
   "so-khach-v7-phone-ui.js": {
     "con-tro": 3

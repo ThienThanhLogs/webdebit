@@ -193,7 +193,7 @@ Làm sau khi cột giá và phí đã chạy qua lõi. Mỗi file một người
 | Việc | File | Người giữ | Lõi cần thêm |
 | --- | --- | --- | --- |
 | Dán một cột hay ghép theo container | `edit-ui.js` (khối dán) | B | `on.pasteAt`: ghi đúng các hàng bảng xem lại đã hiện, không tính lại "ô kế" lúc bấm Ghi. Số dán thay số đang chờ hỏi ở cùng ô, không hỏi thêm |
-| Xóa trắng, xóa khoản | `phi-cho-ui.js`, `gia-cho-ui.js` | A | Không: `clear`, `void` |
+| Xóa trắng, xóa khoản | `loi-dom.js`, `loi-ve.js` | A | Không: `clear`, `void` |
 | Đổi ngày, chuyển tháng | `edit-ui.js` (khối ngày), `cau-hoi-mo.js` | B | Trang đưa ô ngày vào bản sổ của lõi; lệnh là `move`. Câu hỏi chuyển tháng vẫn hỏi trước khi thành lệnh |
 | Khung chi tiết ô Khác: thêm, sửa, xóa khoản | `fee-ui.js` (phần khung), `khung-phi-gui.js` | B | `add` và `line:` mang được ghi chú của khoản; `on.line` sửa hay xóa một khoản mà không dời con trỏ, không đụng khay |
 | Hoàn tác đổi ngày | `hoan-tac-ui.js` | B | `on.undo(addr, iso)`: lệnh `move`, `source: 'undo'`, `iso` là ngày in ở dòng mờ, `saw` là ngày và tháng mà lần đổi sau cùng của trang để lại |
@@ -248,7 +248,7 @@ Ca bắt buộc nằm ở [`hai-may.js`](../scripts/kiem-nhap-lieu/hai-may.js): 
 
 ## 11. Chặng 6: gỡ gì, còn gì
 
-ĐỀ XUẤT của Claude 1/1/2027, đang làm ở PR 1241. Công tắc, và đường cũ trong `edit-ui`, `fee-ui`, `hoan-tac-ui`, `cau-hoi-mo`, `api.js`, đã gỡ 2/1/2027; còn `loi-bong`, `gia-cho-ui`, `phi-cho-ui` và một lệnh ghi trong `khung-phi-gui`.
+ĐỀ XUẤT của Claude 1/1/2027, đang làm ở PR 1241. Công tắc, và đường cũ trong `edit-ui`, `fee-ui`, `hoan-tac-ui`, `cau-hoi-mo`, `api.js`, đã gỡ 2/1/2027, cùng `loi-bong`, `gia-cho-ui`, `phi-cho-ui`; còn một lệnh ghi trong `khung-phi-gui`.
 
 | Phần | Kết cục |
 | --- | --- |
