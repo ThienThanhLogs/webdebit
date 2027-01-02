@@ -8,9 +8,12 @@ import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from datetime import datetime
+from functools import partial
 from pathlib import Path
 from types import SimpleNamespace as NS
 from unittest.mock import patch
+from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -27,6 +30,9 @@ from zalo_bot import (  # noqa: E402
     webapi,
 )
 from zalo_bot import eval as bot_eval  # noqa: E402
+
+# Các kỳ vọng CLI có câu "tháng trước" đọc dữ liệu tháng 11/2026 của Opener.
+MAIN_NOW = datetime(2026, 12, 12, 15, 0, tzinfo=ZoneInfo("Asia/Ho_Chi_Minh")).timestamp()
 
 
 def row(case_id, group, score, hard=False, outcome="answered", engine="bot", latency_ms=None, cost=None):
@@ -208,6 +214,7 @@ class MainTests(unittest.TestCase):
         env = {config.USERS_ENV: str(people), config.STATE_ENV: str(Path(folder) / "state")}
         out, err = io.StringIO(), io.StringIO()
         with patch.dict(os.environ, env), patch.object(bot_eval, "WebApi", lambda base: webapi.WebApi(opener=Opener())), \
+                patch.object(bot_eval.tools, "Context", partial(tools.Context, now=MAIN_NOW)), \
                 patch.object(cham_hai_bo, "BrainClient", client or NS), patch.object(cham_hai_bo, "CAP_USD", cap or cham_hai_bo.CAP_USD), \
                 redirect_stdout(out), redirect_stderr(err):
             code = bot_eval.main(argv)

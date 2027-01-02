@@ -10,6 +10,8 @@ from pg_v7_harness import (
     KHOA_CHU_MIGRATION,
     KIEM_TAB_MIGRATION,
     ROOT,
+    SO_DA_THAY_MIGRATION,
+    SO_DA_THAY_ROLLBACK,
     SO_DOC_NHANH_MIGRATION,
     SO_GON_MIGRATION,
     SUA_PHIEU_MIGRATION,
@@ -279,6 +281,9 @@ def check_fee_catalog(pg):
     snapshot = pg.value("SELECT jsonb_agg(to_jsonb(v) ORDER BY customer_id,debt_month) FROM sokhach.v_outstanding_month v")
     p2 = (ROOT / "cong-no-web-handoff/tools/migrations/2026-10-29-v7-phu-phi-b-p2.sql").read_text(encoding="utf-8")
     chung_tu = (ROOT / "cong-no-web-handoff/tools/migrations/2026-10-29-v7-chung-tu.sql").read_text(encoding="utf-8")
+    # SK-001: phu-phi-b tạo hàm SQL gọi _change_trip_fees, _change_legacy theo số tham số cũ; còn chữ ký có saw thì mơ hồ (42725)
+    # ngay lúc tạo. Hoàn tác saw trước, áp lại sau file cũ cuối cùng.
+    pg.sql(SO_DA_THAY_ROLLBACK.read_text(encoding="utf-8"))
     for _ in range(2):
         pg.sql(migration)
         pg.sql(p2)
@@ -343,5 +348,6 @@ def check_fee_catalog(pg):
     pg.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-12-23-v7-giu-ghi-chu-phi.sql").read_text(encoding="utf-8"))  # GIU-GHI-CHU-PHI-01: p2 trả _change_trip_fees cũ
     pg.sql(THEO_BOOKING_MIGRATION.read_text(encoding="utf-8"))  # THEO-BOOKING-01: v_trip_current, resolve_sheet_conflict hiện hành
     pg.sql(THEO_BOOKING_TIEN_MIGRATION.read_text(encoding="utf-8"))  # THEO-BOOKING-01, bản 26/12/2026
+    pg.sql(SO_DA_THAY_MIGRATION.read_text(encoding="utf-8"))  # SK-001: bỏ chữ ký cũ, bản nhận saw hiện hành
     pg.sql(f"DELETE FROM sokhach.book_fee_column WHERE customer_id IN ({c},{d}) AND fee_type_id IN ({ft},{ft2})")
     require(pg.value("SELECT jsonb_agg(to_jsonb(v) ORDER BY customer_id,debt_month) FROM sokhach.v_outstanding_month v") == snapshot, "migration changed money")

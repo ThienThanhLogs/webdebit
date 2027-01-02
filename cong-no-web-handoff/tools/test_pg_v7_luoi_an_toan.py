@@ -30,6 +30,7 @@ from pg_v7_harness import (
     IMAGE,
     NGAY_THU_GOC_MIGRATION,
     NGUOI_QUA_KHOA_MIGRATION,
+    SO_DA_THAY_MIGRATION,
     SO_DOC_NHANH_MIGRATION,
     SO_GON_MIGRATION,
     SUA_PHIEU_MIGRATION,
@@ -224,6 +225,7 @@ def scenario(pg: Pg, folder: Path, cases: list[str]) -> None:
     pg.sql(VAT_TUNG_KHOAN_MIGRATION.read_text(encoding="utf-8"))  # VAT-SO-03: phép VAT, get_ledger, set_customer_vat hiện hành
     pg.sql(VAT_MOT_CHUYEN_MIGRATION.read_text(encoding="utf-8"))  # VAT-MOT-CHUYEN-01: phép VAT, get_ledger hiện hành
     pg.sql(VIEW_SO_SANH_HANG_MIGRATION.read_text(encoding="utf-8"))  # v_vat_row_legacy hiện hành
+    pg.sql(SO_DA_THAY_MIGRATION.read_text(encoding="utf-8"))  # SK-001: bỏ chữ ký cũ vừa sống lại, bản nhận saw hiện hành
     probe.quiet("sau migration")
     require(pg.value("SELECT has_function_privilege('v7_app','sokhach.get_safety_net(jsonb)','EXECUTE') AND NOT "
                      "has_function_privilege('v7_app','sokhach._safety_events(bigint,interval)','EXECUTE')") == "t",

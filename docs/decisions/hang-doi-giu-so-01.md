@@ -15,6 +15,8 @@ Sổ khách, sáu luật cho hàng đợi ghi nền ([`NHAP-NHANH-01`](../../spe
    quả. Lệnh kia chưa rõ kết quả thì các số này chờ sau Thử lại, đúng thứ tự.
 4. **Không gửi lệnh trên sổ người dùng chưa xem.** Bấm một lệnh lúc ô trước còn đang lưu, ô đó bị từ chối và người khác đã đổi sổ, thì lệnh không gửi.
    Màn ghi "Lệnh vừa bấm chưa ghi vì sổ vừa đổi. Xem lại số mới rồi bấm lại."; giá vừa dán thì "… Dán lại để xem theo số mới."
+   **Bị thay một phần 1/1/2027** bởi [`NHAP-LIEU-01`](nhap-lieu-01.md) (12): số gõ vào ô thì chỉ ô xung đột dừng, ô độc lập lưu tiếp. Lệnh tác động cả sổ giữ
+   nguyên luật này. Web đổi khi chặng 3 lên; trước đó vẫn chạy như trên.
 5. **Câu "Chưa lưu …" nêu tên từng ô còn chưa lưu**, kèm số tiền đã gõ, kể cả ô bị bỏ theo một ô bị từ chối. Quá ba ô thì nêu ba ô, còn lại đếm.
    Ô nào lưu được thì chỉ tên ô đó rời câu.
 6. **Kết quả của một lệnh không bao giờ đóng, xóa hay dời con trỏ khỏi ô đang gõ dở**, dù là lệnh nào. Dòng hỏi của chính lệnh đó tự đóng; cả sổ vẽ

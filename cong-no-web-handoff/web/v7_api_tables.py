@@ -72,7 +72,8 @@ ROUTES = {
     "/api/v7/offsets/void": ("void_offset", {"customer_id", "expected_version", "other_version", "idempotency_key", "offset_pair_id", "reason"}),
     "/api/v7/offsets/date": ("edit_offset_date", {"customer_id", "expected_version", "other_version", "idempotency_key", "offset_pair_id", "date"}),
     "/api/v7/trips/paste": ("paste_trips", {"debt_month", "trips"}),
-    "/api/v7/trips/price": ("edit_trip_price", {"trip_id", "unit_price_vnd", "other_fee_vnd"}),
+    # SK-001: `saw` (số đã thấy) chỉ có ở tám lệnh sửa một ô; không gửi thì lệnh chạy như trước.
+    "/api/v7/trips/price": ("edit_trip_price", {"trip_id", "unit_price_vnd", "other_fee_vnd", "saw"}),
     "/api/v7/trips/adjust": ("adjust_trip", {"trip_id", "new_amount_vnd", "field", "new_value_vnd", "note"}),
     "/api/v7/months/adjust": ("adjust_month", {"debt_month", "amount_vnd", "note"}),
     "/api/v7/months/adjust/delete": ("delete_month_adjustment", {"adjustment_id"}),
@@ -85,17 +86,17 @@ ROUTES = {
     "/api/v7/receipts/images/remove": ("remove_receipt_image", {"image_id", "reason"}),
     "/api/v7/months/lock": ("set_month_lock", {"month", "locked"}),
     "/api/v7/trips/review": ("review_trip", {"trip_id", "decision", "reason"}),
-    "/api/v7/trips/info": ("edit_trip_info", {"trip_id", "field", "value"}),
+    "/api/v7/trips/info": ("edit_trip_info", {"trip_id", "field", "value", "saw"}),
     "/api/v7/trips/delete": ("delete_trip", {"trip_id"}),
     # COT-CUOC-TAU-01: cước nội địa của chuyến, chỉ để tách đơn giá trên màn, không tính nợ; null là xóa ô.
-    "/api/v7/trips/domestic": ("set_trip_domestic", {"trip_id", "domestic_vnd"}),
+    "/api/v7/trips/domestic": ("set_trip_domestic", {"trip_id", "domestic_vnd", "saw"}),
     # GHI-CHU-CHUYEN-01: ghi chú một ô của chuyến web hoặc dòng sổ gốc, không đổi tiền; chuỗi trống là bỏ.
     "/api/v7/trips/note": ("set_cell_note", {"target", "field", "note"}),
     # VAT-MOT-CHUYEN-01: bỏ (skip true) hay tính lại VAT của riêng một chuyến web hoặc dòng sổ gốc.
     "/api/v7/trips/vat": ("set_row_vat", {"target", "skip"}),
-    "/api/v7/legacy/edit": ("edit_legacy_trip", {"legacy_row_id", "field", "value"}),
+    "/api/v7/legacy/edit": ("edit_legacy_trip", {"legacy_row_id", "field", "value", "saw"}),
     "/api/v7/legacy/delete": ("delete_legacy_trip", {"legacy_row_id"}),
-    "/api/v7/trips/fees/add": ("add_trip_fees", {"targets", "fee_type_id", "amount_vnd", "note"}),
+    "/api/v7/trips/fees/add": ("add_trip_fees", {"targets", "fee_type_id", "amount_vnd", "note", "saw"}),
     "/api/v7/trips/fees/set": ("set_trip_fee_type", {"target", "fee_type_id", "amount_vnd"}),
     "/api/v7/trips/fees/replace": ("replace_trip_fee", {"fee_line_id", "fee_type_id", "amount_vnd", "note"}),
     "/api/v7/trips/fees/void": ("void_trip_fee", {"fee_line_id"}),
@@ -141,6 +142,8 @@ ERRORS = {
     "ADJUSTMENT_NOT_FOUND": (422, "Không tìm thấy dòng điều chỉnh cả tháng, có thể đã xóa. Tải lại sổ."),
     "LEGACY_NOT_TRIP": (422, "Dòng sổ gốc này là khoản thu: chỉ sửa được ngày thu hoặc xóa."),
     "STALE_LEDGER": (409, "Sổ đã thay đổi. Tải lại rồi thử tiếp."),
+    "CELL_CHANGED": (409, "Ô này vừa có người khác sửa. Tải lại rồi xem số mới."),   # SK-001: số đã thấy không còn đúng, chưa ghi gì
+    "ROW_MOVED": (409, "Chuyến vừa chuyển sang tháng khác. Xem lại rồi chọn đúng ô."),   # SK-001: tháng trong saw không còn đúng
     # THEO-BOOKING-01: ca trùng container để người đối chiếu. SHEET_DATE_HAS_MONEY chỉ còn ở DB chưa có migration 26/12/2026.
     "SHEET_DATE_HAS_MONEY": (409, "Chuyến đã có tiền, sang tháng khác là đổi nợ hai tháng. Sửa ở ô Ngày của chuyến."),
     "SHEET_DUPLICATE_TRIP": (409, "Lấy theo Sheet thì chuyến này trùng container với một chuyến khác trong sổ. Đối chiếu hai chuyến trước."),
@@ -330,7 +333,7 @@ ARGUMENTS = {
     "void_offset": ("customer_id", "expected_version", "other_version", "idempotency_key", "offset_pair_id", "reason"),
     "edit_offset_date": ("customer_id", "expected_version", "other_version", "idempotency_key", "offset_pair_id", "date"),
     "paste_trips": ("debt_month", "trips"),
-    "edit_trip_price": ("trip_id", "unit_price_vnd", "other_fee_vnd"),
+    "edit_trip_price": ("trip_id", "unit_price_vnd", "other_fee_vnd", "saw"),
     "adjust_trip": ("trip_id", "new_amount_vnd", "note", "field", "new_value_vnd"),
     "adjust_month": ("debt_month", "amount_vnd", "note"),
     "delete_month_adjustment": ("adjustment_id",),
@@ -341,17 +344,17 @@ ARGUMENTS = {
     "remove_receipt_image": ("image_id", "reason"),
     "set_month_lock": ("month", "locked"),
     "review_trip": ("trip_id", "decision", "reason"),
-    "edit_trip_info": ("trip_id", "field", "value"),
+    "edit_trip_info": ("trip_id", "field", "value", "saw"),
     "delete_trip": ("trip_id",),
-    "set_trip_domestic": ("trip_id", "domestic_vnd"),
+    "set_trip_domestic": ("trip_id", "domestic_vnd", "saw"),
     "set_cell_note": ("target", "field", "note"),
     "set_row_vat": ("target", "skip"),
-    "edit_legacy_trip": ("legacy_row_id", "field", "value"),
+    "edit_legacy_trip": ("legacy_row_id", "field", "value", "saw"),
     "delete_legacy_trip": ("legacy_row_id",),
-    "add_trip_fees": ("targets", "fee_type_id", "amount_vnd", "note"),
-    "set_trip_fee_type": ("target", "fee_type_id", "amount_vnd"),
-    "replace_trip_fee": ("fee_line_id", "fee_type_id", "amount_vnd", "note"),
-    "void_trip_fee": ("fee_line_id",),
+    "add_trip_fees": ("targets", "fee_type_id", "amount_vnd", "note", "saw"),
+    "set_trip_fee_type": ("target", "fee_type_id", "amount_vnd", "saw"),
+    "replace_trip_fee": ("fee_line_id", "fee_type_id", "amount_vnd", "note", "saw"),
+    "void_trip_fee": ("fee_line_id", "saw"),
     "void_trip_fees": ("fee_line_ids",),
     # Không có đường POST riêng: chỉ /api/v7/ps/fees gọi, với kế hoạch server tự tính từ bảng PS.
     "rewrite_trip_fees": ("target", "expected_line_ids", "lines", "source"),
@@ -377,7 +380,8 @@ CAST = {"command_keys": "jsonb", "debt_month": "date", "month": "date", "date": 
         "targets": "jsonb", "target": "jsonb", "fee_type_id": "bigint", "fee_line_id": "bigint", "fee_line_ids": "jsonb", "fee_type_ids": "jsonb",
         "expected_fee_type_ids": "jsonb", "active": "boolean",
         "image_id": "bigint", "price_table": "jsonb", "trip_ids": "jsonb", "rows": "jsonb",
-        "expected_line_ids": "jsonb", "lines": "jsonb", "source": "jsonb", "settings": "jsonb", "confirm_typed": "boolean"}
+        "expected_line_ids": "jsonb", "lines": "jsonb", "source": "jsonb", "settings": "jsonb", "confirm_typed": "boolean",
+        "saw": "jsonb"}
 for _name, _fields in ARGUMENTS.items():
     _args = ["(j->>'customer_id')::bigint", "(j->>'expected_version')::bigint", "j->>'idempotency_key'"]
     if _name in ("record_offset", "void_offset", "edit_offset_date", "add_fee_type", "rename_fee_type", "set_fee_type_kind",

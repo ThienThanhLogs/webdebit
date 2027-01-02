@@ -27,6 +27,7 @@ from v7_api_tables import (
     ROUTES,
     TRIP_FIELDS,
 )
+from v7_api_value_shapes import saw_ok, valid_date, vnd
 
 # Audit 23/11/2026 (F5): ký tự điều khiển C0 (trừ tab, xuống dòng) và DEL trong chữ tự do bị từ chối 422. Một ký tự như vậy
 # trong lý do hủy (lịch sử không sửa được) từng làm hỏng vĩnh viễn "Tải cả sổ"; NUL còn làm jsonb báo lỗi thành 503.
@@ -45,16 +46,6 @@ def bad(code: str = "INVALID_REQUEST", message: str = "Dữ liệu gửi không 
 
 def positive_int(value: object) -> bool:
     return type(value) is int and 0 < value <= MAX_BIGINT
-
-
-def vnd(value: object, *, signed: bool = False, nullable: bool = False) -> bool:
-    if value is None:
-        return nullable
-    if not isinstance(value, str) or not re.fullmatch(r"(?:0|[1-9][0-9]*)" if not signed else r"(?:0|-?[1-9][0-9]*)", value):
-        return False
-    digits = value.lstrip("-")
-    limit = str(MAX_BIGINT + (value.startswith("-")))
-    return len(digits) < len(limit) or (len(digits) == len(limit) and digits <= limit)
 
 
 def money(value: object, *, signed: bool = False, nullable: bool = False) -> bool:
@@ -85,19 +76,6 @@ def vat_settings(value: object) -> bool:
     return len(set(months)) == len(months) and (not onward or (len(onward) == 1 and onward[0] == max(months)))
 
 
-def valid_date(value: object, *, month: bool = False, trip: bool = False) -> bool:
-    if not isinstance(value, str):
-        return False
-    fmt = "%d/%m/%Y" if trip else "%Y-%m-%d"
-    if not re.fullmatch(r"[0-9]{2}/[0-9]{2}/[0-9]{4}" if trip else r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
-        return False
-    try:
-        parsed = datetime.strptime(value, fmt).date()
-    except ValueError:
-        return False
-    return not month or parsed.day == 1
-
-
 def no_duplicates(pairs: list[tuple[str, object]]) -> dict:
     result = {}
     for key, value in pairs:
@@ -112,6 +90,12 @@ NOTE_CELL = re.compile(r"container|carrier|shipper|consignee|event_date|route|un
                        r"|fee:[1-9][0-9]{0,17}")
 
 
+def check_saw(value: object, kind: str, counted: bool | None) -> None:
+    """`saw` sai hình là lệnh sai; các hình đúng ở `saw_ok`."""
+    if not saw_ok(value, kind, counted):
+        bad("INVALID_COMMAND", ERRORS["INVALID_COMMAND"][1])
+
+
 def validate_fee(function: str, body: dict) -> tuple[str, dict]:
     update = function == "fee_type_update"
     if update:
@@ -120,7 +104,7 @@ def validate_fee(function: str, body: dict) -> tuple[str, dict]:
             bad()
     catalog = function in ("add_fee_type", "rename_fee_type", "set_fee_type_kind", "set_fee_type_active", "set_fee_columns")
     required = set(ARGUMENTS[function]) | (set() if catalog else COMMON)
-    optional = {"note"} if function in ("add_trip_fees", "replace_trip_fee") else set()
+    optional = {"saw", "note"} if function in ("add_trip_fees", "replace_trip_fee") else {"saw"}
     if set(body) - (required | ({"command"} if update else set())) or not set(body) >= required - optional:
         bad()
     key = body.get("idempotency_key")
@@ -146,6 +130,10 @@ def validate_fee(function: str, body: dict) -> tuple[str, dict]:
             bad()
     if len({json.dumps(t, sort_keys=True) for t in targets}) != len(targets):
         bad()
+    if "saw" in body:   # add, set, replace, void có saw trong ARGUMENTS; add chỉ khi đúng một dòng
+        if function == "add_trip_fees" and len(targets) != 1:
+            bad("INVALID_COMMAND", ERRORS["INVALID_COMMAND"][1])
+        check_saw(body["saw"], "fee", "legacy_row_id" in targets[0] if targets else None)
     if function == "void_trip_fees":
         ids = body["fee_line_ids"]
         if type(ids) is not list or not 1 <= len(ids) <= 500 or any(not positive_int(i) for i in ids) or len(set(ids)) != len(ids):
@@ -243,9 +231,24 @@ def validate(path: str, raw: bytes) -> tuple[str, dict]:
                 bad()
         elif not money(body.get("new_amount_vnd")):
             bad("INVALID_VND", "Số tiền phải là chuỗi số nguyên VND.")
+    if "saw" in body:
+        if function == "edit_trip_price":
+            # Có saw thì máy chủ giữ phụ phí đang có; số phụ phí của màn (có thể đã cũ) không được đi theo.
+            if "other_fee_vnd" in body:
+                bad("INVALID_COMMAND", ERRORS["INVALID_COMMAND"][1])
+            check_saw(body["saw"], "price", False)
+        elif function == "set_trip_domestic":
+            check_saw(body["saw"], "price", False)
+        else:
+            if (kind := {"event_date": "date", "unit_price_vnd": "price", "domestic_vnd": "price"}.get(body["field"])) is None:
+                bad("INVALID_COMMAND", ERRORS["INVALID_COMMAND"][1])
+            # Chỉ đơn giá làm Thành tiền của dòng sổ gốc đổi; ngày và nội địa không gửi counted.
+            check_saw(body["saw"], kind, function == "edit_legacy_trip" and body["field"] == "unit_price_vnd")
     for name in ("amount_vnd", "unit_price_vnd", "other_fee_vnd"):
         if name == "amount_vnd" and function == "edit_receipt_meta" and body.get(name) is None:
             continue   # SUA-PHIEU-01: không gửi số tiền là giữ nguyên số của phiếu
+        if name == "other_fee_vnd" and function == "edit_trip_price" and "saw" in body:
+            continue
         if name in fields and (name not in body or not money(body[name], signed=(name == "amount_vnd" and function in ("adjust_month", "edit_month_adjustment")) or name == "other_fee_vnd",
                                                       nullable=name in ("unit_price_vnd", "other_fee_vnd"))):
             bad("INVALID_VND", "Số tiền phải là chuỗi số nguyên VND.")

@@ -93,8 +93,9 @@ def check_cuoc_tau(pg) -> str:
     reject_call(pg, "set_trip_domestic", c, version(pg, c), "ct-nd-locked", old, 1, error="MONTH_LOCKED")
     for role in ("v7_app", "v7_reader"):
         pg.rejects("SELECT * FROM sokhach.trip_domestic_rev", user=role)
-    pg.true("has_function_privilege('v7_app','sokhach.set_trip_domestic(bigint,bigint,text,bigint,bigint)','EXECUTE') AND NOT "
-            "has_function_privilege('v7_reader','sokhach.set_trip_domestic(bigint,bigint,text,bigint,bigint)','EXECUTE')", "domestic grants")
+    pg.true("has_function_privilege('v7_app','sokhach.set_trip_domestic(bigint,bigint,text,bigint,bigint,jsonb)','EXECUTE') AND NOT "
+            "has_function_privilege('v7_reader','sokhach.set_trip_domestic(bigint,bigint,text,bigint,bigint,jsonb)','EXECUTE')",
+            "domestic grants")
     return "ocean fee subtracts with row VAT and FIFO; own column only; domestic share audited, money unchanged, locked month refused"
 
 
