@@ -299,13 +299,16 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
     if (!vao && !mu) { hut += 1; return null; }
     return thay;
   }
+  const hoChuyen = new Set(); // chuyến người khác đã đổi ngày: không có nút Hoàn tác cho mình
   let goDo = null; // số vừa gõ mà chưa nhấn phím nào để rời ô
   const phim = async (k) => { if (k === "Escape" && goDo) giay.tuBo(goDo.o, goDo.so); goDo = null; await page.keyboard.press(k); await chay(chuoi.nhip); await lang(); };
 
   const LAM = {
     async luot({ tu, viec }) {
       const conMo = goDo?.o === tu; // bấm lại đúng ô đang gõ dở: người thật bôi đen số cũ rồi gõ lại, không gõ nối vào
-      if (!await bamO(tu, { mu: true })) { for (const v of viec) if (v.lam) await LAM[v.lam](v); return; }
+      const khay = soTrong(dangNoi.filter((c) => /Chưa vào ô nào/.test(c)).join(" ")), luc = await bamO(tu, { mu: true });
+      let dau = true;
+      if (!luc) { for (const v of viec) if (v.lam) await LAM[v.lam](v); return; }
       let boiDen = goDo;
       if (conMo) { await phim("Control+A"); goDo = boiDen; } // bôi đen chưa phải là rời ô
       for (const v of viec) {
@@ -313,7 +316,10 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
         if (boiDen && goDo === boiDen) giay.goDe(boiDen.o, boiDen.so);
         boiDen = null;
         // "Đã thấy" là số màn đang hiện ở ô đó lúc gõ chữ số đầu, như lõi mới sẽ gửi kèm. Trang đã vẽ số của người khác ra rồi thì gõ đè là được.
-        giay.dinhGo(v.o, v.so, (await nhin()).get(v.o)?.hien);
+        // Bấm ô lúc khay còn số thì trang đặt số đó vào ô, che số của sổ: số đã thấy là số ô hiện lúc bấm. Người khác ghi sau cú bấm thì chưa ai thấy.
+        const nay = (await nhin()).get(v.o)?.hien;
+        giay.dinhGo(v.o, v.so, dau && v.o === tu && nay?.length === 1 && khay.includes(nay[0]) ? luc.get(tu)?.hien : nay);
+        dau = false;
         ghiVet("gõ", v.so, "cho", v.o, v.phim);
         for (const [i, chu] of [...v.so].entries()) {
           await page.keyboard.press(chu);
@@ -396,9 +402,9 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
     async "hoan-tac"({ thu }) {
       await veThang();
       const nut = page.locator(".ghost-undo");
-      await doiHien("nút Hoàn tác", () => nut.count(), { bo: () => !cho.length && world.trips.every((t) => oThang9(t.id)) });
+      await doiHien("nút Hoàn tác", () => nut.count(), { bo: () => !cho.length && world.trips.every((t) => oThang9(t.id) || hoChuyen.has(t.id)) });
       const co = await nut.count();
-      if (!co && world.trips.every((t) => oThang9(t.id))) { boQua = true; ghiVet("không áp dụng: không chuyến nào đã chuyển đi"); return; }
+      if (!co && world.trips.every((t) => oThang9(t.id) || hoChuyen.has(t.id))) { boQua = true; ghiVet("không áp dụng: mình không còn chuyến nào đã chuyển đi"); return; }
       if (!co) { hut += 1; ghiVet("hụt Hoàn tác: có chuyến đã chuyển đi mà không có nút"); return; }
       const dong = nut.nth(thu % co), chu = await dong.evaluate((n) => ({ ghost: n.dataset.ghost, cau: n.closest("tr").innerText }));
       const id = chu.ghost.split("-")[1], [, d, m, y] = /ngày cũ (\d\d)\/(\d\d)\/(\d{4})/.exec(chu.cau) ?? [];
@@ -416,7 +422,7 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
     async "nguoi-khac"({ o, so }) {
       const [id, c] = o.split(":"), t = world.trips.find((x) => x.id === Number(id));
       if (c === "gia") t.unit_price_vnd = so;
-      else if (c === "ngay") { t.event_date = so; t.month = `${so.slice(0, 7)}-01`; }
+      else if (c === "ngay") { hoChuyen.add(t.id); t.event_date = so; t.month = `${so.slice(0, 7)}-01`; }
       else t.fee_lines = [...(cong ? t.fee_lines : []), { id: world.nextFeeLine++, fee_type_id: NEO, amount_vnd: so, note: null }];
       const phi = t.fee_lines.reduce((s, k) => s + BigInt(k.amount_vnd), 0n);
       t.other_fee_vnd = t.fee_lines.length ? String(phi) : null;
