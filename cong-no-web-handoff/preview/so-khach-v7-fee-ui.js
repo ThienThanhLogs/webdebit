@@ -299,7 +299,7 @@
   // số nào vào khay thì lưu số đó như câu nhắc. Chỉ bấm trong khung, Esc hay đóng khung mới quay lại khung.
   // Số vừa vào khay hay vừa quay lại khung thì câu "Enter để lưu" đổi theo (roi.nhac), không vẽ lại khung.
   const doiCau = () => { const cau = [...drawerEl.querySelectorAll('.fee-error[role="alert"]')].at(-1); if (cau) cau.textContent = api.nhapLoi.roi.nhac(drawerError); };
-  for (const type of ['keydown', 'paste', 'beforeinput', 'compositionstart', 'compositionupdate', 'compositionend']) drawerEl.addEventListener(type, event => { api.nhapLoi.roi.su(event); doiCau(); }, true);
+  for (const type of ['keydown', 'paste', 'beforeinput', 'compositionstart', 'compositionupdate', 'compositionend']) drawerEl.addEventListener(type, event => { api.nhapLoi.roi.su(event, window.SoKhachV7ChuGhep); doiCau(); }, true);
   for (const type of ['pointerdown', 'mousedown', 'click', 'contextmenu']) document.addEventListener(type, event => {
     const press = type === 'pointerdown', blocked = held;
     if (type !== 'mousedown') held = false;
