@@ -550,9 +550,10 @@ BEGIN
 END $$;
 
 CREATE OR REPLACE FUNCTION sokhach.edit_trip_info(customer_id bigint,expected_version bigint,idempotency_key text,
-    trip_id bigint,field text,value text) RETURNS jsonb
+    trip_id bigint,field text,value text,saw jsonb DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,sokhach,pg_temp AS $$
-DECLARE v_payload jsonb := jsonb_build_object('command','edit_trip_info','trip_id',trip_id,'field',field,'value',value);
+DECLARE v_payload jsonb := jsonb_build_object('command','edit_trip_info','trip_id',trip_id,'field',field,'value',value)
+        || CASE WHEN saw IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('saw',saw) END;
     v_retry jsonb; t sokhach.v_trip_current%ROWTYPE; v_before jsonb; v_after jsonb;
     v_value text; v_date date; v_event bigint; v_changes jsonb; v_cutover bigint; v_reason text;
     v_booking text; v_container text;
@@ -561,8 +562,10 @@ BEGIN
     IF v_retry IS NOT NULL THEN RETURN v_retry; END IF;
     PERFORM sokhach._baseline(customer_id);
     IF field IS NULL OR field NOT IN ('container','carrier','shipper','origin','destination','event_date') THEN RAISE EXCEPTION 'INVALID_FIELD'; END IF;
+    IF saw IS NOT NULL AND field<>'event_date' THEN RAISE EXCEPTION 'INVALID_COMMAND'; END IF;
     SELECT * INTO t FROM sokhach.v_trip_current v WHERE v.id=trip_id AND v.customer_id=edit_trip_info.customer_id AND NOT v.deleted;
     IF NOT FOUND THEN RAISE EXCEPTION 'TRIP_NOT_FOUND'; END IF;
+    IF saw IS NOT NULL THEN PERFORM sokhach._saw_month(saw,t.debt_month); END IF;
     -- KHOA-CHU-01 (1/11/2026): bốn ô chữ mô tả sửa được cả ở tháng khóa; container và ngày vẫn theo khóa tháng.
     IF field NOT IN ('carrier','shipper','origin','destination') THEN
       PERFORM sokhach._month_open(customer_id,t.debt_month,clock_timestamp());
@@ -572,6 +575,8 @@ BEGIN
     IF field='event_date' THEN v_date := sokhach._trip_date(value); v_value := v_date::text;
     ELSIF v_value IS NULL AND field<>'shipper' AND (coalesce(t.container,'')<>'' OR field='container' AND t.container IS NOT NULL)
     THEN RAISE EXCEPTION 'INVALID_TRIP_INPUT'; END IF;
+    -- SK-001: ô ngày không còn như người gửi đã thấy thì dừng trước khi ghi.
+    IF saw IS NOT NULL THEN PERFORM sokhach._saw_check(saw,'date',to_jsonb(t)->>'event_date',customer_id,NULL); END IF;
     -- KIEM-TAB-01 (K4): chuỗi rỗng và NULL là cùng một giá trị "chưa có" ở ô chữ, nên không phải thay đổi.
     IF nullif(btrim(to_jsonb(t)->>field),'') IS NOT DISTINCT FROM v_value THEN RAISE EXCEPTION 'NO_CHANGE'; END IF;
     v_before := jsonb_build_object('id',t.id,'field',field,'value',to_jsonb(t)->field,'debt_month',t.debt_month,'status',t.status);
@@ -641,10 +646,11 @@ BEGIN
 END $$;
 
 CREATE OR REPLACE FUNCTION sokhach._change_legacy(customer_id bigint,expected_version bigint,idempotency_key text,
-    legacy_row_id bigint,field text,value text,p_delete boolean,p_fee_event bigint) RETURNS jsonb
+    legacy_row_id bigint,field text,value text,p_delete boolean,p_fee_event bigint,p_saw jsonb DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,sokhach,pg_temp AS $$
 DECLARE v_payload jsonb:=jsonb_build_object('command',CASE WHEN p_delete THEN 'delete_legacy_trip' ELSE 'edit_legacy_trip' END,
-      'legacy_row_id',legacy_row_id,'field',field,'value',value);
+      'legacy_row_id',legacy_row_id,'field',field,'value',value)
+      || CASE WHEN p_saw IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('saw',p_saw) END;
     v_retry jsonb; l sokhach.legacy_row%ROWTYPE; v_old jsonb; v_new jsonb; v_value text;
     v_month date; v_old_month date; v_count bigint; v_old_count bigint; v_event bigint; v_changes jsonb;
     v_fee bigint; v_cutover bigint; v_trip sokhach.v_trip_current%ROWTYPE; v_review jsonb := '[]'; v_review_reason text;
@@ -678,6 +684,7 @@ BEGIN
     END IF;
     IF (v_old->>'deleted')::boolean THEN RAISE EXCEPTION 'LEGACY_NOT_FOUND'; END IF;
     v_old_month:=(v_old->>'month')::date; v_month:=v_old_month; v_old_count:=(v_old->>'counted_vnd')::bigint;
+    IF p_saw IS NOT NULL THEN PERFORM sokhach._saw_month(p_saw,v_old_month); END IF;
     -- KHOA-CHU-01 (1/11/2026): sửa một trong bốn ô chữ mô tả không cần tháng mở; xóa, tiền, ngày, container vẫn theo khóa.
     -- NGAY-THU-GOC-01: ngày thu của khoản thu sổ gốc không đổi tiền hay tháng nợ, nên như sửa phiếu thu, tháng khóa vẫn sửa được.
     IF (p_delete OR p_fee_event IS NOT NULL OR field IS NULL OR field NOT IN ('carrier','shipper','origin','destination'))
@@ -703,6 +710,12 @@ BEGIN
           WHERE fl.legacy_row_id=l.id AND fl.voided_by_event IS NULL
             AND coalesce(ft.system_key,'') NOT IN ('other','discount','initial'))
       THEN RAISE EXCEPTION 'FEE_LINES_TYPED'; END IF;
+      IF p_saw IS NOT NULL THEN
+        IF field NOT IN ('unit_price_vnd','event_date','domestic_vnd') THEN RAISE EXCEPTION 'INVALID_COMMAND'; END IF;
+        -- Chỉ đơn giá làm Thành tiền đổi nên chỉ nó so counted; nội địa cùng hình ô với đơn giá (null hoặc số).
+        PERFORM sokhach._saw_check(p_saw,CASE field WHEN 'event_date' THEN 'date' ELSE 'price' END,v_old->>field,customer_id,
+          CASE WHEN field='unit_price_vnd' THEN l.id END);
+      END IF;
       IF p_fee_event IS NULL AND v_old->>field IS NOT DISTINCT FROM v_value THEN RAISE EXCEPTION 'NO_CHANGE'; END IF;
       v_new:=v_new||jsonb_build_object(field,v_value);
       -- Text edits preserve the Sheet counted amount, including flagged source differences.
@@ -783,9 +796,10 @@ CREATE OR REPLACE FUNCTION sokhach._change_legacy(customer_id bigint,expected_ve
 LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,sokhach,pg_temp AS $$
  SELECT sokhach._change_legacy(customer_id,expected_version,idempotency_key,legacy_row_id,field,value,p_delete,NULL)
 $$;
-CREATE FUNCTION sokhach.edit_legacy_trip(customer_id bigint,expected_version bigint,idempotency_key text,legacy_row_id bigint,field text,value text)
+CREATE OR REPLACE FUNCTION sokhach.edit_legacy_trip(customer_id bigint,expected_version bigint,idempotency_key text,legacy_row_id bigint,field text,value text,
+    saw jsonb DEFAULT NULL)
 RETURNS jsonb LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,sokhach,pg_temp AS $$
-    SELECT sokhach._change_legacy(customer_id,expected_version,idempotency_key,legacy_row_id,field,value,false)
+    SELECT sokhach._change_legacy(customer_id,expected_version,idempotency_key,legacy_row_id,field,value,false,NULL,saw)
 $$;
 CREATE FUNCTION sokhach.delete_legacy_trip(customer_id bigint,expected_version bigint,idempotency_key text,legacy_row_id bigint)
 RETURNS jsonb LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,sokhach,pg_temp AS $$
@@ -797,9 +811,10 @@ $$;
 -- phân bổ lại. Vẫn là số trên sổ: chuyến đã xác nhận, tháng phải mở, ghi Lịch sử như sửa ô chuyến (trip_edit, trước → sau).
 -- NULL là xóa ô.
 CREATE OR REPLACE FUNCTION sokhach.set_trip_domestic(customer_id bigint,expected_version bigint,idempotency_key text,
- trip_id bigint,domestic_vnd bigint) RETURNS jsonb
+ trip_id bigint,domestic_vnd bigint,saw jsonb DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,sokhach,pg_temp AS $$
-DECLARE v_payload jsonb:=jsonb_build_object('command','set_trip_domestic','trip_id',trip_id,'domestic_vnd',domestic_vnd::text);
+DECLARE v_payload jsonb:=jsonb_build_object('command','set_trip_domestic','trip_id',trip_id,'domestic_vnd',domestic_vnd::text)
+   || CASE WHEN saw IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('saw',saw) END;
  v_retry jsonb; t sokhach.v_trip_current%ROWTYPE; v_old bigint; v_event bigint;
 BEGIN
  v_retry:=sokhach._begin_command(customer_id,expected_version,idempotency_key,v_payload);
@@ -807,10 +822,12 @@ BEGIN
  PERFORM sokhach._baseline(customer_id);
  SELECT * INTO t FROM sokhach.v_trip_current v WHERE v.id=trip_id AND v.customer_id=set_trip_domestic.customer_id AND NOT v.deleted;
  IF NOT FOUND THEN RAISE EXCEPTION 'TRIP_NOT_FOUND'; END IF;
+ IF saw IS NOT NULL THEN PERFORM sokhach._saw_month(saw,t.debt_month); END IF;
  IF t.status<>'confirmed' THEN RAISE EXCEPTION 'TRIP_PENDING_REVIEW'; END IF;
  PERFORM sokhach._month_open(customer_id,t.debt_month,clock_timestamp());
  IF domestic_vnd<=0 THEN RAISE EXCEPTION 'INVALID_VND'; END IF;
  SELECT d.domestic_vnd INTO v_old FROM sokhach.trip_domestic_rev d WHERE d.trip_id=t.id ORDER BY d.id DESC LIMIT 1;
+ IF saw IS NOT NULL THEN PERFORM sokhach._saw_check(saw,'price',v_old::text,customer_id,NULL); END IF;
  IF v_old IS NOT DISTINCT FROM domestic_vnd THEN RAISE EXCEPTION 'NO_CHANGE'; END IF;
  INSERT INTO sokhach.event(customer_id,kind,actor,"before","after",idempotency_key)
  VALUES(customer_id,'trip_edit',sokhach._actor(),
@@ -912,27 +929,35 @@ BEGIN
 END $$;
 
 CREATE OR REPLACE FUNCTION sokhach.edit_trip_price(customer_id bigint, expected_version bigint,
-    idempotency_key text, trip_id bigint, unit_price_vnd bigint, other_fee_vnd bigint)
+    idempotency_key text, trip_id bigint, unit_price_vnd bigint, other_fee_vnd bigint, saw jsonb DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = pg_catalog, sokhach, pg_temp AS $$
 DECLARE v_payload jsonb := jsonb_build_object('command','edit_trip_price','trip_id',trip_id,
-        'unit_price_vnd',unit_price_vnd,'other_fee_vnd',other_fee_vnd);
+        'unit_price_vnd',unit_price_vnd,'other_fee_vnd',other_fee_vnd)
+        || CASE WHEN saw IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('saw',saw) END;
         v_retry jsonb; v_trip sokhach.v_trip_current%ROWTYPE; v_old sokhach.trip_price_rev%ROWTYPE;
         v_now timestamptz; v_event bigint; v_rev bigint; v_changes jsonb;
 BEGIN
+    -- SK-001: có saw thì phụ phí do máy chủ giữ; số phụ phí của màn không được đi theo lệnh giá.
+    IF saw IS NOT NULL AND other_fee_vnd IS NOT NULL THEN RAISE EXCEPTION 'INVALID_COMMAND'; END IF;
     v_retry := sokhach._begin_command(customer_id,expected_version,idempotency_key,v_payload);
     IF v_retry IS NOT NULL THEN RETURN v_retry; END IF;
     PERFORM sokhach._baseline(customer_id);
     v_now := clock_timestamp();
     SELECT * INTO v_trip FROM sokhach.v_trip_current v WHERE v.id=trip_id AND v.customer_id=edit_trip_price.customer_id AND NOT v.deleted;
     IF NOT FOUND THEN RAISE EXCEPTION 'TRIP_NOT_FOUND'; END IF;
+    IF saw IS NOT NULL THEN PERFORM sokhach._saw_month(saw,v_trip.debt_month); END IF;
     IF v_trip.status<>'confirmed' THEN RAISE EXCEPTION 'TRIP_PENDING_REVIEW'; END IF;
     PERFORM sokhach._month_open(customer_id,v_trip.debt_month,v_now);
+    SELECT * INTO v_old FROM sokhach.trip_price_rev WHERE trip_price_rev.trip_id=edit_trip_price.trip_id
+        ORDER BY id DESC LIMIT 1;
+    IF saw IS NOT NULL THEN
+        PERFORM sokhach._saw_check(saw,'price',v_old.unit_price_vnd::text,customer_id,NULL);
+        other_fee_vnd := v_old.other_fee_vnd;
+    END IF;
     IF unit_price_vnd < 0 OR
        coalesce(unit_price_vnd,0)::numeric+coalesce(other_fee_vnd,0)::numeric NOT BETWEEN -9223372036854775808 AND 9223372036854775807
     THEN RAISE EXCEPTION 'INVALID_VND'; END IF;
-    SELECT * INTO v_old FROM sokhach.trip_price_rev WHERE trip_price_rev.trip_id=edit_trip_price.trip_id
-        ORDER BY id DESC LIMIT 1;
     IF (v_old.unit_price_vnd,v_old.other_fee_vnd) IS NOT DISTINCT FROM
        (unit_price_vnd,other_fee_vnd) THEN RAISE EXCEPTION 'NO_CHANGE'; END IF;
     v_rev := nextval(pg_get_serial_sequence('sokhach.trip_price_rev','id'));
@@ -945,7 +970,10 @@ BEGIN
     RETURNING id INTO v_event;
     INSERT INTO sokhach.trip_price_rev(id,trip_id,customer_id,unit_price_vnd,created_by_event)
     OVERRIDING SYSTEM VALUE VALUES (v_rev,trip_id,customer_id,unit_price_vnd,v_event);
-    PERFORM sokhach._compat_trip_fee(customer_id,trip_id,other_fee_vnd,v_event);
+    -- SK-001: có saw thì các khoản phụ phí không bị đụng, chỉ đồng bộ tổng. _compat_trip_fee sẽ hủy hoặc từ chối khi các khoản
+    -- cộng lại bằng 0.
+    IF saw IS NULL THEN PERFORM sokhach._compat_trip_fee(customer_id,trip_id,other_fee_vnd,v_event);
+    ELSE PERFORM sokhach._sync_trip_fee(trip_id,v_event); END IF;
     SELECT p.id INTO v_rev FROM sokhach.trip_price_rev p WHERE p.trip_id=edit_trip_price.trip_id ORDER BY p.id DESC LIMIT 1;
     v_changes := sokhach.reallocate(customer_id,idempotency_key);
     RETURN sokhach._finish_command(customer_id,idempotency_key,v_payload,
@@ -1100,7 +1128,7 @@ BEGIN
 END $$;
 
 -- Caller holds customer lock after this returns. NULL means a new command.
-CREATE FUNCTION sokhach._begin_command(p_customer bigint, p_version bigint, p_key text, p_payload jsonb)
+CREATE OR REPLACE FUNCTION sokhach._begin_command(p_customer bigint, p_version bigint, p_key text, p_payload jsonb)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = pg_catalog, sokhach, pg_temp AS $$
 DECLARE v_version bigint; v_saved sokhach.idempotency%ROWTYPE;
@@ -1119,8 +1147,54 @@ BEGIN
         IF v_saved.request_hash <> v_hash THEN RAISE EXCEPTION 'IDEMPOTENCY_CONFLICT'; END IF;
         RETURN v_saved.result;
     END IF;
+    -- SK-001: lệnh mang saw so từng ô (hàm gọi so sau khóa này), nên bản sổ cũ hơn vẫn đi tiếp; chỉ bản lớn hơn hiện hành là sai.
+    IF p_payload ? 'saw' AND p_version <= v_version THEN RETURN NULL; END IF;
     IF p_version IS DISTINCT FROM v_version THEN RAISE EXCEPTION 'STALE_LEDGER'; END IF;
     RETURN NULL;
+END $$;
+
+-- SK-001 (mục 4 điểm 8): tháng nợ của dòng lúc gõ. Gọi ngay sau khi tìm thấy dòng, trước khóa tháng, nên chuyến vừa bị chuyển
+-- tháng trả ROW_MOVED chứ không phải MONTH_LOCKED của tháng mới. p_month NULL là không thấy dòng: hàm gọi tự báo mã của nó.
+CREATE OR REPLACE FUNCTION sokhach._saw_month(p_saw jsonb, p_month date)
+RETURNS void LANGUAGE plpgsql SET search_path = pg_catalog, sokhach, pg_temp AS $$
+BEGIN
+    IF jsonb_typeof(p_saw) IS DISTINCT FROM 'object' OR jsonb_typeof(p_saw->'month') IS DISTINCT FROM 'string'
+       OR p_saw->>'month' !~ '^[0-9]{4}-(0[1-9]|1[0-2])$'
+    THEN RAISE EXCEPTION 'INVALID_COMMAND'; END IF;
+    IF p_month IS NOT NULL AND p_saw->>'month' <> to_char(p_month,'YYYY-MM') THEN RAISE EXCEPTION 'ROW_MOVED'; END IF;
+END $$;
+
+-- SK-001 (specs/so-khach-loi-nhap.md mục 2, 4): "số đã thấy". Kiểm hình dạng rồi so với ô hiện hành; tháng đã kiểm ở _saw_month.
+-- Hàm gọi phải đang giữ khóa dòng sổ. p_current NULL là ô trống. p_legacy_row là dòng sổ gốc của ô đơn giá hay phụ phí: so thêm
+-- saw.counted với Thành tiền đang hiện trên màn (counted_vnd cộng VAT của dòng). Chuyến, ngày và nội địa truyền NULL nên gửi
+-- counted bị từ chối. So bằng chữ nên không tràn số.
+CREATE OR REPLACE FUNCTION sokhach._saw_check(p_saw jsonb, p_cell text, p_current text, p_customer bigint, p_legacy_row bigint)
+RETURNS void LANGUAGE plpgsql SET search_path = pg_catalog, sokhach, pg_temp AS $$
+DECLARE v_state text; v_key text; v_shown text;
+BEGIN
+    IF jsonb_typeof(p_saw) IS DISTINCT FROM 'object' THEN RAISE EXCEPTION 'INVALID_COMMAND'; END IF;
+    v_state := p_saw->>'state';
+    v_key := CASE WHEN p_cell='date' THEN 'text' ELSE 'vnd' END;
+    IF jsonb_typeof(p_saw->'state') IS DISTINCT FROM 'string'
+       OR v_state NOT IN ('value', CASE WHEN p_cell='fee' THEN 'missing' ELSE 'null' END)
+    THEN RAISE EXCEPTION 'INVALID_COMMAND'; END IF;
+    IF (SELECT count(*) FROM jsonb_object_keys(p_saw))
+       <> 2 + (v_state='value')::integer + (p_legacy_row IS NOT NULL)::integer
+    THEN RAISE EXCEPTION 'INVALID_COMMAND'; END IF;
+    IF v_state='value' AND (jsonb_typeof(p_saw->v_key) IS DISTINCT FROM 'string'
+       OR p_saw->>v_key !~ (CASE p_cell WHEN 'price' THEN '^(0|[1-9][0-9]*)$' WHEN 'fee' THEN '^(0|-?[1-9][0-9]*)$'
+                                        ELSE '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' END))
+    THEN RAISE EXCEPTION 'INVALID_COMMAND'; END IF;
+    IF p_legacy_row IS NOT NULL THEN
+        IF jsonb_typeof(p_saw->'counted') IS DISTINCT FROM 'string' OR p_saw->>'counted' !~ '^(0|-?[1-9][0-9]*)$'
+        THEN RAISE EXCEPTION 'INVALID_COMMAND'; END IF;
+        v_shown := ((sokhach._legacy_current(p_legacy_row)->>'counted_vnd')::numeric
+            + coalesce((SELECT c.vat_vnd FROM sokhach.v_charge_computed c
+                        WHERE c.customer_id=p_customer AND c.legacy_row_id=p_legacy_row),0)::bigint)::text;
+    END IF;
+    IF (CASE WHEN v_state='value' THEN p_saw->>v_key END) IS DISTINCT FROM p_current
+       OR p_saw->>'counted' IS DISTINCT FROM v_shown
+    THEN RAISE EXCEPTION 'CELL_CHANGED'; END IF;
 END $$;
 
 CREATE FUNCTION sokhach._finish_command(p_customer bigint, p_key text, p_payload jsonb, p_result jsonb)
@@ -2935,13 +3009,14 @@ EXCEPTION WHEN invalid_text_representation OR numeric_value_out_of_range THEN RA
 END $$;
 
 CREATE OR REPLACE FUNCTION sokhach._change_trip_fees(p_customer bigint,p_version bigint,p_key text,
- p_command text,p_targets jsonb,p_type bigint,p_amount bigint,p_note text,p_line bigint) RETURNS jsonb
+ p_command text,p_targets jsonb,p_type bigint,p_amount bigint,p_note text,p_line bigint,p_saw jsonb DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,sokhach,pg_temp AS $$
 DECLARE v_payload jsonb:=jsonb_build_object('command',p_command,'targets',p_targets,'fee_type_id',p_type,
- 'amount_vnd',p_amount::text,'note',p_note,'fee_line_id',p_line);
+ 'amount_vnd',p_amount::text,'note',p_note,'fee_line_id',p_line)
+ || CASE WHEN p_saw IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('saw',p_saw) END;
  v_retry jsonb; v_before jsonb:='[]'; v_after jsonb:='[]'; v_target jsonb; v_state jsonb;
  v_old sokhach.trip_fee_line%ROWTYPE; v_type sokhach.fee_type%ROWTYPE;
- v_event bigint; v_total bigint; v_changes jsonb;
+ v_event bigint; v_total bigint; v_changes jsonb; v_month date;
 BEGIN
  BEGIN v_retry:=sokhach._begin_command(p_customer,p_version,p_key,v_payload);
  EXCEPTION WHEN raise_exception THEN
@@ -2955,6 +3030,8 @@ BEGIN
    SELECT * INTO v_old FROM sokhach.trip_fee_line WHERE id=p_line AND customer_id=p_customer
      AND voided_by_event IS NULL FOR UPDATE;
    IF NOT FOUND THEN RAISE EXCEPTION 'FEE_LINE_NOT_FOUND'; END IF;
+   -- SK-001: saw là số của khoản cũ, không nói gì về loại mới. Đổi loại thì không nhận saw, để lệnh vẫn so cả sổ.
+   IF p_saw IS NOT NULL AND v_old.fee_type_id IS DISTINCT FROM p_type AND p_command='replace_trip_fee' THEN RAISE EXCEPTION 'INVALID_COMMAND'; END IF;
    p_targets:=jsonb_build_array(CASE WHEN v_old.trip_id IS NOT NULL
      THEN jsonb_build_object('trip_id',v_old.trip_id) ELSE jsonb_build_object('legacy_row_id',v_old.legacy_row_id) END);
  END IF;
@@ -2963,6 +3040,8 @@ BEGIN
    (p_command<>'add_trip_fees' AND jsonb_array_length(p_targets)<>1) OR
    (SELECT count(*)<>count(DISTINCT x) FROM jsonb_array_elements(p_targets) x)
  THEN RAISE EXCEPTION 'INVALID_TRIPS'; END IF;
+ -- SK-001: saw là số của một ô, nên lệnh nhiều dòng không nhận và giữ so cả sổ.
+ IF p_saw IS NOT NULL AND jsonb_array_length(p_targets)<>1 THEN RAISE EXCEPTION 'INVALID_COMMAND'; END IF;
  IF p_command<>'void_trip_fee' THEN
    SELECT * INTO v_type FROM sokhach.fee_type WHERE id=p_type FOR SHARE;
    IF NOT FOUND OR NOT v_type.active THEN RAISE EXCEPTION 'FEE_TYPE_INACTIVE'; END IF;
@@ -2974,7 +3053,30 @@ BEGIN
  END IF;
  IF length(p_note)>2000 THEN RAISE EXCEPTION 'INVALID_COMMAND'; END IF;
  FOR v_target IN SELECT x FROM jsonb_array_elements(p_targets) x LOOP
+   -- SK-001: _fee_target xét khóa tháng, nên phải biết tháng của dòng trước nó. Không thấy dòng thì để _fee_target báo mã của nó.
+   IF p_saw IS NOT NULL THEN
+     v_month:=NULL;
+     IF v_target->>'trip_id' ~ '^[0-9]{1,18}$' THEN
+       SELECT t.debt_month INTO v_month FROM sokhach.v_trip_current t
+         WHERE t.id=(v_target->>'trip_id')::bigint AND t.customer_id=p_customer AND NOT t.deleted;
+     ELSIF v_target->>'legacy_row_id' ~ '^[0-9]{1,18}$' THEN
+       SELECT (d.data->>'month')::date INTO v_month FROM sokhach.legacy_row lr
+         CROSS JOIN LATERAL (SELECT sokhach._legacy_current(lr.id) AS data) d
+         WHERE lr.id=(v_target->>'legacy_row_id')::bigint AND lr.customer_id=p_customer AND lr.kind='trip'
+           AND NOT (d.data->>'deleted')::boolean;
+     END IF;
+     PERFORM sokhach._saw_month(p_saw,v_month);
+   END IF;
    v_state:=sokhach._fee_target(p_customer,v_target);
+   -- SK-001: đặt số và thêm khoản so tổng các khoản của loại; sửa, xóa theo mã so đúng khoản đó.
+   IF p_saw IS NOT NULL THEN
+     PERFORM sokhach._saw_check(p_saw,'fee',
+       CASE WHEN p_command IN ('set_trip_fee_type','add_trip_fees')
+         THEN (SELECT sum((x->>'amount_vnd')::bigint)::text FROM jsonb_array_elements(v_state->'fee_lines') x
+               WHERE (x->>'fee_type_id')::bigint=p_type)
+         ELSE v_old.amount_vnd::text END,
+       p_customer,(v_target->>'legacy_row_id')::bigint);
+   END IF;
    v_before:=v_before||jsonb_build_array(v_state);
    -- GIU-GHI-CHU-PHI-01: đặt số mới cho ô cột thì ghi chú của khoản đang có đi theo; nhiều khoản cùng loại gộp làm một thì nối các ghi
    -- chú khác nhau theo thứ tự khoản. v_payload đã dựng từ trước nên gửi lại cùng khóa vẫn khớp.
@@ -3031,27 +3133,27 @@ EXCEPTION WHEN numeric_value_out_of_range THEN RAISE EXCEPTION 'FEE_AMOUNT_INVAL
 END $$;
 
 CREATE OR REPLACE FUNCTION sokhach.add_trip_fees(customer_id bigint,expected_version bigint,idempotency_key text,
- targets jsonb,fee_type_id bigint,amount_vnd bigint,note text) RETURNS jsonb
+ targets jsonb,fee_type_id bigint,amount_vnd bigint,note text,saw jsonb DEFAULT NULL) RETURNS jsonb
 LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,sokhach,pg_temp AS $$
- SELECT sokhach._change_trip_fees(customer_id,expected_version,idempotency_key,'add_trip_fees',targets,fee_type_id,amount_vnd,note,NULL)
+ SELECT sokhach._change_trip_fees(customer_id,expected_version,idempotency_key,'add_trip_fees',targets,fee_type_id,amount_vnd,note,NULL,saw)
 $$;
 
 CREATE OR REPLACE FUNCTION sokhach.set_trip_fee_type(customer_id bigint,expected_version bigint,idempotency_key text,
- target jsonb,fee_type_id bigint,amount_vnd bigint) RETURNS jsonb
+ target jsonb,fee_type_id bigint,amount_vnd bigint,saw jsonb DEFAULT NULL) RETURNS jsonb
 LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,sokhach,pg_temp AS $$
- SELECT sokhach._change_trip_fees(customer_id,expected_version,idempotency_key,'set_trip_fee_type',jsonb_build_array(target),fee_type_id,amount_vnd,NULL,NULL)
+ SELECT sokhach._change_trip_fees(customer_id,expected_version,idempotency_key,'set_trip_fee_type',jsonb_build_array(target),fee_type_id,amount_vnd,NULL,NULL,saw)
 $$;
 
 CREATE OR REPLACE FUNCTION sokhach.replace_trip_fee(customer_id bigint,expected_version bigint,idempotency_key text,
- fee_line_id bigint,fee_type_id bigint,amount_vnd bigint,note text) RETURNS jsonb
+ fee_line_id bigint,fee_type_id bigint,amount_vnd bigint,note text,saw jsonb DEFAULT NULL) RETURNS jsonb
 LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,sokhach,pg_temp AS $$
- SELECT sokhach._change_trip_fees(customer_id,expected_version,idempotency_key,'replace_trip_fee',NULL,fee_type_id,amount_vnd,note,fee_line_id)
+ SELECT sokhach._change_trip_fees(customer_id,expected_version,idempotency_key,'replace_trip_fee',NULL,fee_type_id,amount_vnd,note,fee_line_id,saw)
 $$;
 
 CREATE OR REPLACE FUNCTION sokhach.void_trip_fee(customer_id bigint,expected_version bigint,idempotency_key text,
- fee_line_id bigint) RETURNS jsonb
+ fee_line_id bigint,saw jsonb DEFAULT NULL) RETURNS jsonb
 LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,sokhach,pg_temp AS $$
- SELECT sokhach._change_trip_fees(customer_id,expected_version,idempotency_key,'void_trip_fee',NULL,NULL,NULL,NULL,fee_line_id)
+ SELECT sokhach._change_trip_fees(customer_id,expected_version,idempotency_key,'void_trip_fee',NULL,NULL,NULL,NULL,fee_line_id,saw)
 $$;
 
 -- Tách phụ phí theo bảng PS (specs/v7-phu-phi-tu-ps.md): thay trọn bộ khoản của một chuyến/dòng sổ gốc
@@ -3794,12 +3896,12 @@ BEGIN
 END $$;
 
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA sokhach FROM PUBLIC, sokhach_app, sokhach_reader;
-GRANT EXECUTE ON FUNCTION sokhach.edit_trip_info(bigint,bigint,text,bigint,text,text) TO sokhach_app;
+GRANT EXECUTE ON FUNCTION sokhach.edit_trip_info(bigint,bigint,text,bigint,text,text,jsonb) TO sokhach_app;
 GRANT EXECUTE ON FUNCTION sokhach.delete_trip(bigint,bigint,text,bigint) TO sokhach_app;
-GRANT EXECUTE ON FUNCTION sokhach.edit_legacy_trip(bigint,bigint,text,bigint,text,text) TO sokhach_app;
+GRANT EXECUTE ON FUNCTION sokhach.edit_legacy_trip(bigint,bigint,text,bigint,text,text,jsonb) TO sokhach_app;
 GRANT EXECUTE ON FUNCTION sokhach.delete_legacy_trip(bigint,bigint,text,bigint) TO sokhach_app;
 GRANT EXECUTE ON FUNCTION sokhach.paste_trips(bigint,bigint,text,date,jsonb) TO sokhach_app;
-GRANT EXECUTE ON FUNCTION sokhach.edit_trip_price(bigint,bigint,text,bigint,bigint,bigint) TO sokhach_app;
+GRANT EXECUTE ON FUNCTION sokhach.edit_trip_price(bigint,bigint,text,bigint,bigint,bigint,jsonb) TO sokhach_app;
 GRANT EXECUTE ON FUNCTION sokhach.adjust_trip(bigint,bigint,text,bigint,bigint,text,text,bigint) TO sokhach_app;
 GRANT EXECUTE ON FUNCTION sokhach.adjust_month(bigint,bigint,text,date,bigint,text) TO sokhach_app;
 GRANT EXECUTE ON FUNCTION sokhach.delete_month_adjustment(bigint,bigint,text,bigint) TO sokhach_app;
@@ -3822,10 +3924,10 @@ GRANT EXECUTE ON FUNCTION sokhach.get_dashboard() TO sokhach_app, sokhach_reader
 GRANT EXECUTE ON FUNCTION sokhach.get_receivables_matrix(int) TO sokhach_app, sokhach_reader;
 GRANT EXECUTE ON FUNCTION sokhach.get_receivables_detail(bigint,date) TO sokhach_app, sokhach_reader;
 GRANT EXECUTE ON FUNCTION sokhach.get_dashboard_debt() TO sokhach_app, sokhach_reader;
-GRANT EXECUTE ON FUNCTION sokhach.add_trip_fees(bigint,bigint,text,jsonb,bigint,bigint,text) TO sokhach_app;
-GRANT EXECUTE ON FUNCTION sokhach.set_trip_fee_type(bigint,bigint,text,jsonb,bigint,bigint) TO sokhach_app;
-GRANT EXECUTE ON FUNCTION sokhach.replace_trip_fee(bigint,bigint,text,bigint,bigint,bigint,text) TO sokhach_app;
-GRANT EXECUTE ON FUNCTION sokhach.void_trip_fee(bigint,bigint,text,bigint) TO sokhach_app;
+GRANT EXECUTE ON FUNCTION sokhach.add_trip_fees(bigint,bigint,text,jsonb,bigint,bigint,text,jsonb) TO sokhach_app;
+GRANT EXECUTE ON FUNCTION sokhach.set_trip_fee_type(bigint,bigint,text,jsonb,bigint,bigint,jsonb) TO sokhach_app;
+GRANT EXECUTE ON FUNCTION sokhach.replace_trip_fee(bigint,bigint,text,bigint,bigint,bigint,text,jsonb) TO sokhach_app;
+GRANT EXECUTE ON FUNCTION sokhach.void_trip_fee(bigint,bigint,text,bigint,jsonb) TO sokhach_app;
 GRANT EXECUTE ON FUNCTION sokhach.rewrite_trip_fees(bigint,bigint,text,jsonb,jsonb,jsonb,jsonb) TO sokhach_app;
 GRANT EXECUTE ON FUNCTION sokhach.add_fee_type(text,text,text) TO sokhach_app;
 GRANT EXECUTE ON FUNCTION sokhach.rename_fee_type(text,bigint,text) TO sokhach_app;
@@ -3833,8 +3935,8 @@ GRANT EXECUTE ON FUNCTION sokhach.set_fee_type_kind(text,bigint,text) TO sokhach
 GRANT EXECUTE ON FUNCTION sokhach.set_fee_type_active(text,bigint,boolean) TO sokhach_app;
 GRANT EXECUTE ON FUNCTION sokhach.set_fee_columns(text,jsonb,jsonb) TO sokhach_app;
 GRANT EXECUTE ON FUNCTION sokhach.set_book_fee_columns(bigint,bigint,text,jsonb) TO sokhach_app;
-REVOKE ALL ON FUNCTION sokhach.set_trip_domestic(bigint,bigint,text,bigint,bigint) FROM PUBLIC,sokhach_reader;
-GRANT EXECUTE ON FUNCTION sokhach.set_trip_domestic(bigint,bigint,text,bigint,bigint) TO sokhach_app;
+REVOKE ALL ON FUNCTION sokhach.set_trip_domestic(bigint,bigint,text,bigint,bigint,jsonb) FROM PUBLIC,sokhach_reader;
+GRANT EXECUTE ON FUNCTION sokhach.set_trip_domestic(bigint,bigint,text,bigint,bigint,jsonb) TO sokhach_app;
 REVOKE ALL ON FUNCTION sokhach.set_cell_note(bigint,bigint,text,jsonb,text,text) FROM PUBLIC,sokhach_reader;
 GRANT EXECUTE ON FUNCTION sokhach.set_cell_note(bigint,bigint,text,jsonb,text,text) TO sokhach_app;
 REVOKE ALL ON FUNCTION sokhach.get_cell_notes(bigint) FROM PUBLIC;

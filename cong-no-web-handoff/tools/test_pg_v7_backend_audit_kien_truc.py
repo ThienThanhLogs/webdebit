@@ -14,6 +14,7 @@ from pg_v7_harness import (
     GOM_NO_CHUYEN_MIGRATION,
     NGAY_THU_GOC_MIGRATION,
     NGUOI_QUA_KHOA_MIGRATION,
+    SO_DA_THAY_MIGRATION,
     SO_DOC_NHANH_MIGRATION,
     SO_GON_MIGRATION,
     SUA_PHIEU_MIGRATION,
@@ -86,6 +87,7 @@ def check_audit_kien_truc(pg) -> str:
     pg.sql(ANH_GIAY_NHO_MIGRATION.read_text(encoding="utf-8"))  # GHI-CHU-KHACH-01: _mark_json, record_mark hiện hành
     pg.sql(VAT_TUNG_KHOAN_MIGRATION.read_text(encoding="utf-8"))  # VAT-SO-03: phép VAT, get_ledger, set_customer_vat hiện hành
     pg.sql(VAT_MOT_CHUYEN_MIGRATION.read_text(encoding="utf-8"))  # VAT-MOT-CHUYEN-01: phép VAT, get_ledger hiện hành
+    pg.sql(SO_DA_THAY_MIGRATION.read_text(encoding="utf-8"))  # SK-001: bỏ chữ ký cũ vừa sống lại, bản nhận saw hiện hành
     require(pg.value(CATALOG) == fresh, "audit migration rerun changed function catalog")
 
     # A12 — hai đường vào cùng một trạng thái cuối: sửa container, sửa ngày sang tháng có dòng sổ gốc không ngày.
