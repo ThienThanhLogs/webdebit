@@ -153,7 +153,10 @@ function taoLoi({ order, cells, version, hoi = () => null, thang = null }, sai =
       chot();
       s.dialog = false;
       // Bấm vào ô có số chờ là ghé trả lời, không phải chọn chỗ chép mới. Bỏ dở một số ở chỗ cũ thì không biết giấy tới đâu: trả lời xong thì dừng.
-      s.ve = !theo && choHoi(o) ? s.ve ?? { active: dangGo ? null : s.active, tuMay: s.tuMay, moc: s.moc, cho: dangGo ? [] : s.cho } : null;
+      // Ô Khác không bao giờ là chỗ gõ dở (specs/v7-gia-la-cho-o.md): qua đó rồi mới ghé thì về chỗ trước khi tới ô Khác.
+      const cho = s.active?.col === "khac" ? s.truocKhac : { active: dangGo ? null : s.active, tuMay: s.tuMay, moc: s.moc, cho: dangGo ? [] : s.cho, cot: s.active?.col ?? s.cot };
+      s.truocKhac = o.col === "khac" ? { ...cho, cho: cho.cho && [] } : null;
+      s.ve = !theo && choHoi(o) ? s.ve ?? cho : null;
       s.cho = null;
       chonO(o);
       if (theo && sai === "quen-so-khay") s.notices.splice(s.notices.indexOf(theo), 1);

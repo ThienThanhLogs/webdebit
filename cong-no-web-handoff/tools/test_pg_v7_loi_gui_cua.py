@@ -170,7 +170,7 @@ PHA = [
     ("chu gửi nhầm ô của dòng sổ gốc", "chu-dong-goc", "legacy_row_id: Number(rowId), field, value: text",
      "legacy_row_id: Number(rowId), field: 'origin', value: text"),
     ("doiLoai đổi nhầm khoản đứng trước", "doi-loai", "fee_line_id: line.id, fee_type_id: typeId", "fee_line_id: line.id - 1, fee_type_id: typeId"),
-    ("xoaNhieu xóa nhầm khoản đứng trước", "xoa-nhieu", "lines.map(line => Number(line.id))", "lines.map(line => Number(line.id) - 1)"),
+    ("xoaNhieu xóa nhầm khoản đứng trước", "xoa-nhieu", "from + 500).map(line => Number(line.id))", "from + 500).map(line => Number(line.id) - 1)"),
     ("themNhieu bỏ mất dòng thứ hai", "them-nhieu", "return ['feeAdd', { targets, fee_type_id", "return ['feeAdd', { targets: targets.slice(0, 1), fee_type_id"),
 ]
 

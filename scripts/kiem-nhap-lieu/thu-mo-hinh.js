@@ -32,7 +32,8 @@ function nguoi(order, cells, ten, thang) {
   const hetRoi = () => { if (n.roi) vaoKhay(n.roi); n.roi = null; };
   const thangCua = (o) => (o ? cuaThang.get(o.row) : undefined);
   // Chuyến đã xóa hay sang tháng khác: số chưa gửi về khay, không thuộc lượt dừng nào nên không tự vào ô ở lần bấm kế.
-  const veKhay = (g) => { Object.assign(g, { o: null, khay: true }); n.xd = n.xd.filter((x) => x !== g); };
+  // Số đã được đặt vào một ô rồi bị trả về thì nhớ loại cột của ô đó: giá không tự vào ô phí, kể cả khi lúc gõ chưa đứng ở cột nào.
+  const veKhay = (g) => { Object.assign(g, { cot: g.o?.col ?? g.cot, o: null, khay: true }); n.xd = n.xd.filter((x) => x !== g); };
   const dangCho = (o) => cho.find((x) => x.hoi && x.k === khoa(o));
   // Người gõ đè lên một số đang chờ hỏi: số cũ do chính họ bỏ. Số họ dựa vào để ghi đè là số của sổ ở dưới nó, không phải số chưa ai ghi.
   const daThay = (o) => dangCho(o)?.g.thay ?? (dangCho(o) ? null : thay(o));
@@ -143,11 +144,18 @@ function nguoi(order, cells, ten, thang) {
         // Dòng có số chờ là dòng đã chép rồi: mắt bỏ qua, xuống dòng chưa chép (GIA-DON-VI-01, sửa đổi 26/12/2026 (2): số kế tiếp vào đúng chuyến của nó).
         const ke = boDo ? chuaChep(tro, giay, d) : null;
         n.lien = 0;
-        n.ve = ve ?? (boDo ? { tro: ke && { row: ke.row, col: tro.col }, tay: false, giay, dong: ke?.dong ?? d + 1, dung: [], phi: tro.col === ten.phi } : { tro, tay, giay, dong: d, dung, phi: false, truoc: n.truoc });
+        // Ô Khác không bao giờ là chỗ gõ dở (specs/v7-gia-la-cho-o.md): qua đó rồi mới ghé thì về chỗ trước khi tới ô Khác.
+        const goc = tro?.col === ten.khac && n.truocKhac ? n.truocKhac : { tro, tay, giay, dong: d, dung };
+        n.ve = ve ?? (boDo ? { tro: ke && { row: ke.row, col: tro.col }, tay: false, giay, dong: ke?.dong ?? d + 1, dung: [], phi: tro.col === ten.phi } : { ...goc, phi: false, truoc: n.truoc });
       } else {
         if (boDo) { const ke = chuaChep(tro, giay, d); n.truoc = ke && { row: ke.row, col: tro.col }; }
         else if (!tay && tro && tro.row !== "DUNG") n.truoc = { ...tro };
         nhayCho();
+      }
+      if (o.col !== ten.khac) n.truocKhac = null;
+      else if (tro?.col !== ten.khac) {
+        const ke = boDo ? chuaChep(tro, giay, d) : null;
+        n.truocKhac = boDo ? { tro: ke && { row: ke.row, col: tro.col }, tay: false, giay, dong: ke?.dong ?? d + 1, dung: [], cot: tro.col } : { tro, tay, giay, dong: d, dung: [], cot: tro?.col ?? n.cot };
       }
       chonO(o);
       if (g && nhanSo(o)) datVao(g);
@@ -358,6 +366,8 @@ function chayChuoi(hat, sai = "", dai = 60, tao = taoLoi, ten = COT_MO_HINH) {
     if (phu) Object.assign(nguoiGo, { tro: { ...phu }, tay: false, ve: null, ...(phu.row === "DUNG" ? { dong: nguoiGo.giay.length, dung: null } : { dong: nguoiGo.giay.indexOf(phu.row) }) });
     // Đã nhảy qua từ hai chỗ trở lên thì trang được nói là không biết giấy đang ở đâu: con trỏ tới ô dừng, số gõ tiếp chỉ được nêu ra.
     else if (nguoiGo.nhe && nguoiGo.tro && s.active?.row === "DUNG" && nguoiGo.nhay >= 2) Object.assign(nguoiGo, { tro: { ...s.active }, tay: false, dong: nguoiGo.giay.length, dung: null });
+    // Trước khi ghé không ở ô nào, hay ở ô dừng: cả hai đều là dừng, số gõ tiếp vào khay, không vào chuyến nào.
+    else if (nguoiGo.nhe && !nguoiGo.tro && s.active?.row === "DUNG") Object.assign(nguoiGo, { tro: { ...s.active }, tay: false, dong: nguoiGo.giay.length, dung: null });
     nguoiGo.nhe = false;
     for (const x of s.notices) daNeu.add(x.value);
     const cho = (o) => (o?.row === "DUNG" ? "DUNG" : khoa(o)); // ô dừng chỉ có một, con trỏ tới đó từ cột nào cũng vậy
