@@ -22,6 +22,9 @@ const SoKhachV7LoiKhay = (() => {
     };
     // Cột đang chép của một ô: ở ô dừng là cột đã đi xuống tới đó, không phải cột Đơn giá của dòng tổng.
     const cotDang = (o = s.active) => (o.row === DUNG ? s.het?.col ?? s.cot : o.col);
+    // Cột của chỗ để về khi ghé một số chờ từ ô o. Ô Khác không bao giờ là chỗ gõ dở: đứng ở ô Khác, hay ở ô dừng của cột đó, thì là cột đang chép
+    // lúc bấm sang ô Khác (s.cotSo). Không đứng ô nào thì là cột đang chép.
+    const cotVe = (o) => (!o ? s.cot : cotDang(o) === 'other' ? s.cotSo : cotDang(o));
     // cot: số gõ ở cột nào (giá hay phí). Không đứng ở ô nào, hay đứng tạm ở ô dừng giữa lượt dừng vì không chắc, thì là cột gõ gần nhất.
     const vaoKhay = (value, note, cot = s.active && !(s.cho && s.active.row === DUNG) ? cotDang() : s.cot) => {
       const giay = noiGo(), cau = neu('chua-vao-o', null, giay ? value.replace(/^(-?)0+(?=\d)/, '$1') : value, { cot, ...kemGhiChu(note), ...(giay && { giay }) });
@@ -57,7 +60,7 @@ const SoKhachV7LoiKhay = (() => {
     // Lệnh xóa trắng không có số để cất, chỉ còn câu nhắc là chưa xóa.
     const veKhay = (x, code) => neu(x.value === null ? 'chua-xoa' : 'chua-vao-o', null, x.value, { tu: x.addr, cot: x.addr.col, loai: x.loai, code, ...kemGhiChu(x.note) });
 
-    return { cotDang, chuyenDi, vaoKhay,giuODung, goKhoiCau, catKhay, dat, traKhay, veKhay, phimKhay };
+    return { cotDang, cotVe, chuyenDi, vaoKhay,giuODung, goKhoiCau, catKhay, dat, traKhay, veKhay, phimKhay };
   }
 
   return { tao };
