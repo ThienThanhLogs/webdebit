@@ -71,6 +71,16 @@ test('ô số của một khoản đang có: cùng luật', async () => withPage
   assert.deepEqual(feePosts(world), [['replace', 701, '309000']]);
 }, { line: true }));
 
+test('sau cú bấm bị chặn, bấm số tiền của một khoản để mở ô của nó: gõ vào ô đó, không vào khay', async () => withPage(async ({ page }) => {
+  await other(page, 12).click();
+  await amount(page).click();
+  await page.keyboard.type('309000');
+  await refusedClick(page);
+  await drawer(page).locator('.fee-amt').click();
+  await page.keyboard.type('5000');
+  assert.deepEqual([await drawer(page).locator('.fee-line-amount').inputValue(), await tray(page)], ['5000', '']);
+}, { line: true }));
+
 // Chỉ bấm vào ô Số tiền, hay Tab rồi quay về ô đó, mới là quay lại sửa số trong khung: gõ tiếp nối vào như thường.
 const BACK = {
   'bấm vào ô Số tiền': async page => { await amount(page).click(); await page.keyboard.press('End'); },

@@ -10779,7 +10779,7 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
     if (press ? unsaved() : blocked) {
       event.preventDefault();
       event.stopImmediatePropagation();
-      if (press) { held = true; api.nhapLoi.roi.chan(); keepTyping(); }
+      if (press) { held = true; tab = false; api.nhapLoi.roi.chan(); keepTyping(); }   // tab: phím nhả ngoài trang thì cờ còn đứng, keepTyping không phải Tab về
     } else if (press) {
       if (drawerEl.contains(document.activeElement)) document.activeElement.blur();
       closeDrawer(false);
@@ -10906,7 +10906,7 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
     const amount = event.target.closest('.fee-amt');
     if (amount && !amount.querySelector('input')) {
       const id = Number(amount.dataset.line);
-      editing = { id, blank: box.onLine(id).some(job => job.change.amount_vnd) }; renderDrawer();
+      editing = { id, blank: box.onLine(id).some(job => job.change.amount_vnd) }; api.nhapLoi.roi.thoi(); renderDrawer();   // bấm số của khoản là mở ô để gõ
       const input = drawerEl.querySelector('.fee-line-amount'); input.focus(); input.select(); return;
     }
     const dismiss = event.target.closest('.fee-dismiss, .fee-keep');
