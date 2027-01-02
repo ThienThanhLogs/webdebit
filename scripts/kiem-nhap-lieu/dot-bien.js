@@ -87,6 +87,14 @@ const LOI_CAI = [
     tim: '<button type="button" class="move-yes" tabindex="-1">Chuyển sang tháng', thay: '<button type="button" class="move-yes" disabled tabindex="-1">Chuyển sang tháng' },
   { ten: "loi-hen-gio", nhom: "trang tự ném lỗi", loai: ["TRANG-LOI"], file: "so-khach-v7-ui.js", ke: "trang ném lỗi trong một hẹn giờ",
     tim: "changeTimer = setTimeout(applyChange, 300);", thay: "changeTimer = setTimeout(() => { throw Error('hỏng trong hẹn giờ'); }, 300);" },
+  // ---- Hoàn tác ----
+  { ten: "hoan-tac-khong-chay", nhom: "nút không chạy", loai: ["MAT-IM", "SO-CU-DE-MOI"], file: "so-khach-v7-hoan-tac-ui.js", ke: "bấm Hoàn tác lúc nào cũng được trả lời là ngày còn đang lưu",
+    tim: "id = api.nhapLoi.hoanTac(row, ghost.oldIso);", thay: "id = 'cho';" },
+  { ten: "hoan-tac-noi-sai", nhom: "nút không chạy", loai: ["MAT-IM", "SO-CU-DE-MOI"], file: "so-khach-v7-hoan-tac-ui.js", ke: "lệnh khác đang đi mà Hoàn tác nói là ngày của dòng này đang lưu",
+    tim: "id = api.nhapLoi.hoanTac(row, ghost.oldIso);", thay: "id = api.busyCount() > 1 ? 'cho' : api.nhapLoi.hoanTac(row, ghost.oldIso);" },
+  { ten: "nut-hoan-tac-muon", nhom: "nút không chạy", loai: ["TRANG-LOI"], file: "so-khach-v7-edit-ui.js", ke: "chuyển tháng xong hơn hai giây dòng mờ có nút Hoàn tác mới hiện",
+    tim: "ghosts.push({ kind, id, month: from, to, container: rowValues(kind, after).container, oldIso });",
+    thay: "{ const ten = rowValues(kind, after).container; setTimeout(() => { ghosts.push({ kind, id, month: from, to, container: ten, oldIso }); ctx.redraw(); }, 2400); }" },
   // `sach`: màn báo tử tế nên luật chung cho qua; chỉ lượt sạch, nơi không ai khác sửa gì, mới biết là vô cớ.
   { ten: "tu-choi-vo-co", nhom: "từ chối vô cớ", loai: ["TU-CHOI-VO-CO"], sach: true, file: LOI, ke: "số đã thấy của lệnh thứ hai bị ghi sai nên máy chủ từ chối dù không ai sửa gì",
     tim: "      y.saw = c.saw;", thay: "      y.saw = s.saved.size === 1 && c.saw.state === 'value' && c.saw.vnd ? { ...c.saw, vnd: '1' } : c.saw;" },

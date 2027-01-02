@@ -1,0 +1,92 @@
+{
+ "the": null,
+ "ten": "Gõ theo hàng ở sổ chỉ có cột Khác lúc lệnh trước chưa rõ kết quả: giá chuyến kế không được thành phụ phí của chuyến vừa gõ",
+ "mong": [],
+ "chuoi": {
+  "phien": 1,
+  "hat": null,
+  "mau": {
+   "cot": "khac",
+   "chuyen": [
+    {
+     "id": 11,
+     "ngay": "2026-09-15",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 12,
+     "ngay": "2026-09-16",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 13,
+     "ngay": "2026-09-17",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 14,
+     "ngay": "2026-09-18",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 15,
+     "ngay": "2026-09-19",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 16,
+     "ngay": "2026-09-20",
+     "gia": "50000000",
+     "phi": []
+    }
+   ]
+  },
+  "nhip": 60,
+  "buoc": [
+   {
+    "ma": 5,
+    "lam": "luot",
+    "tu": "15:gia",
+    "viec": [
+     {
+      "so": "41090000",
+      "o": "15:gia",
+      "phim": "Enter"
+     },
+     {
+      "lam": "mang",
+      "viec": "mat-truoc",
+      "thu": 0
+     }
+    ]
+   },
+   {
+    "ma": 7,
+    "lam": "luot",
+    "tu": "11:gia",
+    "viec": [
+     {
+      "so": "41100000",
+      "o": "11:gia",
+      "phim": "Tab"
+     },
+     {
+      "so": "311000",
+      "o": "11:phi",
+      "phim": "Enter"
+     },
+     {
+      "so": "41120000",
+      "o": "12:gia",
+      "phim": "Enter"
+     }
+    ]
+   }
+  ]
+ }
+}
