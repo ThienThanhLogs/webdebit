@@ -42,9 +42,11 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
     put(box, key);
     return true;
   }
+  // Sau cú bấm bị chặn, chỉ trạng thái đó xử lý phím (api.nhapLoi.roi): tới khi nó hết, ở đây không đụng phím hay lượt dán nào.
+  const biChan = () => ctx.api.nhapLoi.roi.dang();
   root.addEventListener('keydown', event => {
     const cell = event.target;
-    if (event.ctrlKey || event.metaKey || event.altKey || !/^[0-9-]$/.test(event.key) || !cell.matches?.('td.fee-other')) return;
+    if (biChan() || event.isComposing || event.ctrlKey || event.metaKey || event.altKey || !/^[0-9-]$/.test(event.key) || !cell.matches?.('td.fee-other')) return;
     // Tháng có cột phí riêng thì giữ như cũ (còn chờ chủ quyết).
     if (cell.closest('tr').querySelector('td.fee.own') || ctx.feeTarget(cell.dataset.feeTarget)?.blocked !== '') return;
     event.preventDefault();
@@ -88,10 +90,12 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
 
   // Đang chờ: phím là của ô kế, không của khung. Esc, mũi tên, ⇧Tab hay bấm chuột là người dùng làm việc khác.
   document.addEventListener('keydown', event => {
+    if (biChan()) return;
     // Khoản đứng sau một lệnh chưa rõ thì chưa biết tới bao giờ: thôi giữ phím, không thì bàn phím như chết.
     if (held?.id !== undefined && ctx.api.nhapLoi.ketQua(held.id).sau) stop();
     if (event.ctrlKey || event.metaKey || event.altKey || ['Shift', 'CapsLock', 'NumLock'].includes(event.key)) return;
-    const { key, target } = event, giu = () => { event.preventDefault(); event.stopImmediatePropagation(); };
+    // Phím đang ghép chữ không bao giờ là chữ số hay Enter.
+    const key = event.isComposing && event.key !== 'Tab' ? 'Process' : event.key, { target } = event, giu = () => { event.preventDefault(); event.stopImmediatePropagation(); };
     if (held) {
       if (!/^(.|Backspace|Enter|Tab)$/.test(key) || key === 'Tab' && event.shiftKey) { stop(); return; }
       giu();
@@ -115,7 +119,7 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
     dangGo = false;
   }, true);
   document.addEventListener('paste', event => {
-    if (!held && !(conMo() && event.target.matches?.('.fee-add-amount'))) return;
+    if (biChan() || !held && !(conMo() && event.target.matches?.('.fee-add-amount'))) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     tray([...layHet(), ...(event.clipboardData?.getData('text/plain') ?? '')]);
@@ -123,6 +127,8 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
   ctx.leaveChecks?.push(() => keys.some(phim => /\d/.test(phim.key)));
 
   return {
+    // Enter gửi khoản từ trạng thái bị chặn: bộ nghe ở trên không thấy phím đó.
+    daEnter() { if (frame.drawer()?.hang && !conMo()) enter(); },
     wait(job) { if (frame.drawer()?.hang) held = job; },
     // Khoản đã có kết quả (hay chưa rõ). Được nhận thì đợi sổ đọc lại rồi mới đi tiếp: bước xuống hàng so thứ tự chuyến của bản sổ mới với bản lúc người
     // dùng chọn ô, nên người khác vừa xóa hay chen chuyến thì lõi dừng. Lượt đọc không trả lời thì sau CHO_SO đi tiếp theo màn đang thấy, như khi lượt đọc

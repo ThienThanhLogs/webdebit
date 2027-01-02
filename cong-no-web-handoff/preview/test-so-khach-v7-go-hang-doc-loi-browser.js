@@ -38,6 +38,135 @@ async function khongMat(page, world, ...typed) {
 }
 const prices = world => world.trips.map(trip => trip.unit_price_vnd);
 
+// ---- Một chủ cho phím sau cú bấm bị chặn (NHAP-LIEU-01 (11)): đang ở trạng thái đó thì gõ theo hàng không đụng phím nào. ----
+const amount = page => page.locator('.fee-drawer .fee-add-amount');
+const khay = async page => (await page.locator('.odd-extra').allInnerTexts()).join(' ').match(/\d[\d.]*/g) ?? [];
+const adds = world => world.requests.filter(item => item.path.endsWith('/fees/add')).map(item => item.body.amount_vnd);
+const bamRa = page => page.mouse.click(3, 3);   // cú bấm ra chỗ trống: khung còn số chưa lưu nên chặn
+const fire = (page, init) => page.evaluate(options => {
+  document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...options }));
+}, init);
+async function composed(page, text) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length });
+  await cdp.send('Input.insertText', { text });
+}
+// Khung mở bằng gõ theo hàng, đã Enter một khoản không đọc được: từ đó gõ theo hàng tự nhận chữ số của ô Số tiền.
+async function enterKhoanHong(page) {
+  await other(page, 12).focus();
+  await page.keyboard.type('30x');
+  await page.keyboard.press('Enter');
+  assert.equal(await amount(page).inputValue(), '30x');
+}
+
+const HUA = 'Chưa lưu số vừa gõ. Enter để lưu, Esc để bỏ.';
+const BAM_LAI = 'Chưa lưu số vừa gõ. Bấm vào ô đó rồi Enter để lưu, Esc để bỏ.';
+const cau = page => page.locator('.fee-drawer .fee-error[role="alert"]').innerText();
+const KET = {
+  'Enter': async page => { await page.keyboard.type('4110'); await page.keyboard.press('Enter'); },
+  'Tab': async page => { await page.keyboard.type('4110'); await page.keyboard.press('Tab'); },
+  'dán': page => amount(page).evaluate(node => {
+    const data = new DataTransfer();
+    data.setData('text/plain', '4.110');
+    node.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  }),
+};
+for (const [ten, ket] of Object.entries(KET)) {
+  test(`khoản không đọc được đã Enter, bị chặn rồi đưa số vào khay bằng ${ten}: câu ở khung không còn hứa Enter lưu ngay`, async () => withPage(async ({ page, world }) => {
+    await enterKhoanHong(page);
+    await bamRa(page);
+    assert.equal(await cau(page), HUA);
+    await ket(page);
+    await page.keyboard.press('Enter');   // đã có số vào khay: Enter này không làm gì
+    await settled(page);
+    assert.deepEqual([await cau(page), await khay(page), await amount(page).inputValue(), adds(world)], [BAM_LAI, ['4.110'], '30x', []]);
+  }));
+}
+
+test('bị chặn rồi mới tới phím của bộ gõ đang ghép: một lần bấm một chữ số', async () => withPage(async ({ page }) => {
+  await enterKhoanHong(page);
+  await bamRa(page);
+  await fire(page, { key: '6', keyCode: 229, isComposing: true });
+  await composed(page, '6');
+  await page.keyboard.press('Enter');
+  assert.deepEqual(await khay(page), ['6']);
+}));
+
+test('phím đang ghép chữ không phải chữ số hay Enter của gõ theo hàng: không vào khay', async () => withPage(async ({ page }) => {
+  await enterKhoanHong(page);
+  await fire(page, { key: '4', isComposing: true });
+  await fire(page, { key: 'Enter', isComposing: true });
+  await settled(page);
+  assert.deepEqual([await khay(page), await amount(page).inputValue()], [[], '30x']);
+}));
+
+test('Enter chốt chữ đang ghép không phải là gửi khoản: chữ số gõ tiếp vẫn vào ô', async () => withPage(async ({ page }) => {
+  await other(page, 12).focus();
+  await page.keyboard.type('20000');
+  await fire(page, { key: 'Enter', isComposing: true });
+  await page.keyboard.type('5');
+  assert.deepEqual([await amount(page).inputValue(), await khay(page)], ['200005', []]);
+}));
+
+test('phím đang ghép chữ ở ô Khác không mở khung', async () => withPage(async ({ page }) => {
+  await other(page, 12).focus();
+  await fire(page, { key: '2', isComposing: true });
+  assert.equal(await page.locator('.fee-drawer').isVisible(), false);
+}));
+
+test('phím đang ghép chữ lúc khoản còn đang lưu không được gõ lại vào ô giá chuyến kế', async () => withPage(async ({ page, world }) => {
+  let release;
+  const gate = new Promise(done => { release = done; });
+  await page.route(url => url.pathname.endsWith('/fees/add'), async route => { await gate; await route.continue(); });
+  await other(page, 11).focus();
+  await page.keyboard.type('20000');
+  await page.keyboard.press('Enter');
+  await fire(page, { key: '4', isComposing: true });
+  release();
+  await settled(page);
+  await page.waitForTimeout(900);
+  assert.deepEqual(await page.locator('input').evaluateAll(list => list.map(input => input.value).filter(value => value === '4')), []);
+  assert.deepEqual(prices(world), ['50000000', '50000000', '50000000', '50000000']);
+}));
+
+test('Enter từ trạng thái bị chặn lưu khoản mà bị từ chối: số gõ tiếp vào khay, không thành khoản thứ hai', async () => withPage(async ({ page, world }) => {
+  await other(page, 12).focus();
+  await page.keyboard.type('20000');
+  await bamRa(page);
+  world.failNext = { error: 'FEE_TYPE_INACTIVE', message: 'Loại phí này đã ngừng dùng.' };
+  await page.keyboard.press('Enter');
+  await settled(page);
+  await page.keyboard.type('41020000');
+  await page.keyboard.press('Enter');
+  await settled(page);
+  assert.deepEqual([await amount(page).inputValue(), adds(world), await khay(page)], ['20000', ['20000'], ['41.020.000']]);
+}));
+
+test('Enter từ trạng thái bị chặn lưu khoản được nhận: sang ô giá chuyến kế như thường', async () => withPage(async ({ page, world }) => {
+  await other(page, 12).focus();
+  await page.keyboard.type('20000');
+  await bamRa(page);
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('41030000');
+  await page.keyboard.press('Enter');
+  await settled(page);
+  await page.waitForTimeout(900);
+  await settled(page);
+  assert.deepEqual([adds(world), prices(world)[2]], [['20000'], '41030000']);
+}));
+
+test('Enter từ trạng thái bị chặn mà phải hỏi Thành tiền: số gõ mù vào khay, Enter của nó không bấm Ghi', async () => openPage(async ({ page, world }) => {
+  await page.locator('td.fee-other[data-fee-target="legacy:22"]').focus();
+  await page.keyboard.type('1000000');
+  await bamRa(page);
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.activeElement?.matches('.fee-yes'));
+  await page.keyboard.type('43000000');
+  await page.keyboard.press('Enter');
+  await settled(page);
+  assert.deepEqual([await page.locator('.fee-confirm .fee-yes').isVisible(), adds(world), await khay(page)], [true, [], ['43.000.000']]);
+}, world => { world.todayMonth = '2026-09-01'; world.legacy[1].current.counted_vnd = '95000000'; }));
+
 for (const [ten, hong] of Object.entries(HONG)) {
   for (const luc of ['lúc khoản còn đang lưu', 'sau khi đọc sổ đã hỏng']) {
     test(`${ten}, gõ số kế ${luc}: không vào chuyến khác, không mất im; đọc lại được thì gõ như thường`, async () => withPage(async ({ page, world }) => {

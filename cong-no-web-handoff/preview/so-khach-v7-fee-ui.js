@@ -536,6 +536,7 @@
     catch (problem) { drawerError = problem.message; renderDrawer(); adder('amount').focus(); return; }
     if (mustRetry()) return;
     if (drawer.naming && !(name = newName())) return;
+    if (api.nhapLoi.roi.dang()) hang.daEnter();   // còn trong trạng thái bị chặn thì lượt gửi này là Enter (bấm nút Thêm đã thoát trạng thái)
     api.nhapLoi.roi.thoi();
     const targets = drawer.batch ? selected() : [drawer.target];
     const job = { where: where(), lo: Boolean(drawer.batch), targets, typeId, name, amount, note: adder('note').value.trim(), whose: whose(targets),

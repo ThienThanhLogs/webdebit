@@ -370,7 +370,7 @@ test('chưa bị chặn thì bộ gõ ghép chữ vào ô Số tiền như thư�
   assert.deepEqual([await amount(page).inputValue(), await tray(page)], ['309000', '']);
 }));
 
-// Sau Enter đầu, lượt gõ theo hàng (so-khach-v7-go-hang.js) tự đưa chữ số vào lõi, không qua khung: cú bấm bị chặn vẫn phải kết số đang gõ.
+// Số gõ mù sau Enter hay sau cú bấm bị chặn đều chưa thuộc ô nào: cú bấm bị chặn phải kết số đang gõ, ai đã đưa nó vào lõi cũng vậy.
 const AGAIN = {
   'đúng ô vừa bấm': page => price(page, 11).click(),
   'một ô không gõ được (số container)': page => page.locator('tr[data-row="trip-11"]').getByText('DEMU0000011').click(),

@@ -390,8 +390,8 @@ const SoKhachV7LoiGui = (() => {
         ghep.da = true; o.value = truoc;   // đánh dấu trước: đặt lại chữ của ô có thể phát compositionend ngay
         if (!da) nhan(cum);
       };
-      // Số đang gõ dở nằm ở lõi, ai đưa vào cũng vậy (so-khach-v7-go-hang.js gõ thẳng vào đó sau Enter đầu): bị chặn hay đang trạng thái này thì kết.
-      const xong = (tiep = false) => { tra(); const co = moi || (bat || tiep) && core.s.loose !== ''; bat = tiep; gui = tiep && (gui || co); moi = false; if (co) dong(); };
+      // Số gõ mù trước cú bấm (so-khach-v7-go-hang.js đưa thẳng vào lõi) còn dở thì cú bấm bị chặn kết luôn.
+      const xong = (tiep = false) => { tra(); const co = moi || tiep && core.s.loose !== ''; bat = tiep; gui = tiep && (gui || co); moi = false; if (co) dong(); };
       const xoaLui = () => {
         if (!core.s.loose) return;
         giao(on => { on.ask(); on.input(core.s.loose.slice(0, -1)); });
@@ -403,13 +403,13 @@ const SoKhachV7LoiGui = (() => {
         if (key === 'Tab') { xong(true); return true; }
         if (!oTien) return false;
         if (/^[0-9]$/.test(key) || !core.s.loose && key === '-') go(key);
-        else if (key === 'Enter') { if (moi || core.s.loose) xong(true); else return gui || lap; }
+        else if (key === 'Enter') { if (moi) xong(true); else return gui || lap; }
         else if (key === 'Backspace') xoaLui();
         else return /^(Delete|Home|End|Arrow\w+)$/.test(key);
         return true;
       }
       return {
-        chan: () => xong(true), thoi: () => xong(), nhac: cau => (gui ? cau.replace(/^(Chưa lưu số vừa gõ\.) Enter/, '$1 Bấm vào ô đó rồi Enter') : cau),
+        chan: () => xong(true), thoi: () => xong(), dang: () => bat, nhac: cau => (gui ? cau.replace(/^(Chưa lưu số vừa gõ\.) Enter/, '$1 Bấm vào ô đó rồi Enter') : cau),
         su(event) {   // mọi sự kiện gõ ở khung phụ phí đi qua đây
           const { type, target } = event, oTien = target.matches('.fee-add-amount,.fee-line-amount');
           const chanHan = () => { event.preventDefault(); event.stopImmediatePropagation(); };
