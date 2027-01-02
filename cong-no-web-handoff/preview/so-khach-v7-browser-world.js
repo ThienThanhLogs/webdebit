@@ -587,15 +587,6 @@ function apply(world, url, body) {
 }
 
 const WRITE_DELAY = Number(process.env.WEBDEBIT_TEST_WRITE_DELAY_MS) || 0;
-// NHAP-LIEU-01 chặng 3: WEBDEBIT_NHAP_LOI=1 chạy các bộ test này qua đường nhập mới (?nhap-loi=1), 0 là đường cũ. Đặt biến thì gói JS được
-// dựng tại chỗ từ file nguồn (không đọc gói sinh sẵn).
-const NHAP_LOI = process.env.WEBDEBIT_NHAP_LOI;
-let packed = null;
-async function fromSources(page) {
-  packed ??= require('../../scripts/build-so-khach-pack.js').build();
-  await page.route('**/so-khach-v7-pack.js', route => route.fulfill({ contentType: 'text/javascript; charset=utf-8', body: packed.js }));
-  await page.route('**/so-khach-v7-pack.css', route => route.fulfill({ contentType: 'text/css; charset=utf-8', body: packed.css }));
-}
 async function withPage(fn, setup = () => {}) {
   const world = makeWorld();
   setup(world);
@@ -754,7 +745,6 @@ async function withPage(fn, setup = () => {}) {
     const month = world.month === undefined ? '&month=2026-09' : world.month ? `&month=${world.month}` : '';
     if (world.clock) await page.clock.setFixedTime(world.clock);   // ca cần đúng một ngày khác thì dừng đồng hồ trang ở đó
     else await pinDate(page.context());
-    if (NHAP_LOI !== undefined) await fromSources(page);
     await world.beforeOpen?.(page);   // cho test chặn phản hồi trước khi trang mở (dữ liệu về muộn)
     await page.goto(`http://127.0.0.1:${server.address().port}/so-khach-v7-live.html?customer=1${month}${world.query ?? ''}`);
     await page.waitForSelector('.book-head');
@@ -830,5 +820,5 @@ async function settled(page, timeout = 5000) {
 // Nửa giây đầu bấm nút Chuyển chưa tính (PHIEU-ROI-O-01): ca nào bấm thật thì chờ như người đọc xong câu hỏi.
 const readQuestion = async page => { await page.locator('.move-ask').waitFor(); await page.waitForTimeout(500); };
 
-// nhapLoi: đang chạy qua đường nhập mới, cho những kỳ vọng được phép khác (lệnh mang saw, ô đụng độ dừng riêng, dòng đổi chỗ).
+// nhapLoi luôn true: còn file test đọc tên này để chọn kỳ vọng; bỏ khi không còn file nào đọc.
 module.exports = { clock, now, todayMonth, withPage, reload, tripCell, legacyCell, posts, viewMonth, focused, settled, readQuestion, leaving, nhapLoi: true };

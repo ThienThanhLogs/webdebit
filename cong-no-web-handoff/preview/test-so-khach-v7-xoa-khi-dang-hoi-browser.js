@@ -1,7 +1,7 @@
 /* Trình duyệt (Playwright): xóa một dòng lúc còn giá lạ đang chờ, hay câu hỏi chuyển tháng còn mở (HANG-DOI-GIU-SO-01). Máy chủ giả, dữ liệu giả, không chạm DB hay Sheet. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const { withPage, tripCell, posts, nhapLoi } = require('./so-khach-v7-browser-world');
+const { withPage, tripCell, posts } = require('./so-khach-v7-browser-world');
 
 const writes = world => posts(world).filter(([url]) => !url.endsWith('/preview'));
 const ask = page => page.locator('.row-ask');
@@ -27,6 +27,6 @@ for (const [name, open] of Object.entries(openAsk)) for (const [key, item, total
     assert.equal(await page.locator('.price-held,.move-ask').count(), left);
     if (left && name === 'giá lạ') assert.match(await page.locator('.price-held').innerText(), /^45\s/);
     else if (left) assert.equal(await page.locator('.info-input').inputValue(), '15/10/2026');
-    else if (name === 'giá lạ') assert.match(await page.locator('.live-notice').innerText(), nhapLoi ? /^Chưa lưu Đơn giá chuyến DEMU1234567 \(45 đ\)/ : /^Chưa lưu đơn giá "45" của chuyến DEMU1234567/);
+    else if (name === 'giá lạ') assert.match(await page.locator('.live-notice').innerText(), /^Chưa lưu Đơn giá chuyến DEMU1234567 \(45 đ\)/);
     assert.deepEqual(writes(world).map(([url]) => url), ['/api/v7/rows/delete'], 'chưa trả lời thì không ghi giá hay ngày');
   }));

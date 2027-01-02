@@ -5088,7 +5088,7 @@ const SoKhachV7LoiGui = (() => {
     throw Error(`Ô lạ: ${col}.`);
   }
 
-  // ---- Lệnh không phải một số gõ vào một ô (mục 11): không thành ý định của lõi, bật hay tắt ?nhap-loi=1 đều như nhau. Tên lệnh chỉ viết ở
+  // ---- Lệnh không phải một số gõ vào một ô (mục 11): không thành ý định của lõi. Tên lệnh chỉ viết ở
   // đây; mỗi cửa trả [tên lệnh, thân] để nơi gọi gửi qua đúng đường nó đang dùng (hàng đợi, khóa gửi lại và câu báo không đổi). Việc của một ô
   // hay một khoản thì ném lỗi: đó là số gõ vào ô, đi đường khác. ----
   const can = (ok, why) => { if (!ok) throw Error(why); };
@@ -5165,7 +5165,7 @@ const SoKhachV7LoiGui = (() => {
   // ---- câu "Chưa lưu …" (HANG-DOI-GIU-SO-01 (1), (5)) ----
   const TU_BO = ['REPLACED', 'DECLINED', 'GONE'];   // người dùng tự bỏ, hay đã báo bằng câu khác (cột vừa bỏ): không phải số chưa lưu
   const GONE_ROW = ['TRIP_NOT_FOUND', 'LEGACY_NOT_FOUND'];
-  // Một lệnh của lõi dưới dạng api hiểu: đường, ô và tên ô như câu của đường cũ. Lấy lúc lệnh còn trong hàng đợi, khi dòng chưa mất khỏi sổ.
+  // Một lệnh của lõi dưới dạng api hiểu: đường, ô và tên ô như câu của lệnh không qua lõi. Lấy lúc lệnh còn trong hàng đợi, khi dòng chưa mất khỏi sổ.
   function moTa(c, data, tenLoai = type => `Loại #${type}`) {
     const [kind, code] = c.addr.row.split(':'), { col } = c.addr, trip = kind === 'trip', row = rowOf(data, { kind, id: code });
     const what = (trip ? row?.container : row?.current?.container) || 'phí lẻ', dong = `${trip ? 'chuyến' : 'dòng'} ${what}`;
@@ -5453,7 +5453,7 @@ const SoKhachV7LoiGui = (() => {
         const saw = chup && { ...(vnd === undefined ? { state: 'missing' } : { state: 'value', vnd }), month: chup.month, ...(chup.counted === undefined ? {} : { counted: chup.counted }) };
         return giao(on => on.add(row, type, value, { note: note || undefined, saw }));
       },
-      // Lõi chỉ biết khoản khi bản sổ đưa vào nó có ô `line:`; không có thì khung đi đường cũ.
+      // Lõi chỉ biết khoản khi bản sổ đưa vào nó có ô `line:`; không có thì khung gửi bằng hàng việc của khung.
       coKhoan: (row, lineId) => core.s.so.cells.has(`${row}|line:${lineId}`),
       // Sửa hay xóa một khoản không chọn ô nào: con trỏ, số đang gõ và số ở khay của người dùng ở nguyên (on.line).
       suaKhoan: (row, lineId, value, note) => giao(on => on.line(oKhoan(row, lineId), value, { note })),
