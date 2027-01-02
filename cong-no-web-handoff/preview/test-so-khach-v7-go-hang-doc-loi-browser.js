@@ -59,6 +59,30 @@ async function enterKhoanHong(page) {
   assert.equal(await amount(page).inputValue(), '30x');
 }
 
+const HUA = 'Chưa lưu số vừa gõ. Enter để lưu, Esc để bỏ.';
+const BAM_LAI = 'Chưa lưu số vừa gõ. Bấm vào ô đó rồi Enter để lưu, Esc để bỏ.';
+const cau = page => page.locator('.fee-drawer .fee-error[role="alert"]').innerText();
+const KET = {
+  'Enter': async page => { await page.keyboard.type('4110'); await page.keyboard.press('Enter'); },
+  'Tab': async page => { await page.keyboard.type('4110'); await page.keyboard.press('Tab'); },
+  'dán': page => amount(page).evaluate(node => {
+    const data = new DataTransfer();
+    data.setData('text/plain', '4.110');
+    node.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  }),
+};
+for (const [ten, ket] of Object.entries(KET)) {
+  test(`khoản không đọc được đã Enter, bị chặn rồi đưa số vào khay bằng ${ten}: câu ở khung không còn hứa Enter lưu ngay`, async () => withPage(async ({ page, world }) => {
+    await enterKhoanHong(page);
+    await bamRa(page);
+    assert.equal(await cau(page), HUA);
+    await ket(page);
+    await page.keyboard.press('Enter');   // đã có số vào khay: Enter này không làm gì
+    await settled(page);
+    assert.deepEqual([await cau(page), await khay(page), await amount(page).inputValue(), adds(world)], [BAM_LAI, ['4.110'], '30x', []]);
+  }));
+}
+
 test('bị chặn rồi mới tới phím của bộ gõ đang ghép: một lần bấm một chữ số', async () => withPage(async ({ page }) => {
   await enterKhoanHong(page);
   await bamRa(page);
