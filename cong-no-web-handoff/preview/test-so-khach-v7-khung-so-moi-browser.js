@@ -370,6 +370,42 @@ test('chưa bị chặn thì bộ gõ ghép chữ vào ô Số tiền như thư�
   assert.deepEqual([await amount(page).inputValue(), await tray(page)], ['309000', '']);
 }));
 
+// Sau Enter đầu, lượt gõ theo hàng (so-khach-v7-go-hang.js) tự đưa chữ số vào lõi, không qua khung: cú bấm bị chặn vẫn phải kết số đang gõ.
+const AGAIN = {
+  'đúng ô vừa bấm': page => price(page, 11).click(),
+  'một ô không gõ được (số container)': page => page.locator('tr[data-row="trip-11"]').getByText('DEMU0000011').click(),
+  'một nút của trang': page => page.locator('tr[data-row="trip-11"] .row-more').click(),
+  'chỗ trống': page => page.mouse.click(3, 3),
+  'không bấm mà Shift+Tab': page => page.keyboard.press('Shift+Tab'),
+};
+for (const [name, act] of Object.entries(AGAIN)) {
+  test(`đang gõ số thứ hai thì bị chặn lần nữa ở ${name}: ba số đứng riêng trong khay`, async () => withPage(async ({ page, world }) => {
+    await unsavedInFrame(page);
+    await refusedClick(page);
+    await page.keyboard.type('41060000');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('41070000');
+    await act(page);
+    await page.keyboard.type('41090000');
+    await page.keyboard.press('Enter');
+    await settled(page);
+    await inTray(page, '41.060.000', '41.070.000', '41.090.000');
+    assert.deepEqual([feePosts(world), await amount(page).inputValue()], [[], '309000']);
+  }));
+}
+
+test('số gõ mù sau khoản không đọc được, rồi mới bấm ra ngoài lần đầu: hai số đứng riêng', async () => withPage(async ({ page, world }) => {
+  await unsavedInFrame(page, '30x');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('4110');
+  await price(page, 11).click();
+  await page.keyboard.type('4120');
+  await page.keyboard.press('Enter');
+  await settled(page);
+  await inTray(page, '4.110', '4.120');
+  assert.deepEqual([feePosts(world), await amount(page).inputValue()], [[], '30x']);
+}));
+
 // Đã có số vào khay thì Enter không còn lưu số trong khung, nên câu ở khung không hứa điều đó; trước đó giữ nguyên câu đã chốt.
 const HUA = 'Chưa lưu số vừa gõ. Enter để lưu, Esc để bỏ.';
 const BAM_LAI = 'Chưa lưu số vừa gõ. Bấm vào ô đó rồi Enter để lưu, Esc để bỏ.';
