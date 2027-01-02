@@ -3620,10 +3620,15 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DsKhach;
     };
     // refused: ô bị máy chủ từ chối, kèm lý do (null: không có); dropped: các ô bị bỏ theo.
     // Ô đã có số bấm sau trong danh sách thì số bấm trước, dù bị từ chối hay bị bỏ, không thay nó. Mục không có `at` (lostCell) là số vừa gõ: mới nhất.
+    // Hai số của một ô bị trả cùng lượt thì còn số bấm sau; nó chỉ bị bỏ theo (why null) thì mang lý do của số bị từ chối.
     const notSaved = (refused, dropped, why) => {
-      const fresh = [...refused ? [[refused, why]] : [], ...dropped.map(item => [item, null])]
-        .map(([item, reason]) => ({ cell: cellOf(item), name: nameOf(item), why: reason, at: item.at ?? ++acts, lenh: item.lenh }))
-        .filter(item => !unsaved.some(old => old.cell === item.cell && old.at > item.at));
+      const moi = new Map();
+      for (const [item, reason] of [...refused ? [[refused, why]] : [], ...dropped.map(item => [item, null])]) {
+        const sau = { cell: cellOf(item), name: nameOf(item), why: reason, at: item.at ?? ++acts, lenh: item.lenh }, truoc = moi.get(sau.cell);
+        const [giu, bo] = truoc && truoc.at > sau.at ? [truoc, sau] : [sau, truoc];
+        moi.set(giu.cell, { ...giu, why: giu.why ?? bo?.why ?? null });
+      }
+      const fresh = [...moi.values()].filter(item => !unsaved.some(old => old.cell === item.cell && old.at > item.at));
       unsaved = [...unsaved.filter(old => !fresh.some(item => item.cell === old.cell)), ...fresh];
     };
     // Lệnh chờ ở cửa (whenReady) tới lượt thì bị trả lại. Trong lúc nó chờ mà người dùng đã gõ lại đúng ô đó thì số gõ sau mới là số cần nhớ,
@@ -5264,7 +5269,7 @@ const SoKhachV7LoiGui = (() => {
       }
       if (traLoi.length) api.loi.answered(traLoi);
       if (!hong.length && !bo.length) return;
-      // Một câu trả lời đưa tới nhiều nhất một số bị từ chối; các số bị bỏ theo vào cùng lượt để hai số của một ô không thế chỗ nhau.
+      // Một câu trả lời đưa tới nhiều nhất một số bị từ chối; các số bị bỏ theo vào cùng lượt, nên ô có cả hai chỉ còn tên số bấm sau.
       const [first = bo[0], ...rest] = hong, dropped = hong.length ? bo : bo.slice(1);
       const why = GONE_ROW.includes(first.code) ? 'dòng này không còn trong sổ.' : ['CELL_CHANGED', 'ROW_MOVED'].includes(first.code) ? undefined
         : first.code === 'CELL_STOPPED' ? null : messages.get(first.lenh) || 'chưa lưu được.';

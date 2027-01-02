@@ -643,7 +643,9 @@ test('hai ô chờ của cùng một chuyến, một ô gõ trước và một �
   const { results, sent, posts, said } = await rereadThenRetry(BLOCKS['điều chỉnh cả tháng'], [staleAnswer, ok(3)],
     { then: api => [typePlain(api, 2, '10'), cell(api, 2, 'B'), cell(api, 1, 'A')] });
   assert.deepEqual([results, sent.length, posts[2].value], [['dropped', 'dropped', 'dropped', 'saved'], 1, 'A']);
-  assert.match(said, /Chưa lưu giá 2 \(9 đ\): Sổ vừa thay đổi.* Chưa lưu giá 2 \(10 đ\), ô carrier 2: nhập lại các ô đó\.$/);
+  // Giá chuyến 2 gõ hai lần: câu giữ số gõ sau (HANG-DOI-GIU-SO-01), ô carrier là ô khác nên vẫn có tên.
+  assert.match(said, /Chưa lưu giá 2 \(10 đ\): Sổ vừa thay đổi.* Chưa lưu ô carrier 2: nhập lại ô đó\.$/);
+  assert.doesNotMatch(said, /\(9 đ\)/);
 });
 
 // Mọi lệnh phải chờ hàng đợi ghi nền: bấm lúc ô trước còn đang gửi.

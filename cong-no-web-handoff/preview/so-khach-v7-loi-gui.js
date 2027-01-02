@@ -221,7 +221,7 @@ const SoKhachV7LoiGui = (() => {
       }
       if (traLoi.length) api.loi.answered(traLoi);
       if (!hong.length && !bo.length) return;
-      // Một câu trả lời đưa tới nhiều nhất một số bị từ chối; các số bị bỏ theo vào cùng lượt để hai số của một ô không thế chỗ nhau.
+      // Một câu trả lời đưa tới nhiều nhất một số bị từ chối; các số bị bỏ theo vào cùng lượt, nên ô có cả hai chỉ còn tên số bấm sau.
       const [first = bo[0], ...rest] = hong, dropped = hong.length ? bo : bo.slice(1);
       const why = GONE_ROW.includes(first.code) ? 'dòng này không còn trong sổ.' : ['CELL_CHANGED', 'ROW_MOVED'].includes(first.code) ? undefined
         : first.code === 'CELL_STOPPED' ? null : messages.get(first.lenh) || 'chưa lưu được.';
