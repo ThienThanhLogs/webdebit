@@ -189,6 +189,12 @@ test("mỗi lỗi cài của LOI_CAI, cài vào lõi thật, đều bị oracle 
   assert.deepEqual(lot, [], "lỗi cài lọt lưới");
 });
 
+// Chuỗi giám khảo từng bắt được khi chạy 200.000: giữ lại để lỗi đó không quay lại mà bộ 4.000 chuỗi không thấy.
+test("lõi thật: các chuỗi từng đỏ ở lượt 200.000 vẫn đi đúng", () => {
+  const HAT = [365160];   // qua ô Khác thì chỗ để về giữ thứ tự trên giấy của nó
+  for (const secondMove of ["hold", "replace"]) for (const hat of HAT) assert.doesNotThrow(() => chay(hat, noi(lib, { ...HOP_ORACLE, secondMove })), `${secondMove} ${hat}`);
+});
+
 // Bắt đúng lý do trong tên: đúng bất biến của oracle, và đúng ca hai máy đỏ vì một phép so (không phải vì mã cài hỏng cú pháp hay kiểu).
 const DUNG_LY_DO = {
   "tu-ghi-de": ["GHI-LAI", "ô xung đột đứng lại"],

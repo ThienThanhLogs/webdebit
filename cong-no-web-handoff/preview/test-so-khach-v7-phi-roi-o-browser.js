@@ -1010,6 +1010,43 @@ test('chép ô đang chờ ra số của sổ; Debit note nói còn phí chưa g
   assert.match(await page.locator('.debit-dialog .dn4-foot strong').innerText(), /1 phí chưa ghi/);
 }, world => { differsFive(world); world.feeColumns = [1, 2, 3, 4]; world.debitConfig = { ...require('./debit-note-config-thu.js'), template: 'v4' }; }));
 
+// ---- Chỗ để về (NHAP-LIEU-01): ô Khác và lượt ghé số chờ không làm chỗ đang chép dở quên thứ tự trên giấy hay cột của nó. ----
+const otherCell = (page, row) => page.locator(`td.fee-other[data-fee-target="${row}"]`);
+const priceSets = world => sent(world).filter(([path]) => path === 'trips/price').map(([, id, value]) => [id, value]);
+const agree = page => question(page).getByRole('button', { name: 'Đồng ý' }).click();
+const passOther = async page => { await otherCell(page, 'trip:11').click(); await page.keyboard.press('Escape'); };
+// Đồng nghiệp thêm một chuyến ngày `event_date`, trang được báo rồi đọc lại.
+const colleagueAdds = async (page, world, event_date) => {
+  const { reads } = world;
+  world.trips.push({ ...world.trips[1], id: 16, container: 'DEMU1234516', event_date });
+  world.version += 1;
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('v7:books-changed', { detail: { customers: null } })));
+  for (const end = Date.now() + 5000; world.reads === reads && Date.now() < end;) await page.waitForTimeout(50);
+  await settled(page);
+  await page.locator('tr[data-row="trip-16"]').waitFor();
+};
+const typePrice = async (page, amount) => { await page.keyboard.type(amount); await page.keyboard.press('Enter'); };
+
+test('chuyến mới chen dưới chỗ đang chép, rồi qua ô Khác mới trả lời phí đang chờ: gõ tiếp tới chuyến chen thì dừng, không giá nào vào chuyến đó', async () => withPage(async ({ page, world }) => {
+  const cell = old22(page), typed = [[12, '41010000'], [13, '41020000'], [14, '41030000']];
+  await type(page, cell, '1000000');
+  await rowPrice(page, 12).click();
+  for (const [, amount] of typed) await typePrice(page, amount);   // gõ liền ba giá: chỗ đang chép chỉ còn một, ở chuyến 15
+  await settled(page);
+  await colleagueAdds(page, world, '2026-09-20');   // dưới chuyến 15, đoạn chưa gõ
+  await passOther(page);
+  await page.keyboard.press('ArrowDown');
+  await cell.click();
+  await agree(page);
+  await settled(page);
+  assert.equal(await standing(page), 'trip-15 unit_price_vnd');
+  await typePrice(page, '41080000');
+  await typePrice(page, '41090000');
+  await settled(page);
+  assert.deepEqual(priceSets(world), [...typed, [15, '41080000']]);
+  assert.match(await page.locator('.subtotal-note').innerText(), /41\.090\.000/);
+}, differsFive));
+
 test('dòng sổ gốc không lệch và ô Nội địa của dòng lệch: gõ phí rồi rời ô là lưu ngay, không chờ', async () => withPage(async ({ page, world }) => {
   await type(page, fee(page, 'legacy:22', 'domestic'), '800000');
   await away(page);

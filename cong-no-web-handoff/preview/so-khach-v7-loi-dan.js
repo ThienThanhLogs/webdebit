@@ -11,7 +11,7 @@ const SoKhachV7LoiDan = (() => {
       catKhay();
       if (s.draft?.khay) traKhay();
       if (!chot(true)) { s.mo.set(khoa(s.draft.addr), s.draft); s.draft = null; }
-      s.cho = s.ve = s.mocCho = null;
+      s.cho = s.ve = null;
     }
 
     // Dán vào đúng các ô này. after: ô ngay dưới cột vừa dán, null khi ghép theo số container (Move.pasted); du: số còn thừa dưới hàng cuối. Ô null là hàng
