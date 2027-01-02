@@ -417,8 +417,17 @@ for (const [how, close] of Object.entries(closes)) {
     assert.equal(await leaving(page), true, 'còn chữ ở khung thì đóng tab phải hỏi');
     await close(page);
     assert.equal(await page.locator('.fee-drawer').isVisible(), false);
-    assert.match(await page.locator('.live-notice').innerText(), /Chưa lưu "450000" gõ ở khung phụ phí của /);
+    // Đóng bằng × thì số vào danh sách Chưa lưu, còn tới khi lưu được hay bấm bỏ (HANG-DOI-GIU-SO-01 (1)); Esc giữ câu ngắn.
+    const cau = how === 'Esc' ? /Chưa lưu "450000" gõ ở khung phụ phí của / : /Chưa lưu Khác của DEMU1234567 \(450\.000 đ\): nhập lại ô đó\./;
+    assert.match(await page.locator('.live-notice').innerText(), cau);
     assert.deepEqual([await leaving(page), feePosts(world).length], [false, 0]);
+    if (how === 'Esc') return;
+    await priceCell(page, 'legacy-22').focus();
+    await page.keyboard.type('41000000');
+    await page.keyboard.press('Enter');
+    await settled(page);
+    assert.equal(world.legacy.find(row => row.id === 22).current.unit_price_vnd, '41000000');
+    assert.match(await page.locator('body').innerText(), cau, 'lưu được số khác thì câu vẫn còn');
   }));
 }
 test('khung nhiều chuyến còn chữ chưa Enter, đóng: nêu chữ đó và số chuyến', async () => withPage(async ({ page }) => {
@@ -428,7 +437,7 @@ test('khung nhiều chuyến còn chữ chưa Enter, đóng: nêu chữ đó và
   await page.locator('.fee-drawer .fee-add-note').fill('ghi chú thử');
   assert.equal(await leaving(page), true);
   await page.locator('.fee-drawer .fee-close').click();
-  assert.match(await page.locator('.live-notice').innerText(), /Chưa lưu "450000", "ghi chú thử" gõ ở khung phụ phí cho 2 chuyến\./);
+  assert.match(await page.locator('.live-notice').innerText(), /Chưa lưu "ghi chú thử" gõ ở khung phụ phí cho 2 chuyến\. Chưa lưu Khác của DEMU1234567 \(450\.000 đ\), Khác của OLDU0000002 \(450\.000 đ\): nhập lại các ô đó\./);
 }));
 
 test('BO-KHOA-THANG-01: tháng máy thấy khóa vẫn gõ được phụ phí; dòng chưa đơn giá chỉ xem',async () => withPage(async ({ page, world }) => {
