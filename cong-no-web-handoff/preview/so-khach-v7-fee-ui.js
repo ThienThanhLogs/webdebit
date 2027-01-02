@@ -431,8 +431,10 @@
     sender.change(lineJob(line, { note }, `ghi chú "${note}"`), line);
   }
 
+  const boSo = () => api.nhapLoi.boSo([...drawerEl.querySelectorAll('.fee-add-amount,.fee-line-amount')].filter(box.unsaved)   // đóng bằng ×: số tiền vào "Chưa lưu …", chữ khác theo câu ngắn
+    .reverse().map(o => [o, typeOf(o.dataset.line ? lineOf(o.dataset.line)?.fee_type_id : adder('type')?.value)]), (drawer.batch ? selected() : [drawer.target]).map(findTarget).filter(Boolean));
   drawerEl.addEventListener('click', async event => {
-    if (event.target.closest('.fee-close')) { closeDrawer(); return; }
+    if (event.target.closest('.fee-close')) { boSo(); closeDrawer(); return; }
     // Mũi tên ở ô tên mới nằm đúng chỗ mũi tên của danh sách: bấm là về danh sách và mở luôn.
     if (event.target.closest('.fee-add-back')) {
       nameNew(false);

@@ -5492,6 +5492,24 @@ const SoKhachV7LoiGui = (() => {
     // Lệnh sửa khoản bị trả lại vì người khác đã thay khoản đó: id lệnh → { row, line: khoản mới, value, note } (fee-ui lần ra từ Lịch sử).
     const biThay = new Map();
     const cua = {
+      // Khung phụ phí đóng bằng × khi còn số tiền chưa gửi (HANG-DOI-GIU-SO-01 (1)): số vào "Chưa lưu …" theo dòng và loại phí như ô cột phí,
+      // nên còn tới khi bấm × ở câu đó hay ô được gõ lại và lưu. o: [ô nhập, loại phí], ô khoản mới đứng trước; dong: các dòng khung đang nhắm.
+      // Ô của một khoản trùng loại với số đứng trước thì giữ theo khoản đó, để hai số không đè nhau. Ô đã vào danh sách thì xóa chữ; còn lại
+      // (không đọc ra số, chưa có loại) theo câu ngắn lúc đóng.
+      boSo(o, dong) {
+        const daCo = new Set();
+        for (const [nhap, loai] of o) {
+          if (!loai || !dong.length) continue;
+          let so; try { so = String(model().parseFeeInput(nhap.value, phiModel().feeSign(loai))); } catch { continue; }
+          const trung = daCo.has(loai.id) && Number(nhap.dataset.line), typeId = Number(loai.id);
+          daCo.add(loai.id);
+          for (const { payload, what } of dong) {
+            api.loi.lost({ path: `/api/v7/trips/fees/${trung ? 'replace' : 'set'}`, label: `${api.tenLoai(typeId)} của ${what}`,
+              intent: { ...(trung ? { fee_line_id: trung } : { target: payload }), fee_type_id: typeId, amount_vnd: so } }, [], null);
+          }
+          nhap.value = nhap.defaultValue;
+        }
+      },
       // Số người gõ đang thấy ở dòng này, chụp lúc gõ chữ số đầu: tổng từng loại phí, tháng, Thành tiền của dòng sổ gốc.
       chup(row) {
         const so = core.s.so.cells, [kind, code] = row.split(':');
@@ -10951,8 +10969,10 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
     sender.change(lineJob(line, { note }, `ghi chú "${note}"`), line);
   }
 
+  const boSo = () => api.nhapLoi.boSo([...drawerEl.querySelectorAll('.fee-add-amount,.fee-line-amount')].filter(box.unsaved)   // đóng bằng ×: số tiền vào "Chưa lưu …", chữ khác theo câu ngắn
+    .reverse().map(o => [o, typeOf(o.dataset.line ? lineOf(o.dataset.line)?.fee_type_id : adder('type')?.value)]), (drawer.batch ? selected() : [drawer.target]).map(findTarget).filter(Boolean));
   drawerEl.addEventListener('click', async event => {
-    if (event.target.closest('.fee-close')) { closeDrawer(); return; }
+    if (event.target.closest('.fee-close')) { boSo(); closeDrawer(); return; }
     // Mũi tên ở ô tên mới nằm đúng chỗ mũi tên của danh sách: bấm là về danh sách và mở luôn.
     if (event.target.closest('.fee-add-back')) {
       nameNew(false);
