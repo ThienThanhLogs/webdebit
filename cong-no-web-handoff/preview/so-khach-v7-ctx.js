@@ -109,7 +109,6 @@ const SoKhachV7Ctx = (() => {
     editAdjustment: ['edit', 'hàm', 'act', 'mở dòng sửa số/ghi chú của một điều chỉnh cả tháng tại chỗ (SUA-DC-THANG-01)'],
     markOf: ['edit', 'hàm', 'core fee', 'nhận dạng một ô/nút (thẻ, lớp đầu, data-*) để tìm lại sau khi sổ vẽ lại'],
     findMark: ['edit', 'hàm', 'core fee', 'tìm lại ô/nút của markOf trong bảng đang hiện'],
-    writePrice: ['edit', 'hàm', 've', 'không còn ai gọi: chờ edit-ui bỏ đăng ký'],
     showRow: ['undo', 'hàm', 'edit', 'hiện một dòng ("trip-12", "legacy-5") ở tháng của nó rồi cuộn tới'],
     ghostsMoved: ['undo', 'hàm', 'edit', 'dòng vừa sang tháng khác: bỏ dòng mờ không còn đúng, dòng mờ còn lại chỉ sang tháng mới; true khi tháng đó đang có dòng mờ'],
     noteAfterRender: ['note', 'hàm', 'core', 'góc xanh và chữ rê chuột ở các ô có ghi chú, sau khi vẽ (GHI-CHU-CHUYEN-01)'],
@@ -118,12 +117,7 @@ const SoKhachV7Ctx = (() => {
     focusMark: ['edit', 'hàm', 'core', 'ghi ô đang có tiêu điểm trước khi vẽ lại'],
     typedBoxes: ['edit', 'hàm', 'core', 'các ô sửa tại chỗ, ô điều chỉnh cả tháng đang mở mà chữ trong ô khác lúc mở: đóng tab lúc này thì hỏi trước'],
     dateWaits: ['edit', 'hàm', 'core', 'còn ngày gõ thêm đang đợi gửi (so-khach-v7-ngay-cho.js): đóng tab, tải lại hay bấm liên kết lúc này thì hỏi trước'],
-    // Số đang chờ hỏi ở ô và con trỏ của bảng chuyến (GIA-DON-VI-01). Năm tên đầu là null: edit-ui còn đọc trong một dòng void, bỏ cùng dòng đó.
-    keepPrice: ['ve', 'giá trị', 'edit', 'không còn dùng'],
-    priceSaved: ['ve', 'giá trị', 'edit', 'không còn dùng'],
-    typedIn: ['ve', 'giá trị', 'edit', 'không còn dùng'],
-    heldPaste: ['ve', 'giá trị', 'edit', 'không còn dùng'],
-    heldValue: ['ve', 'giá trị', 'edit', 'không còn dùng'],
+    // Số đang chờ hỏi ở ô và con trỏ của bảng chuyến (GIA-DON-VI-01).
     heldClick: ['ve', 'hàm', 'fee', 'cú bấm chuột này vào một ô đang chờ: khung phụ phí không mở theo nó'],
     heldText: ['ve', 'hàm', 'copy', 'số của sổ ở một ô giá hay ô phí có số chưa ghi, chữ số liền; trống khi sổ chưa có'],
     heldPrices: ['ve', 'hàm', 'core debit month', 'mọi giá đang chờ của cả sổ: [{ key, month, value }], chung cho chấm việc, nhãn tạm tính, bề ngang cột và câu nhắc của Debit note'],
@@ -145,9 +139,7 @@ const SoKhachV7Ctx = (() => {
     // Phụ phí chờ trả lời ở ô (PHI-ROI-O-01 sửa đổi 30/12 và 31/12/2026).
     feeClear: ['ve', 'hàm', 'nhap','các khoản đang gộp ở một ô cột phí ("trip:12", "4" hay "domestic"): số khoản, câu hỏi trước khi xóa, seen để so lại; null khi ô trống hay dòng không nhận phụ phí'],
     feeAsk: ['ve', 'hàm', 'nhap','như feeClear, cho một số vừa gõ làm Thành tiền của dòng sổ gốc tính lại: câu hỏi Thành tiền trước → sau'],
-    feeSend: ['fee', 'hàm', 've', 'không còn ai gọi: chờ fee-ui bỏ đăng ký'],
     feeLinesAhead: ['fee', 'hàm', 've', 'các khoản của một dòng, tính cả việc phụ phí đang đợi gửi trước nó'],
-    feeHold: ['ve', 'giá trị', 'fee', 'không còn dùng: fee-ui còn đọc trong một dòng void, bỏ cùng dòng đó'],
     feeWaits: ['ve', 'hàm', 'core debit', 'mọi ô phí đang chờ của cả sổ: [{ row, type, count, amount }], amount null là chờ xóa'],
     tellLostWaits: ['ve', 'hàm', 'core', 'nói ra các ô phí vừa thôi chờ vì sổ đổi, sau khi vẽ xong'],
     feeLost: ['ve', 'hàm', 'nhap', 'số phí lõi đang giữ chờ mà cột vừa bị bỏ: nói ra bằng câu "Chưa lưu …"'],

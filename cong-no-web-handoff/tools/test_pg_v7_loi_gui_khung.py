@@ -29,8 +29,9 @@ def _go_so_moi(so: int) -> list[dict]:
 
 
 def _khoan(ca, hang: str, loai: int) -> list[int]:
+    kieu, _, ma = hang.partition("-")
     ra = ca.pg.value(f"SELECT coalesce(string_agg(amount_vnd::text,',' ORDER BY amount_vnd),'') FROM sokhach.trip_fee_line "
-                     f"WHERE trip_id={hang.partition('-')[2]} AND fee_type_id={loai} AND voided_by_event IS NULL")
+                     f"WHERE {'trip_id' if kieu == 'trip' else 'legacy_row_id'}={ma} AND fee_type_id={loai} AND voided_by_event IS NULL")
     return [int(x) for x in ra.split(",") if x]
 
 
@@ -218,7 +219,95 @@ def khac_hai_khoan_cung_dung(ca) -> list[str]:
     return ca.sai
 
 
+def _chua_ro(ca, so_lenh: int, cho: str) -> None:
+    """Một trả lời đã mất: khung nói chưa rõ, số gõ sau đó đã rời ô nhập thành dòng đợi, và chưa lệnh nào đi thêm."""
+    if len(gui := ca.gui()) != so_lenh:
+        ca.sai.append(f"chưa rõ mà đã gửi {len(gui)} lệnh, phải là {so_lenh}")
+    if not _dem(ca, f'{KHUNG}:has-text("chưa rõ")'):
+        ca.sai.append("khung không nói lệnh vừa gửi chưa rõ đã lưu")
+    if cho and not _dem(ca, f'{KHUNG} tr.fee-sent:has-text("{cho}")'):
+        ca.sai.append(f"số {cho} gõ lúc chưa rõ không được nhận thành dòng đợi")
+
+
+def _thu_lai_khung(ca) -> None:
+    ca.go([{"bam": ".retry-command"}])
+    ca.tay("yen")
+    chu = ca.tay("man")["chu"].lower()
+    ca.sai += [f"bấm Thử lại xong mà màn còn câu {cau!r}" for cau in ("chưa lưu", "chưa rõ") if cau in chu]
+
+
+def khac_mot_chuyen_tich_mat_tra_loi(ca) -> list[str]:
+    """Đỏ khi: tích đúng một chuyến, khoản thêm mất trả lời, số gõ sau bị chặn, mất, hay một trong hai số vào sổ hai lần."""
+    hang, loai = f"trip-{ca.so.chuyen[3]}", ca.so.loai["Khác"]
+    ca.go([{"bam": f'tr[data-row="{hang}"] .row-pick'}, {"bam": ".fee-batch"}])
+    ca.tay("mang", kieu=[{"kieu": "mat-tra-loi"}])
+    ca.go([*_go_khoan(loai, 30_000), {"phim": "Enter"}])
+    ca.tay("cho", chu="Thử lại")
+    ca.go([*_go_khoan(loai, 70_000), {"phim": "Enter"}, {"cho": 500}])
+    _chua_ro(ca, 1, "70.000")
+    _thu_lai_khung(ca)
+    ca.so.dat(hang, loai, 30_000)
+    ca.so.dat(hang, loai, 100_000)
+    if _khoan(ca, hang, loai) != [30_000, 70_000]:
+        ca.sai.append(f"DB: khoản {hang} là {_khoan(ca, hang, loai)}, phải là [30000, 70000]")
+    return ca.xong()
+
+
+def khac_so_goc_khoan_hai_mat_tra_loi(ca) -> list[str]:
+    """Đỏ khi: dòng sổ gốc lệch phép cộng, khoản thứ hai (đợi khoản đầu) mất trả lời mà khung báo chưa lưu, số thứ ba bị chặn, hay số nào vào sổ
+    hai lần."""
+    hang, loai = f"legacy-{ca.so.goc}", ca.so.loai["Khác"]
+    # Thành tiền sổ gốc khác đơn giá + phụ phí: thêm một bản dòng sổ (bảng chỉ thêm, không sửa) với đơn giá thấp hơn 750.000, Thành tiền giữ nguyên
+    # nên nợ đang ghi vẫn đúng. Ghi thẳng bảng, không qua API, thì API còn dùng lại dấu bộ nhớ đọc trong 1 giây (STAMP_REUSE_S): đợi qua nhịp đó.
+    cot = "legacy_row_id,customer_id,debt_month,event_date,container,carrier,shipper,origin,destination,other_fee_vnd,counted_vnd,deleted,created_by_event"
+    ca.pg.sql(f"INSERT INTO sokhach.legacy_trip_rev ({cot},unit_price_vnd) SELECT {cot},unit_price_vnd-750000 FROM sokhach.legacy_trip_rev "
+              f"WHERE legacy_row_id={ca.so.goc} ORDER BY id DESC LIMIT 1")
+    ca.so.hang[hang]["gia"] -= 750_000
+    time.sleep(1.5)
+    ca.mo("A")
+    ca.go(_mo_khung(hang))
+    ca.tay("mang", kieu=[{"kieu": "cham", "ms": 2500}, {"kieu": "mat-tra-loi"}])
+    ca.go([*_go_khoan(loai, 30_000), {"phim": "Enter"}, {"bam": ".fee-confirm .fee-yes"}, *_go_khoan(loai, 70_000), {"phim": "Enter"}])
+    ca.tay("cho", chu="Thử lại")
+    ca.go([*_go_khoan(loai, 50_000), {"phim": "Enter"}, {"cho": 500}])
+    _chua_ro(ca, 2, "50.000")
+    _thu_lai_khung(ca)
+    for tong in (30_000, 100_000, 150_000):
+        ca.so.dat(hang, loai, tong)
+    if _khoan(ca, hang, loai) != [30_000, 50_000, 70_000]:
+        ca.sai.append(f"DB: khoản {hang} là {_khoan(ca, hang, loai)}, phải là [30000, 50000, 70000]")
+    return ca.xong()
+
+
+def khac_doi_loai_mat_tra_loi_roi_ghi_chu(ca) -> list[str]:
+    """Đỏ khi: lệnh đổi loại mất trả lời, ghi chú gõ ngay sau bị chặn hay mất, khoản vào sổ hai lần, hay Lịch sử không đủ đúng hai lần sửa khoản."""
+    hang, loai, neo = f"trip-{ca.so.chuyen[3]}", ca.so.loai["Khác"], ca.so.loai["Neo"]
+    ca.go([*_mo_khung(hang), *_go_khoan(loai, 50_000), {"phim": "Enter"}])
+    ca.tay("yen")
+    ca.ca_so = {"/api/v7/trips/fees/replace"}   # đổi loại và ghi chú sau nó đi luật so cả sổ
+    ca.gui()
+    ca.tay("mang", kieu=[{"kieu": "mat-tra-loi"}])
+    ca.go([{"chon": f"{KHUNG} .fee-line-type", "gia": str(neo)}])
+    ca.tay("cho", chu="Thử lại")
+    ca.go([{"bam": f"{KHUNG} .fee-line-note"}, {"chu": "cho hóa đơn"}, {"phim": "Enter"}, {"cho": 500}])
+    _chua_ro(ca, 1, "")
+    _thu_lai_khung(ca)
+    ca.so.dat(hang, loai, 50_000)
+    ca.so.dat(hang, loai, None)
+    ca.so.dat(hang, neo, 50_000)
+    khoan = ca.pg.value(f"SELECT coalesce(string_agg(fee_type_id||':'||amount_vnd||':'||coalesce(note,''),',' ORDER BY id),'') "
+                        f"FROM sokhach.trip_fee_line WHERE trip_id={ca.so.chuyen[3]} AND voided_by_event IS NULL")
+    if khoan != f"{neo}:50000:cho hóa đơn":
+        ca.sai.append(f"DB: khoản còn hiệu lực là {khoan}, phải là {neo}:50000:cho hóa đơn")
+    so_sua = ca.pg.value(f"SELECT count(*) FROM sokhach.event WHERE customer_id={ca.so.id} AND id>{ca.so.moc} AND kind='replace_trip_fee'")
+    if int(so_sua) != 2:
+        ca.sai.append(f"Lịch sử: {so_sua} lần sửa khoản, phải là 2 (đổi loại, ghi chú)")
+    return ca.xong()
+
+
 CA = {"sua-khoan-ve-truoc-enter": sua_khoan_ve_truoc_enter, "khac-go-khi-dang-luu": khac_go_khi_khoan_truoc_dang_luu, "khac-hai-khoan-cung-dung": khac_hai_khoan_cung_dung}
+CA |= {"khac-mot-chuyen-tich-mat-tra-loi": khac_mot_chuyen_tich_mat_tra_loi, "khac-so-goc-khoan-hai-mat-tra-loi": khac_so_goc_khoan_hai_mat_tra_loi,
+       "khac-doi-loai-mat-tra-loi-roi-ghi-chu": khac_doi_loai_mat_tra_loi_roi_ghi_chu}
 CA |= {f"{ten}-{kieu}": partial(ham, nut=nut) for ten, ham in (("khac-cung-loai", khac_cung_loai), ("khac-sua-khoan", khac_sua_khoan), ("khac-ve-truoc-enter", khac_ve_truoc_enter)) for kieu, nut in (("giu", GIU), ("ghi", GHI))}
 
 if __name__ == "__main__":

@@ -5952,11 +5952,6 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7LoiVe;
   // Đang lọc thì chưa được ẩn hàng này (so-khach-v7-kieu-bang-ui.js).
   const cursorHolds = row => Boolean(ctx.loiGiu?.(shownMonth(), row));
 
-  // so-khach-v7-edit-ui.js còn một dòng void đọc năm tên đầu và còn đăng ký writePrice; so-khach-v7-fee-ui.js còn đọc feeHold và còn đăng ký feeSend.
-  // Hợp đồng ctx đòi mỗi tên có nơi ghi và có người đọc: bỏ hai dòng này cùng các dòng bên đó.
-  void [ctx.writePrice, ctx.feeSend];
-  Object.assign(ctx, { keepPrice: null, priceSaved: null, typedIn: null, heldPaste: null, heldValue: null, feeHold: null });
-
   Object.assign(ctx, { matGia, veChan: drawFoot, loiHang: rows, hoiGia: priceWords, giaPhaiHoi: priceMustAsk, heldPrices, heldText, heldClick, cursorHolds,
     feeClear, feeAsk, feeWaits, tellLostWaits, feeLost, feeChanged });
 };
@@ -6737,7 +6732,6 @@ const SoKhachV7Ctx = (() => {
     editAdjustment: ['edit', 'hàm', 'act', 'mở dòng sửa số/ghi chú của một điều chỉnh cả tháng tại chỗ (SUA-DC-THANG-01)'],
     markOf: ['edit', 'hàm', 'core fee', 'nhận dạng một ô/nút (thẻ, lớp đầu, data-*) để tìm lại sau khi sổ vẽ lại'],
     findMark: ['edit', 'hàm', 'core fee', 'tìm lại ô/nút của markOf trong bảng đang hiện'],
-    writePrice: ['edit', 'hàm', 've', 'không còn ai gọi: chờ edit-ui bỏ đăng ký'],
     showRow: ['undo', 'hàm', 'edit', 'hiện một dòng ("trip-12", "legacy-5") ở tháng của nó rồi cuộn tới'],
     ghostsMoved: ['undo', 'hàm', 'edit', 'dòng vừa sang tháng khác: bỏ dòng mờ không còn đúng, dòng mờ còn lại chỉ sang tháng mới; true khi tháng đó đang có dòng mờ'],
     noteAfterRender: ['note', 'hàm', 'core', 'góc xanh và chữ rê chuột ở các ô có ghi chú, sau khi vẽ (GHI-CHU-CHUYEN-01)'],
@@ -6746,12 +6740,7 @@ const SoKhachV7Ctx = (() => {
     focusMark: ['edit', 'hàm', 'core', 'ghi ô đang có tiêu điểm trước khi vẽ lại'],
     typedBoxes: ['edit', 'hàm', 'core', 'các ô sửa tại chỗ, ô điều chỉnh cả tháng đang mở mà chữ trong ô khác lúc mở: đóng tab lúc này thì hỏi trước'],
     dateWaits: ['edit', 'hàm', 'core', 'còn ngày gõ thêm đang đợi gửi (so-khach-v7-ngay-cho.js): đóng tab, tải lại hay bấm liên kết lúc này thì hỏi trước'],
-    // Số đang chờ hỏi ở ô và con trỏ của bảng chuyến (GIA-DON-VI-01). Năm tên đầu là null: edit-ui còn đọc trong một dòng void, bỏ cùng dòng đó.
-    keepPrice: ['ve', 'giá trị', 'edit', 'không còn dùng'],
-    priceSaved: ['ve', 'giá trị', 'edit', 'không còn dùng'],
-    typedIn: ['ve', 'giá trị', 'edit', 'không còn dùng'],
-    heldPaste: ['ve', 'giá trị', 'edit', 'không còn dùng'],
-    heldValue: ['ve', 'giá trị', 'edit', 'không còn dùng'],
+    // Số đang chờ hỏi ở ô và con trỏ của bảng chuyến (GIA-DON-VI-01).
     heldClick: ['ve', 'hàm', 'fee', 'cú bấm chuột này vào một ô đang chờ: khung phụ phí không mở theo nó'],
     heldText: ['ve', 'hàm', 'copy', 'số của sổ ở một ô giá hay ô phí có số chưa ghi, chữ số liền; trống khi sổ chưa có'],
     heldPrices: ['ve', 'hàm', 'core debit month', 'mọi giá đang chờ của cả sổ: [{ key, month, value }], chung cho chấm việc, nhãn tạm tính, bề ngang cột và câu nhắc của Debit note'],
@@ -6773,9 +6762,7 @@ const SoKhachV7Ctx = (() => {
     // Phụ phí chờ trả lời ở ô (PHI-ROI-O-01 sửa đổi 30/12 và 31/12/2026).
     feeClear: ['ve', 'hàm', 'nhap','các khoản đang gộp ở một ô cột phí ("trip:12", "4" hay "domestic"): số khoản, câu hỏi trước khi xóa, seen để so lại; null khi ô trống hay dòng không nhận phụ phí'],
     feeAsk: ['ve', 'hàm', 'nhap','như feeClear, cho một số vừa gõ làm Thành tiền của dòng sổ gốc tính lại: câu hỏi Thành tiền trước → sau'],
-    feeSend: ['fee', 'hàm', 've', 'không còn ai gọi: chờ fee-ui bỏ đăng ký'],
     feeLinesAhead: ['fee', 'hàm', 've', 'các khoản của một dòng, tính cả việc phụ phí đang đợi gửi trước nó'],
-    feeHold: ['ve', 'giá trị', 'fee', 'không còn dùng: fee-ui còn đọc trong một dòng void, bỏ cùng dòng đó'],
     feeWaits: ['ve', 'hàm', 'core debit', 'mọi ô phí đang chờ của cả sổ: [{ row, type, count, amount }], amount null là chờ xóa'],
     tellLostWaits: ['ve', 'hàm', 'core', 'nói ra các ô phí vừa thôi chờ vì sổ đổi, sau khi vẽ xong'],
     feeLost: ['ve', 'hàm', 'nhap', 'số phí lõi đang giữ chờ mà cột vừa bị bỏ: nói ra bằng câu "Chưa lưu …"'],
@@ -8835,10 +8822,6 @@ window.SoKhachV7NgayCho = (ctx, cell) => {
       try { return api.quick(action, fields, { patch: data => model.patchLedger(data, action, fields), label }); }
       catch (error) { showNotice(error.message); throw error; }
     };
-    // so-khach-v7-gia-cho-ui.js còn gọi tên này ở "Vẫn ghi"; không đường nào tới đó: giá gõ và giá chờ nằm ở lõi (so-khach-v7-loi-dom.js).
-    // File đó cũng còn đăng ký năm hàm của ô giá mà không đường nào gọi, và hợp đồng ctx đòi mỗi trường có người đọc: bỏ dòng void này cùng
-    // 'edit' ở so-khach-v7-ctx.js khi chúng rời file đó.
-    const writePrice = () => { void [ctx.keepPrice, ctx.priceSaved, ctx.typedIn, ctx.heldPaste, ctx.heldValue]; return false; };
     const shownValue = (field, value) => (value === null || value === undefined ? ''
       : field === 'event_date' ? dateText(value) : String(value));
     function savedInPlace(cell, text) {
@@ -9261,7 +9244,7 @@ window.SoKhachV7NgayCho = (ctx, cell) => {
       if (ask.matches('.review-prompt')) closeReview(); else (ask.closest('.pay-asking') ?? ask).remove();
       (back ? root.querySelector(back) : before?.querySelector('button'))?.focus();
     });
-    Object.assign(ctx, { findRow, openInfoEdit, openCell, editAdjustment, markOf, findMark, writePrice, focusMark, focusBack, focusIfFree, typedBoxes, tellUnsaved, dateWaits: dangDoi });
+    Object.assign(ctx, { findRow, openInfoEdit, openCell, editAdjustment, markOf, findMark, focusMark, focusBack, focusIfFree, typedBoxes, tellUnsaved, dateWaits: dangDoi });
 };
 ;
 /* Sổ khách V7 bản live — chuyến vừa đổi ngày sang tháng khác: nút Xem, Hoàn tác ở dòng mờ của tháng cũ.
@@ -10454,7 +10437,8 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
   // Chuyến đang tích để thêm một khoản cho nhiều chuyến: ô tích và thanh việc làm chung của sổ (NUT-XOA-DONG-02,
   // so-khach-v7-row-act-ui.js); ở đây chỉ lấy các chuyến thêm phụ phí được.
   const selected = () => ctx.rowPicks({ fee: true });
-  let drawer = null;                   // { target } | { batch: true, done: khoản đã lưu trong lần mở này }
+  let drawer = null;                   // { target } | { batch: true, done: khoản đã lưu, gui: khoản đã thêm trong lần mở này }
+  let chuaRo = null;                   // việc vừa mất trả lời, chưa có kết quả
   let drawerError = '';                // câu báo về chữ đang gõ; việc đã gửi có câu báo riêng (box.messages)
   let editing = null;                  // khoản đang sửa số trong khung: { id, blank: mở lúc số trước còn đang lưu nên ô trống }
   const goneText = 'Dòng này không còn trong sổ. Chữ vừa gõ chưa được ghi.';
@@ -10607,13 +10591,21 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
   const linesTable = (rows, foot) => `<table class="fee-lines"><colgroup><col><col><col><col></colgroup>${rows ? `<tbody>${rows}</tbody>` : ''}<tfoot>${foot}</tfoot></table>`;
   // Tích đúng một chuyến là khoản của một dòng: đi đường của khung một chuyến (lõi), nên tên khung cũng là chuyến đó.
   const where = () => { const rows = drawer.batch ? selected() : [drawer.target]; return rows.length === 1 ? rows[0] : 'batch'; };
+  // Khung thêm nhiều chuyến đổi số chuyến tích thì where() đổi theo. Khoản còn đợi của chuyến đang tích, và khoản đã thêm từ khung này, vẫn liệt
+  // kê và ghi rõ chuyến của nó. Khoản chưa rõ không lặp ở đây: câu "Chưa rõ … đã lưu chưa" của khung đã nêu.
+  function conDoi() {
+    const noi = new Set([...selected(), ...drawer.gui.map(job => job.where)]);
+    noi.delete(where());
+    return [...noi].flatMap(key => box.adding(key)).filter(job => !job.unsure).map(job => box.sentRow({ ...job,
+      note: [job.targets.map(target => findTarget(target)?.what).filter(Boolean).join(', '), job.note].filter(Boolean).join(' · ') })).join('');
+  }
   function drawerHtml() {
     const error = `${box.messages(where())}<p class="fee-error" role="alert">${escape(drawerError)}</p>`;
     const sent = box.adding(where()).map(job => box.sentRow(job)).join('');
     if (drawer.batch) {
       const targets = selected().map(findTarget).filter(Boolean);
       return `${head(`Thêm phụ phí cho ${targets.length} chuyến<small>${targets.map(info => escape(info.what)).join(', ')}</small>`)}
-        <div class="fee-body">${linesTable(drawer.done.map(job => box.sentRow(job, true)).join('') + sent, addRow(`Thêm cho ${targets.length} chuyến`))}${error}</div>`;
+        <div class="fee-body">${linesTable(drawer.done.map(job => box.sentRow(job, true)).join('') + sent + conDoi(), addRow(`Thêm cho ${targets.length} chuyến`))}${error}</div>`;
     }
     const info = findTarget(drawer.target);
     const frozen = Boolean(info.blocked);
@@ -10676,7 +10668,11 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
     if (drawer?.target) box.order(drawer.target, findTarget(drawer.target).lines);
     if (editing) editing.id = box.now(editing.id);   // khoản đang sửa vừa được thay bằng khoản mới
     if (drawer) cuaAi = drawer.batch ? ` cho ${selected().length} chuyến` : ` của ${findTarget(drawer.target).what}`;
-    else if (dangGo().length) showNotice(`Chưa lưu "${dangGo().join('", "')}" gõ ở khung phụ phí${cuaAi}.`);   // khung sắp đóng
+    else {   // khung sắp đóng: nêu chữ chưa gửi, và khoản còn chưa rõ vì đầu sổ không nêu số của lệnh đó
+      const cau = dangGo().length ? [`Chưa lưu "${dangGo().join('", "')}" gõ ở khung phụ phí${cuaAi}.`] : [];
+      if (!drawerEl.hidden && chuaRo?.unsure) cau.push(cauChuaRo(chuaRo));
+      if (cau.length) showNotice(cau.join(' '));
+    }
     drawerEl.hidden = !drawer;
     const lost = box.redraw(drawer ? `${drawerHtml()}<form id="fee-add-form" hidden></form>` : '', !fresh && Boolean(drawer));
     if (lost.length) showNotice(`Chưa lưu "${lost.join('", "')}": khoản này vừa đổi.`);
@@ -10782,6 +10778,7 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
   // Biết kết quả: chỉ đổi dòng và câu báo. Ô nhập chỉ nhận lại khoản không lưu được khi còn nguyên; đụng số người khác (clash) thì số ở lại câu có hai nút.
   function settled(job, { error, clash }) {
     const open = isOpen(job), batch = job.lo, sameTrips = !batch || box.sameTrips(selected(), job.targets);
+    if (job === chuaRo) chuaRo = null;
     if (drawerError === unsureText) drawerError = '';
     if (error && job.id && job.line && job.change.amount_vnd) timKhoanThay(job).catch(() => { /* không đọc được Lịch sử: câu chưa lưu giữ nguyên */ });
     if (error && !clash && !job.line && open && sameTrips && untouched()) {
@@ -10805,9 +10802,11 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
   let soDongChuaRo = 0;   // số dòng của lệnh vừa mất trả lời
   function unsure(job) {
     soDongChuaRo = job.targets.length;
-    if (!isOpen(job)) showNotice(`Chưa rõ ${job.what}${job.whose} đã lưu chưa. Bấm Thử lại thao tác vừa gửi ở đầu sổ.`);
+    chuaRo = job;
+    if (!isOpen(job)) showNotice(cauChuaRo(job));
     renderDrawer();
   }
+  const cauChuaRo = job => `Chưa rõ ${job.what}${job.whose} đã lưu chưa. Bấm Thử lại thao tác vừa gửi ở đầu sổ.`;
   const unsureText = 'Bấm Thử lại ở khoản chưa rõ trước.';
   // Chỉ lệnh nhiều dòng còn chưa rõ mới chặn việc mới (chữ ở lại trong ô). Khoản chưa rõ của một dòng thì việc sau xếp hàng đợi nó.
   const chanKe = () => box.unsure() && soDongChuaRo > 1;
@@ -10815,7 +10814,9 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
     if (chanKe()) { drawerError = unsureText; renderDrawer(); }
     return chanKe();
   }
-  const whose = () => (drawer.batch ? '' : ` của ${findTarget(drawer.target)?.what}`);
+  // Khoản của ai, để câu nêu vẫn nói được khi khung không còn đó. Khung thêm nhiều chuyến mà tích một: `what` đã nói "cho 1 chuyến", thêm tên chuyến.
+  const whose = (targets = [drawer.target]) => (targets.length > 1 ? ''
+    : drawer.batch ? ` (${findTarget(targets[0])?.what})` : ` của ${findTarget(targets[0])?.what}`);
   const lineJob = (line, change, what) => ({ where: drawer.target, targets: [drawer.target], line: line.id, typeId: Number(line.fee_type_id), change, what, whose: whose() });
   // Người khác vừa sửa đúng khoản đang sửa: máy chủ cho khoản đó mã mới nên chỉ nói "không tìm thấy". Lịch sử ghi khoản nào bị thay bằng khoản ra sao;
   // lần ra khoản mới thì câu chưa lưu có số đang có và hai lựa chọn, như khi đụng số ở một ô (NHAP-LIEU-01 (12)). Khoản bị xóa hẳn thì câu giữ nguyên.
@@ -10955,7 +10956,7 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
     if (mustRetry()) return;
     if (drawer.naming && !(name = newName())) return;
     const targets = drawer.batch ? selected() : [drawer.target];
-    const job = { where: where(), lo: Boolean(drawer.batch), targets, typeId, name, amount, note: adder('note').value.trim(), whose: whose(),
+    const job = { where: where(), lo: Boolean(drawer.batch), targets, typeId, name, amount, note: adder('note').value.trim(), whose: whose(targets),
       what: `${name || ctx.feeTypeName(typeId)} ${model.formatVnd(amount)}${drawer.batch ? ` cho ${targets.length} chuyến` : ''}` };
     const asked = askFirst(job, { add: { typeId, amountVnd: amount } });
     if (asked && !await asked) { adder('amount')?.focus({ preventScroll: true }); adder('amount')?.select(); return; }
@@ -10964,6 +10965,7 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
     for (const field of [adder('amount'), adder('note')]) if (field) field.value = '';
     if (drawer) Object.assign(drawer, { naming: false, typeId: undefined });
     drawerError = '';
+    drawer?.gui?.push(job);
     hang.wait(job); sender.add(job); renderDrawer(); focusDrawer();
   });
 
@@ -10980,17 +10982,14 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
   root.addEventListener('click', event => {
     const other = event.target.closest('td.fee-other');
     if (other) { openDrawer({ target: other.dataset.feeTarget }); return; }
-    if (event.target.closest('.fee-batch')) openDrawer({ batch: true, done: [] });
+    if (event.target.closest('.fee-batch')) openDrawer({ batch: true, done: [], gui: [] });
   });
   root.addEventListener('keydown', event => {
     if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('td.fee[role="button"]')) { event.preventDefault(); event.target.click(); }
   });
 
   // ---- Gắn vào vòng vẽ của sổ ----
-  // so-khach-v7-phi-cho-ui.js còn gọi tên này ở câu trả lời của ô chờ, và còn đăng ký feeHold không ai gọi (hợp đồng ctx đòi mỗi trường có
-  // người đọc): không đường nào tới đó, số chờ hỏi nằm ở lõi (so-khach-v7-loi-dom.js). Gọi tới là lỗi nên ném ra, không bỏ im số.
-  const feeSend = () => { void ctx.feeHold; throw Error('Chưa lưu: ô phụ phí này không còn gửi theo đường này. Tải lại trang rồi gõ lại.'); };
-  Object.assign(ctx, { feeTarget: findTarget, feeSend, feeLinesAhead: box.linesAfter });
+  Object.assign(ctx, { feeTarget: findTarget, feeLinesAhead: box.linesAfter });
   ctx.feeAfterRender = () => {
     if (typeof document.createElement !== 'function') return;   // trang thử không có DOM thật
     renderDrawer();

@@ -284,11 +284,6 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7LoiVe;
   // Đang lọc thì chưa được ẩn hàng này (so-khach-v7-kieu-bang-ui.js).
   const cursorHolds = row => Boolean(ctx.loiGiu?.(shownMonth(), row));
 
-  // so-khach-v7-edit-ui.js còn một dòng void đọc năm tên đầu và còn đăng ký writePrice; so-khach-v7-fee-ui.js còn đọc feeHold và còn đăng ký feeSend.
-  // Hợp đồng ctx đòi mỗi tên có nơi ghi và có người đọc: bỏ hai dòng này cùng các dòng bên đó.
-  void [ctx.writePrice, ctx.feeSend];
-  Object.assign(ctx, { keepPrice: null, priceSaved: null, typedIn: null, heldPaste: null, heldValue: null, feeHold: null });
-
   Object.assign(ctx, { matGia, veChan: drawFoot, loiHang: rows, hoiGia: priceWords, giaPhaiHoi: priceMustAsk, heldPrices, heldText, heldClick, cursorHolds,
     feeClear, feeAsk, feeWaits, tellLostWaits, feeLost, feeChanged });
 };
