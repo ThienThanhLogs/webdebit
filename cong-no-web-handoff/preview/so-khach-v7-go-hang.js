@@ -26,9 +26,10 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
     if (numbers.length) ctx.loiViec(viec => viec.pasteAt([], { du: numbers }));
   }
   // Khung còn mở thì từng phím vào khay như gõ ở ô dừng, số đang gõ dở không bị cắt đôi.
+  const layHet = () => keys.splice(0).map(phim => phim.key);
   function stop() {
     held = null;
-    const list = keys.splice(0);
+    const list = layHet();
     if (conMo()) list.forEach(vaoKhay); else tray(list);
   }
 
@@ -74,10 +75,14 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
     else put(el, key === 'Backspace' ? el.value.slice(0, -1) : el.value + key);
     return true;
   }
+  // Mỗi phím giữ lại mang bản nhìn lúc bấm: gõ lại thì lõi lấy số đã thấy từ đó, sổ vừa đọc lại không làm người gõ "đã thấy" số của người khác.
   function replay() {
     while (keys.length && !held) {
-      const key = keys.shift();
-      if (!press(key)) { keys.unshift(key); tray(keys.splice(0)); }
+      const { key, nhin } = keys.shift();
+      ctx.loiViec(viec => viec.theoBanNhin(nhin));
+      let nhan;
+      try { nhan = press(key); } finally { ctx.loiViec(viec => viec.theoBanNhin(null)); }
+      if (!nhan) tray([key, ...layHet()]);
     }
   }
 
@@ -90,7 +95,7 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
     if (held) {
       if (!/^(.|Backspace|Enter|Tab)$/.test(key) || key === 'Tab' && event.shiftKey) { stop(); return; }
       giu();
-      keys.push(key);
+      keys.push({ key, nhin: ctx.loiViec(viec => viec.banNhin()) });
       return;
     }
     // Enter vừa gửi khoản: từ đây chữ số là của chuyến sau.
@@ -113,9 +118,9 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
     if (!held && !(conMo() && event.target.matches?.('.fee-add-amount'))) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    tray([...keys.splice(0), ...(event.clipboardData?.getData('text/plain') ?? '')]);
+    tray([...layHet(), ...(event.clipboardData?.getData('text/plain') ?? '')]);
   }, true);
-  ctx.leaveChecks?.push(() => keys.some(key => /\d/.test(key)));
+  ctx.leaveChecks?.push(() => keys.some(phim => /\d/.test(phim.key)));
 
   return {
     wait(job) { if (frame.drawer()?.hang) held = job; },
@@ -131,7 +136,7 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
         held = null;
         const at = document.activeElement;
         // Con trỏ đã ở chỗ khác thì không kéo về (NHAP-LIEU-01 mục 9).
-        if (frame.drawer()?.target !== job.where || at !== document.body && !drawerEl.contains(at)) { tray(keys.splice(0)); return; }
+        if (frame.drawer()?.target !== job.where || at !== document.body && !drawerEl.contains(at)) { tray(layHet()); return; }
         daGui = null;
         frame.close(false);
         ctx.redraw();   // sổ vừa đọc lại có thể chưa vẽ vì khung còn mở

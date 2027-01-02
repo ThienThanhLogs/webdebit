@@ -1242,6 +1242,54 @@ for (const [ten, { lam }] of Object.entries(DOI_HANG)) {
   }, bonChuyen));
 }
 
+// Phím giữ lại gõ lại sau khi sổ đã đọc lại: máy chủ vẫn phải so với số trên màn lúc bấm phím, không đè số đồng nghiệp chưa ai thấy.
+// Giữ khoản của chuyến 11 trên đường, gõ liền: giá 12, Tab, phí 12, Enter, giá 13, Enter; đồng nghiệp ghi trong lúc đó.
+const goTruocHaiHang = async (page, world, lam) => {
+  let release, loai;
+  const gate = new Promise(done => { release = done; });
+  await page.route(url => url.pathname.endsWith('/fees/add'), async route => { loai ??= route.request().postDataJSON().fee_type_id; await gate; await route.continue(); });
+  await other(page, 'trip:11').focus();
+  await page.keyboard.type('20000');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('41020000');
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('30000');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('41030000');
+  await page.keyboard.press('Enter');
+  lam(world, loai);
+  release();
+  await settled(page);
+  await page.waitForTimeout(900);
+  await settled(page);
+};
+const sawOf = (world, path) => world.requests.filter(item => item.path.endsWith(path)).map(item => item.body.saw);
+const chu = async locator => (await locator.innerText()).replace(/\s+/g, ' ').trim();
+const thang9 = vnd => ({ month: '2026-09', ...(vnd === null ? { state: 'missing' } : { state: 'value', vnd }) });
+
+test('gõ theo hàng, đồng nghiệp đổi giá chuyến kế lúc phím còn giữ: ô nói xung đột, giá của họ giữ nguyên, hàng sau vẫn lưu một lần', async () => withPage(async ({ page, world }) => {
+  await goTruocHaiHang(page, world, () => { Object.assign(world.trips[1], { unit_price_vnd: '61050000', amount_vnd: '61050000' }); world.version += 1; });
+  assert.deepEqual(sawOf(world, '/trips/price'), [thang9('50000000'), thang9('50000000')]);
+  assert.deepEqual(world.trips.map(trip => trip.unit_price_vnd), ['50000000', '61050000', '41030000', '50000000']);
+  assert.equal(await chu(priceCell(page, 'trip-12')), '41.020.000 chưa lưu · sổ đang có 61.050.000 Ghi số của tôi Giữ số đang có');
+  assert.deepEqual(feeAndPrice(world).map(([loai, , so]) => [loai, so]), [['phí', '20000'], ['giá', '41020000'], ['phí', '30000'], ['giá', '41030000']]);
+}, bonChuyen));
+
+test('gõ theo hàng, đồng nghiệp ghi phí chuyến kế lúc phím còn giữ: phí gõ trước không cộng thêm vào số chưa ai thấy, giá chuyến sau vào khay', async () => withPage(async ({ page, world }) => {
+  await goTruocHaiHang(page, world, (so, loai) => { Object.assign(so.trips[1], { fee_lines: [{ id: 900, fee_type_id: loai, amount_vnd: '99000', note: null }], other_fee_vnd: '99000' }); so.version += 1; });
+  assert.deepEqual(sawOf(world, '/fees/add'), [thang9(null), thang9(null)]);
+  assert.deepEqual(world.trips[1].fee_lines.map(line => line.amount_vnd), ['99000']);
+  assert.deepEqual([world.trips[1].unit_price_vnd, world.trips[2].unit_price_vnd], ['41020000', '50000000']);
+  assert.match(await chu(page.locator('.subtotal-note .odd-extra')), /41\.030\.000/);
+}, bonChuyen));
+
+test('gõ theo hàng, không ai đổi gì lúc phím còn giữ: cả hai hàng lưu như thường', async () => withPage(async ({ page, world }) => {
+  await goTruocHaiHang(page, world, () => {});
+  assert.deepEqual(world.trips.map(trip => [trip.unit_price_vnd, trip.fee_lines.map(line => line.amount_vnd)]),
+    [['50000000', ['20000']], ['41020000', ['30000']], ['41030000', []], ['50000000', []]]);
+  assert.doesNotMatch(await page.locator('body').innerText(), /chưa lưu|Chưa lưu|Chưa vào ô nào/);
+}, bonChuyen));
+
 test('bấm ô cột riêng của dòng không nhận phụ phí thì nói lý do, không mở ô nhập', async () => withPage(async ({ page }) => {
   const show = page.getByRole('button', { name: /cột phí trống/, pressed: false });
   if (await show.count()) await show.first().click();

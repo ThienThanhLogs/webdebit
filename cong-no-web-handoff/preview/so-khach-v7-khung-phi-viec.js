@@ -11,7 +11,8 @@ window.SoKhachV7FeeSend = (drawerEl, ctx, box, drawer) => {
     if (!event.target.matches('.fee-add-amount')) return;
     const target = drawer()?.batch ? null : drawer()?.target;
     if (!event.target.value.trim()) seen = null;
-    else if (target && seen?.row !== target) seen = core().chup(target);
+    // Chữ số của một phím gõ theo hàng đã giữ lại: phần đã thấy là của lúc bấm phím (lõi), không phải bản sổ vừa đọc lại.
+    else if (target && seen?.row !== target) seen = { ...core().chup(target), ...ctx.loiViec(on => on.chupPhi(target)) };
   });
 
   // Loại mang tên này: chưa có thì thêm vào danh mục dùng chung mọi sổ (made), tên chỉ khác dấu, chữ hoa hay khoảng trắng với loại đã có thì
