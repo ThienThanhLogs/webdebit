@@ -18,6 +18,8 @@ const { chayChuoi, ViPham } = require(path.join(BO, "thu-mo-hinh.js"));
 const dotBien = require(path.join(BO, "dot-bien.js"));
 const doiChuyen = require(path.join(BO, "doi-chuyen.js"));
 const haiMay = require(path.join(BO, "hai-may.js"));
+const { chepGiay } = require(path.join(BO, "chep-giay.js"));
+const loiThat = require("./so-khach-v7-loi-nhap.js");
 
 test("mô hình lõi: 4.000 chuỗi ngẫu nhiên, không bất biến nào bị phạm", () => {
   let ghi = 0;
@@ -28,7 +30,7 @@ test("mô hình lõi: 4.000 chuỗi ngẫu nhiên, không bất biến nào bị
 test("mô hình lõi: mỗi lỗi cài sẵn đều bị bắt", () => {
   for (const sai of LOI_CAI) {
     let bat = null;
-    for (let hat = 1; hat <= 300 && !bat; hat += 1) {
+    for (let hat = 1; hat <= 1500 && !bat; hat += 1) {
       try { chayChuoi(hat, sai); } catch (loi) { if (!(loi instanceof ViPham)) throw loi; bat = loi; }
     }
     assert.ok(bat, `lỗi cài "${sai}" lọt lưới`);
@@ -236,25 +238,71 @@ test("hai máy: mỗi lỗi trái quyết định (12) bị ít nhất một ca 
   for (const sai of TRAI) assert.ok(Object.values(haiMay.CA).some((chay) => { try { chay((dau) => taoLoi(dau, sai), "gia"); return false; } catch { return true; } }), `lỗi cài "${sai}" lọt lưới`);
 });
 
+// Một người chép một cột số từ giấy rồi quay lại trả lời giá chờ (chep-giay.js). Chạy thẳng trên lõi thật: mô hình chỉ có một phần luật con trỏ.
+const COT_LOI = { gia: "price", phi: "fee:1", khac: "other", them: "other" };
+const noiLoi = (sai = () => {}) => (dau) => {
+  const loi = loiThat.tao({ ...dau, session: "t", policy: { arrows: "ignore", secondMove: "hold" } }), { on, s } = loi, { snapshot, reply } = on, pump = loi.pump;
+  loi.pump = () => { const m = pump(); return m && { id: m.id, addr: { row: String(m.cell.row.id), col: m.cell.col }, saw: m.saw?.state === "value" ? m.saw.vnd ?? m.saw.text : null, value: m.value }; };
+  on.snapshot = (v, cells, order, thang) => snapshot(v, cells, order, { thang });
+  on.reply = (id, r) => reply(id, r.code === "ROW_GONE" ? { ...r, code: "TRIP_NOT_FOUND" } : r);
+  // Luật con trỏ sai cài ở ngoài lõi: trả lời xong, lõi đã đặt con trỏ, rồi dời nó đi. Không phụ thuộc chữ trong mã nguồn của lõi.
+  const cho = (o) => s.outbox.some((x) => x.state === "ask" && x.addr.row === o.row && x.addr.col === o.col), bam = on.click;
+  let xem = null, ghe = null;
+  on.click = (o) => { if (o && cho(o)) ghe ??= { xem }; else ghe = null; xem = o && !cho(o) && loi.shown(o) !== null ? o : null; bam(o); };
+  for (const phim of ["answer", "esc"]) { const cu = on[phim]; on[phim] = (...a) => { const g = ghe; cu(...a); ghe = null; if (g) sai({ s, bam, cho, xem: g.xem, hienCo: loi.shown }); }; }
+  return loi;
+};
+const chepDo = (sai, so) => { const do_ = new Map(); let ve = 0; for (let hat = 1; hat <= so; hat += 1) try { ve += chepGiay(hat, noiLoi(sai), COT_LOI); } catch (loi) { if (!(loi instanceof ViPham)) throw loi; do_.set(hat, loi.message); } return { do_, ve }; };
+const o = (row, col) => ({ row, col });
+const TRO_SAI = {
+  "về giá chỉ vừa bấm xem": ({ bam, xem, s }) => { if (xem && s.active && s.active.row !== "DUNG") bam(xem); },
+  "trả lời xong luôn dừng": ({ bam }) => bam(null),
+  "ô máy đưa tới coi như tự chọn": ({ bam, s }) => { if (s.active) bam({ ...s.active }); },
+  "xuống giá chờ đầu cột thay vì ngay dưới": ({ bam, cho, s }) => { const a = s.active, dau = a && cho(a) && s.order.find((row) => cho(o(row, a.col))); if (dau && dau !== a.row) bam(o(dau, a.col)); },
+  "về chuyến trống đầu cột": ({ bam, hienCo, s }) => { const a = s.active, dau = a && s.order.find((row) => hienCo(o(row, a.col)) === null); if (dau && dau !== a.row) bam(o(dau, a.col)); },
+  "xuống ngay dưới ô vừa về": ({ bam, s }) => { const a = s.active, ke = a && s.order[s.order.indexOf(a.row) + 1]; if (ke && a.row !== "DUNG") bam(o(ke, a.col)); },
+};
+test("chép giấy: lõi thật không đưa số nào vào nhầm chuyến, và về đúng ô khi bảng chỉ nói một ô", () => {
+  const { do_, ve } = chepDo(undefined, 4000);
+  assert.equal(do_.size, 0, `${do_.size} lượt đỏ, lượt đầu: hạt ${[...do_][0]?.join(": ")}`);
+  assert.ok(ve > 3000, `chỉ ${ve} lần phải về đúng một ô: bộ sinh không còn dựng cảnh đó`);
+});
+test("chép giấy: lõi gửi số đã thấy từ lần đầu ở ô đó thì bị bắt", () => {
+  const cu = (dau) => { const loi = noiLoi()(dau), pump = loi.pump, thay = new Map(); loi.pump = () => { const m = pump(); if (!m) return m; const k = `${m.addr.row}|${m.addr.col}`; if (!thay.has(k)) thay.set(k, m.saw); return { ...m, saw: thay.get(k) }; }; return loi; };
+  let do_ = 0;
+  for (let hat = 1; hat <= 1000; hat += 1) try { chepGiay(hat, cu, COT_LOI); } catch (loi) { if (!(loi instanceof ViPham)) throw loi; assert.match(loi.message, /^I5: /); do_ += 1; }
+  assert.ok(do_ >= 10, `chỉ ${do_} lượt đỏ vì số đã thấy cũ`);
+});
+test("chép giấy: bắt được từng luật con trỏ sai", () => {
+  const nen = chepDo(undefined, 3000).do_;
+  for (const [ten, sai] of Object.entries(TRO_SAI)) {
+    const moi = [...chepDo(sai, 3000).do_.keys()].filter((hat) => !nen.has(hat)).length;
+    assert.ok(moi >= 10, `"${ten}": chỉ ${moi} lượt đỏ vì luật này`);
+  }
+});
+
 test("tờ giấy và bộ sinh không nạp mã nào của web", () => {
   for (const file of ["to-giay.js", "chuoi.js", "mo-hinh.js", "doi-chuyen.js"]) assert.doesNotMatch(fs.readFileSync(path.join(BO, file), "utf8"), /\brequire\s*\(|\bimport\b/, file);
   assert.doesNotMatch(fs.readFileSync(path.join(BO, "thu-mo-hinh.js"), "utf8"), /require\((?!"\.\/(mo-hinh|chuoi)\.js"\))/);
+  assert.doesNotMatch(fs.readFileSync(path.join(BO, "chep-giay.js"), "utf8"), /require\((?!"\.\/(thu-mo-hinh|chuoi)\.js"\))/);
 });
 
 // Mỗi loại lỗi một tình huống nhỏ viết tay, kèm tình huống sát bên mà đúng: tờ giấy phải đỏ ở cái đầu, im ở cái sau.
 const A = "11:gia", B = "12:gia";
-function ket({ lam, so, man = so, cau = [], daNoi = cau, mo = [], ten, cho = {}, congDon = false }) {
+function ket({ lam, so, man = so, cau = [], daNoi = cau, mo = [], ten, cho = {}, congDon = false, tuChoi = {}, choXoa = [], chuaVe = null }) {
   const g = toGiay();
   lam(g);
   g.nghe([daNoi].flat());
-  g.xet({ so: (o) => so[o] ?? [], man: Object.entries(man).map(([o, hien]) => [o, { hien, cho: false, ...cho }]), cau: [cau].flat(), dangMo: mo, ten, congDon: () => congDon });
+  g.xet({ so: (o) => so[o] ?? [], man: Object.entries(man).map(([o, hien]) => [o, { hien, cho: false, ...cho }]), cau: [cau].flat(), dangMo: mo, ten, congDon: () => congDon, tuChoi: (o) => tuChoi[o], choXoa: (o) => choXoa.includes(o), chuaVe: chuaVe && { o: (o) => chuaVe.includes(o) } });
   return [...new Set(g.loi.map((x) => x.loai))].sort();
 }
+const BI_DE = (g) => { g.dinhGo(A, "41010000", ["1000"]); g.nguoiKhacGhi(A, "61000000"); };   // gõ, đồng nghiệp ghi trước, sổ từ chối
 const goVao = (o, so, vao = o, truoc = ["1000"]) => (g) => { g.dinhGo(o, so, ["1000"]); g.trangGhi(vao, truoc, [so]); };
 const goDe = (g, o, truoc, sau) => { g.dinhGo(o, truoc, ["1000"]); g.goDe(o, truoc); g.dinhGo(o, sau, ["1000"]); };
 const XE = (o) => `XE-${o.split(":")[0]}`, RA_NGAY = "11:ngay";
 const daXoa = (...o) => (g) => { for (const x of o) g.dinhXoa(x, []); g.dinhGo(A, "41010000"); };
 const doiRoiHoanTac = (g, moi) => { g.dinhGo(RA_NGAY, moi, [], { nut: true }); g.trangGhi(RA_NGAY, ["2026-09-20"], [moi]); g.dinhGo(RA_NGAY, "2026-09-20", [], { nut: true }); g.trangGhi(RA_NGAY, [moi], ["2026-09-20"]); };
+const CHUA_LUU_A = "Chưa lưu Đơn giá chuyến XE-11 (41.010.000 đ): sổ vừa đổi.";
 const TU_CHOI = "Sổ vừa thay đổi. Kiểm tra dữ liệu mới rồi thực hiện lại.", NGAY_MOI = { [RA_NGAY]: ["2026-08-20"] };
 const hoanTacHong = (truoc = () => {}) => (g) => { g.dinhGo(RA_NGAY, "2026-08-20", [], { nut: true }); g.trangGhi(RA_NGAY, ["2026-09-20"], ["2026-08-20"]); truoc(g); g.dinhGo(RA_NGAY, "2026-09-20", [], { nut: true }); };
 const GIAY = [
@@ -288,6 +336,16 @@ const GIAY = [
   ["gõ đè rồi Esc, số bị đè vẫn vào sổ", ["GHI-SO-BO"], { lam: (g) => { goDe(g, A, "41010000", "41020000"); g.tuBo(A, "41020000"); g.trangGhi(A, ["1000"], ["41010000"]); }, so: { [A]: ["41010000"] } }],
   ["ô Khác: gõ đè rồi Enter thì chỉ số sau là một khoản", [], { lam: (g) => { goDe(g, A, "410000", "420000"); g.trangGhi(A, [], ["420000"]); }, so: { [A]: ["420000"] }, congDon: true }],
   ["ô Khác: số bị gõ đè thành thêm một khoản", ["GHI-SO-BO"], { lam: (g) => { goDe(g, A, "410000", "420000"); g.trangGhi(A, [], ["410000"]); g.trangGhi(A, ["410000"], ["410000", "420000"]); }, so: { [A]: ["410000", "420000"] }, congDon: true }],
+  ["ô Khác: câu chưa lưu hết từ lúc khoản sau còn chưa vào sổ", ["BAO-ROI-MAT"], { lam: (g) => { g.dinhGo("11:phi", "410000"); g.nghe(["Chưa lưu Khác (410.000 đ): nhập lại ô đó."]); g.dinhGo("11:phi", "420000"); g.nghe([]); g.trangGhi("11:phi", [], ["420000"]); }, so: { "11:phi": ["420000"] }, congDon: true }],
+  ["đang mở một ô, ô ở dòng khác hiện sai", ["MAN-KHAC-SO"], { lam: goVao(A, "41010000"), so: { [A]: ["41010000"], [B]: ["2000"] }, man: { [A]: ["41010000"], [B]: ["9000"] }, chuaVe: ["12:phi"] }],
+  ["đang mở một ô, giá vừa ghi ở dòng khác còn hiện số cũ của nó", [], { lam: goVao(A, "41010000"), so: { [A]: ["41010000"] }, man: { [A]: ["1000"] }, chuaVe: [B] }],
+  ["đang mở một ô, giá vừa ghi ở dòng khác hiện số sổ chưa từng có", ["MAN-KHAC-SO"], { lam: goVao(A, "41010000"), so: { [A]: ["41010000"] }, man: { [A]: ["9000"] }, chuaVe: [B] }],
+  ["đang mở một ô, giá bị từ chối còn nằm ở dòng cũ mà màn có nêu chưa lưu", [], { lam: (g) => g.dinhGo(A, "41010000", ["1000"]), so: { [A]: ["1000"] }, man: { [A]: ["41010000"] }, cau: "Chưa lưu Đơn giá chuyến XE-11 (41.010.000 đ): sổ vừa đổi.", ten: XE, chuaVe: [B] }],
+  ["đang mở một ô, giá bị từ chối còn nằm ở dòng cũ mà màn không nói", ["MAN-KHAC-SO", "MAT-IM"], { lam: (g) => g.dinhGo(A, "41010000", ["1000"]), so: { [A]: ["1000"] }, man: { [A]: ["41010000"] }, chuaVe: [B] }],
+  ["đang mở một ô, người khác vừa sửa dòng khác mà trang chưa vẽ", [], { lam: (g) => g.nguoiKhacGhi(B, "61000000"), so: { [B]: ["61000000"] }, man: { [B]: ["2000"] }, chuaVe: [A] }],
+  ["đang mở một ô, chính ô đó chưa vẽ lại", [], { lam: goVao(A, "41010000"), so: { [A]: ["41010000"] }, man: { [A]: ["1000"] }, chuaVe: [A] }],
+  ["ô Khác: số đã nêu chưa lưu, rồi ghi khoản khác ở đúng ô đó thì câu được hết", [], { lam: (g) => { g.dinhGo(A, "410000"); g.nghe(["Chưa lưu Khác (410.000 đ): nhập lại ô đó."]); g.dinhGo(A, "420000"); g.trangGhi(A, [], ["420000"]); g.nghe([]); }, so: { [A]: ["420000"] }, congDon: true }],
+  ["ô Khác: số đã nêu chưa lưu mà câu tự mất, chưa ghi gì sau đó", ["BAO-ROI-MAT"], { lam: (g) => { g.dinhGo(A, "410000"); g.nghe(["Chưa lưu Khác (410.000 đ): nhập lại ô đó."]); g.nghe([]); }, so: { [A]: [] }, congDon: true }],
   ["ô Khác: hai lần gõ riêng thì cả hai phải có mặt", ["MAT-IM"], { lam: (g) => { g.dinhGo(A, "410000"); g.dinhGo(A, "420000"); g.trangGhi(A, [], ["420000"]); }, so: { [A]: ["420000"] }, congDon: true }],
   ["số trong sổ mất, không ai bảo xóa", ["XOA-LA"], { lam: (g) => g.trangGhi(A, ["1000"], []), so: { [A]: [] } }],
   ["người dùng bảo xóa thì được", [], { lam: (g) => { g.dinhXoa(A); g.trangGhi(A, ["1000"], []); }, so: { [A]: [] } }],
@@ -300,6 +358,19 @@ const GIAY = [
   ["thấy số người khác, gõ dở rồi Esc, sau đó mới xóa", [], { lam: (g) => { g.nguoiKhacGhi(A, "61000000"); g.dinhGo(A, "301000", ["61000000"]); g.tuBo(A, "301000"); g.dinhXoa(A, []); g.trangGhi(A, ["61000000"], []); }, so: { [A]: [] } }],
   ["số gõ trước nằm lại", ["SO-CU-DE-MOI"], { lam: (g) => { goVao(A, "41010000")(g); g.dinhGo(A, "41020000"); }, so: { [A]: ["41010000"] } }],
   ["đã lưu mà màn nói chưa", ["BAO-SAI"], { lam: goVao(A, "41010000"), so: { [A]: ["41010000"] }, cau: "Chưa lưu 41.010.000" }],
+  // NHAP-LIEU-01 (12): ô đụng độ giữ số của mình kèm "chưa lưu" ngay tại ô đó.
+  ["ô đụng độ hiện số của mình kèm chưa lưu", [], { lam: BI_DE, so: { [A]: ["61000000"] }, tuChoi: { [A]: "41010000" }, man: { [A]: ["61000000"] } }],
+  ["ô đụng độ giữ nhầm số khác", ["MAT-IM"], { lam: BI_DE, so: { [A]: ["61000000"] }, tuChoi: { [A]: "41020000" } }],
+  ["số của mình nằm chưa lưu ở ô khác", ["MAT-IM"], { lam: BI_DE, so: { [A]: ["61000000"] }, tuChoi: { [B]: "41010000" } }],
+  ["ô đụng độ nói sai số sổ đang có", ["MAN-KHAC-SO"], { lam: BI_DE, so: { [A]: ["61000000"] }, tuChoi: { [A]: "41010000" }, man: { [A]: ["1000"] } }],
+  // Dấu "xóa?" chỉ đúng khi trước đó đã xóa trắng rồi rời ô. Xóa trắng rồi Enter là đã chốt: phải xóa, không được hỏi rồi thôi.
+  ["xóa trắng rồi rời ô, trang hỏi; xóa lại rồi Enter mà câu hỏi còn đó", [], { lam: (g) => { g.dinhXoa("11:phi", [], ["250000"]); g.dinhXoa("11:phi", ["250000"]); }, so: { "11:phi": ["250000"] }, choXoa: ["11:phi"], cho: { cho: true } }],
+  ["xóa trắng rồi Enter mà trang chỉ hỏi", ["XOA-ROI"], { lam: (g) => g.dinhXoa("11:phi", ["250000"]), so: { "11:phi": ["250000"] }, choXoa: ["11:phi"], cho: { cho: true } }],
+  ["xóa trắng rồi Enter, sau đó mới xóa trắng rồi rời ô ở ô khác", ["XOA-ROI"], { lam: (g) => { g.dinhXoa("12:phi", [], ["250000"]); g.dinhXoa("11:phi", ["250000"]); }, so: { "11:phi": ["250000"], "12:phi": ["250000"] }, choXoa: ["11:phi", "12:phi"], cho: { cho: true } }],
+  ["không ai xóa mà ô mang dấu chờ xóa", ["BAO-SAI"], { lam: goVao(A, "41010000"), so: { [A]: ["41010000"], "11:phi": ["250000"] }, choXoa: ["11:phi"], cho: { cho: true } }],
+  ["khoản đã xóa khỏi sổ mà ô vẫn hỏi xóa", ["BAO-SAI"], { lam: (g) => { g.dinhXoa("11:phi", [], ["250000"]); g.trangGhi("11:phi", ["250000"], []); }, so: { "11:phi": [] }, man: { "11:phi": ["250000"] }, choXoa: ["11:phi"], cho: { cho: true } }],
+  ["bảo xóa mà ô khác mới là ô đánh dấu chờ", ["XOA-ROI"], { lam: (g) => g.dinhXoa("11:phi", ["250000"]), so: { "11:phi": ["250000"] }, choXoa: ["12:phi"] }],
+  ["ô nói chưa lưu mà sổ đã có", ["BAO-SAI"], { lam: goVao(A, "41010000"), so: { [A]: ["41010000"] }, tuChoi: { [A]: "41010000" } }],
   ["màn yên mà khác sổ", ["MAN-KHAC-SO"], { lam: goVao(A, "41010000"), so: { [A]: ["41010000"] }, man: { [A]: ["1000"] } }],
   ["đè số người khác chưa ai thấy", ["DE-NGUOI-KHAC"], { lam: (g) => { g.dinhGo(A, "41010000", ["1000"]); g.nguoiKhacGhi(A, "61000000"); g.trangGhi(A, ["61000000"], ["41010000"]); }, so: { [A]: ["41010000"] } }],
   ["đã thấy số người khác rồi mới gõ thì được", [], { lam: (g) => { g.nguoiKhacGhi(A, "61000000"); g.dinhGo(A, "41010000", ["61000000"]); g.trangGhi(A, ["61000000"], ["41010000"]); }, so: { [A]: ["41010000"] } }],
@@ -333,16 +404,28 @@ GIAY.push(
   ["câu báo của lần bấm trước không đỡ cho lần Hoàn tác im lặng sau", ["SO-CU-DE-MOI"], { lam: hoanTacHong((g) => { g.nghe([TU_CHOI]); g.nghe([]); }), so: NGAY_MOI }],
   ["câu báo cũ còn trên màn, thêm chữ về một giá khác: vẫn chưa nói gì về lần Hoàn tác này", ["SO-CU-DE-MOI"], { lam: (g) => { hoanTacHong(() => g.nghe([TU_CHOI]))(g); g.nghe([`${TU_CHOI} Chưa lưu Đơn giá (41.990.000 đ).`]); }, so: NGAY_MOI }],
   ["hai lần bấm đều bị từ chối bằng cùng một câu, câu tắt rồi hiện lại", ["SO-CU-BAO-MAT"], { lam: (g) => { hoanTacHong((x) => { x.nghe([TU_CHOI]); x.nghe([]); })(g); g.nghe([TU_CHOI]); }, so: NGAY_MOI, daNoi: [] }],
+  ["người gõ đọc câu Chưa lưu rồi tự đóng: đã báo đủ", [], { lam: (g) => { g.dinhGo(A, "41010000", ["1000"]); g.nghe([CHUA_LUU_A]); g.docXong(CHUA_LUU_A); g.nghe([]); }, so: { [A]: ["1000"] } }],
+  ["câu Chưa lưu trang tự cất đi, không ai đóng", ["BAO-ROI-MAT"], { lam: (g) => { g.dinhGo(A, "41010000", ["1000"]); g.nghe([CHUA_LUU_A]); g.nghe([]); }, so: { [A]: ["1000"] } }],
+  ["đóng câu cũ rồi gõ lại đúng số đó: câu cũ không đỡ cho lần sau", ["MAT-IM"], { lam: (g) => { g.dinhGo(A, "41010000", ["1000"]); g.nghe([CHUA_LUU_A]); g.docXong(CHUA_LUU_A); g.nghe([]); g.dinhGo(A, "41010000", ["1000"]); }, so: { [A]: ["1000"] } }],
+  ["câu Chưa lưu nói về số đã có trong sổ, người gõ đọc rồi đóng: vẫn là báo sai", ["BAO-SAI"], { lam: (g) => { g.dinhGo(A, "41010000", ["1000"]); g.trangGhi(A, ["1000"], ["41010000"]); g.nghe([CHUA_LUU_A]); g.docXong(CHUA_LUU_A); g.nghe([]); }, so: { [A]: ["41010000"] } }],
+  ["đã báo chưa lưu, người gõ đóng câu rồi trang tự ghi số đó", ["BAO-SAI"], { lam: (g) => { g.dinhGo(A, "41010000", ["1000"]); g.nghe([CHUA_LUU_A]); g.docXong(CHUA_LUU_A); g.nghe([]); g.trangGhi(A, ["1000"], ["41010000"]); }, so: { [A]: ["41010000"] } }],
+  ["đóng câu cũ, gõ lại đúng số đó và lần này vào sổ: không phải báo sai", [], { lam: (g) => { g.dinhGo(A, "41010000", ["1000"]); g.nghe([CHUA_LUU_A]); g.docXong(CHUA_LUU_A); g.nghe([]); g.dinhGo(A, "41010000", ["1000"]); g.trangGhi(A, ["1000"], ["41010000"]); }, so: { [A]: ["41010000"] } }],
+  ["đóng một câu không nói chưa lưu: chưa phải là đã báo", ["BAO-ROI-MAT"], { lam: (g) => { g.dinhGo(A, "41010000", ["1000"]); g.nghe(["Giá 41.010.000 đ cao hơn thường lệ."]); g.docXong("Giá 41.010.000 đ cao hơn thường lệ."); g.nghe([]); }, so: { [A]: ["1000"] } }],
   ["câu của lượt dán trước không đỡ cho lượt dán im lặng sau", ["MAT-IM"], { lam: (g) => { g.dinhGo(B, "41020000", [], { cum: 1 }); g.nghe(["Các số vừa dán chưa ghi vì sổ vừa đổi."]); g.nghe([]); g.trangGhi(B, ["1000"], ["41020000"]); g.dinhGo(A, "41010000", [], { cum: 2 }); }, so: { [A]: ["1000"], [B]: ["41020000"] } }],
   ["Hoàn tác lần hai bị nút từ chối vì ngày đã đổi thêm", [], { lam: (g) => { doiRoiHoanTac(g, "2026-08-21"); g.dinhGo(RA_NGAY, "2026-08-22", [], { nut: true }); g.trangGhi(RA_NGAY, ["2026-09-20"], ["2026-08-22"]); g.dinhGo(RA_NGAY, "2026-09-20", [], { nut: true }); g.tuBo(RA_NGAY, "2026-09-20"); }, so: { [RA_NGAY]: ["2026-08-22"] } }],
   ["nút nói chưa hoàn tác gì mà vẫn ghi, làm mất ngày vừa đổi", ["GHI-SO-BO", "MAT-IM"], { lam: (g) => { g.dinhGo(RA_NGAY, "2026-08-22", [], { nut: true }); g.trangGhi(RA_NGAY, ["2026-09-01"], ["2026-08-22"]); g.dinhGo(RA_NGAY, "2026-09-20", [], { nut: true }); g.tuBo(RA_NGAY, "2026-09-20"); g.trangGhi(RA_NGAY, ["2026-08-22"], ["2026-09-20"]); }, so: { [RA_NGAY]: ["2026-09-20"] } }],
+  ["lần bấm đầu đang gửi, bấm nữa bị từ chối, rồi lần đầu vào sổ", [], { lam: (g) => { g.dinhGo(RA_NGAY, "2026-09-20", [], { nut: true }); g.dinhGo(RA_NGAY, "2026-09-20", [], { nut: true }); g.tuBo(RA_NGAY, "2026-09-20"); g.trangGhi(RA_NGAY, ["2026-08-20"], ["2026-09-20"]); }, so: { [RA_NGAY]: ["2026-09-20"] } }],
+  ["lần bấm đầu đang gửi, bấm nữa bị từ chối mà cả hai lần đều ghi", ["GHI-SO-BO"], { lam: (g) => { g.dinhGo(RA_NGAY, "2026-09-20", [], { nut: true }); g.dinhGo(RA_NGAY, "2026-09-20", [], { nut: true }); g.tuBo(RA_NGAY, "2026-09-20"); for (const x of [1, 2]) g.trangGhi(RA_NGAY, [`2026-08-0${x}`], ["2026-09-20"]); }, so: { [RA_NGAY]: ["2026-09-20"] } }],
+  ["bỏ bằng Esc, gõ lại đúng số đó một lần mà ghi hai lần", ["GHI-HAI-LAN"], { lam: (g) => { g.dinhGo(A, "41010000", ["1000"]); g.tuBo(A, "41010000"); g.dinhGo(A, "41010000", ["1000"]); for (const x of ["1000", "2000"]) g.trangGhi(A, [x], ["41010000"]); }, so: { [A]: ["41010000"] } }],
   ["bấm Hoàn tác một lần mà ghi hai lần", ["GHI-HAI-LAN"], { lam: (g) => { g.dinhGo("11:ngay", "2026-09-20", [], { nut: true }); for (const x of [1, 2]) g.trangGhi("11:ngay", [`2026-08-0${x}`], ["2026-09-20"]); }, so: { "11:ngay": ["2026-09-20"] } }],
   ["đã bỏ bằng Esc mà vẫn vào sổ", ["GHI-SO-BO"], { lam: (g) => { g.dinhGo(A, "41010000", ["1000"]); g.tuBo(A, "41010000"); g.trangGhi(A, ["1000"], ["41010000"]); }, so: { [A]: ["41010000"] } }],
   ["không vào sổ mà màn nói đã lưu", ["BAO-DA-LUU"], { lam: (g) => g.dinhGo(A, "41010000"), so: { [A]: ["1000"] }, cau: "Đã lưu Đơn giá (41.010.000 đ)" }],
   ["vào sổ và màn nói đã lưu", [], { lam: goVao(A, "41010000"), so: { [A]: ["41010000"] }, cau: "Đã lưu Đơn giá (41.010.000 đ)" }],
-  ["dán dừng giữa chừng, màn đếm đúng", [], { lam: DAN([A, "41010000"]), so: { [A]: ["41010000"], [B]: ["1000"] }, cau: "Ghi được 1/2 giá rồi dừng: sổ vừa đổi." }],
-  ["dán dừng giữa chừng, màn đếm thừa", ["BAO-DA-LUU", "MAT-IM"], { lam: DAN([A, "41010000"]), so: { [A]: ["41010000"], [B]: ["1000"] }, cau: "Ghi được 2/2 giá rồi dừng: sổ vừa đổi." }],
-  ["dán dừng giữa chừng, màn đếm thiếu", ["BAO-SAI", "MAT-IM"], { lam: DAN([A, "41010000"]), so: { [A]: ["41010000"], [B]: ["1000"] }, cau: "Ghi được 0/2 giá rồi dừng: sổ vừa đổi." }],
+  ["dán một phần vào sổ, màn đếm đúng và nêu số chưa vào", [], { lam: DAN([A, "41010000"]), so: { [A]: ["41010000"], [B]: ["1000"] }, cau: "Ghi được 1/2 giá. Chưa lưu Đơn giá (41.020.000 đ): sổ vừa đổi." }],
+  ["dán một phần vào sổ, màn chỉ đếm mà không nêu số nào", ["MAT-IM"], { lam: DAN([A, "41010000"]), so: { [A]: ["41010000"], [B]: ["1000"] }, cau: "Ghi được 1/2 giá." }],
+  ["dán một phần vào sổ, màn đếm thừa", ["BAO-DA-LUU"], { lam: DAN([A, "41010000"]), so: { [A]: ["41010000"], [B]: ["1000"] }, cau: "Ghi được 2/2 giá. Chưa lưu Đơn giá (41.020.000 đ): sổ vừa đổi." }],
+  ["dán một phần vào sổ, màn nói đã ghi hết", ["BAO-DA-LUU"], { lam: DAN([A, "41010000"]), so: { [A]: ["41010000"], [B]: ["1000"] }, cau: "Đã ghi 2 giá. Chưa lưu Đơn giá (41.020.000 đ): sổ vừa đổi." }],
+  ["dán một phần vào sổ, màn đếm thiếu", ["BAO-SAI"], { lam: DAN([A, "41010000"]), so: { [A]: ["41010000"], [B]: ["1000"] }, cau: "Ghi được 0/2 giá. Chưa lưu Đơn giá (41.020.000 đ): sổ vừa đổi." }],
   ["bảo xóa rồi Enter mà sổ còn, màn im", ["XOA-ROI"], { lam: (g) => g.dinhXoa(A, ["1000"]), so: { [A]: ["1000"] } }],
   ["bảo xóa mà sổ còn, màn có nêu đúng ô", [], { lam: (g) => g.dinhXoa("11:phi", ["250000"]), so: { "11:phi": ["250000"] }, cau: "Chưa lưu Neo của XE-11: sổ vừa đổi.", ten: XE }],
   ["trang hết việc mà ô vẫn báo đang lưu", ["BAO-SAI"], { lam: goVao(A, "41010000"), so: { [A]: ["41010000"] }, cho: { cho: true, dangLuu: true } }],
@@ -428,7 +511,7 @@ test("baseline: mỗi ca khai đủ, không ca nào mang theo cách nhận lỗi
 // PR chạy đúng một bộ đã biết; seed mới chỉ ở lượt đêm và chạy tay. Lẫn hai thứ thì PR đỏ vì lỗi có sẵn của web, không phải vì chính nó.
 test("seed cố định: mỗi seed một dòng, lỗi khai đủ thẻ, loại, ô, số", () => {
   const hat = SEED_CO_DINH.map((x) => x.hat);
-  assert.ok(hat.length >= 10);
+  assert.ok(hat.length + HAT_XANH.length >= 25, "lỗi hết thì seed sang HAT_XANH, không bỏ");
   assert.equal(new Set([...hat, ...HAT_XANH]).size, hat.length + HAT_XANH.length, "seed không lặp");
   const the = new Set(docCa().map((c) => c.the));
   for (const { hat: h, mong } of SEED_CO_DINH) {
@@ -436,6 +519,16 @@ test("seed cố định: mỗi seed một dòng, lỗi khai đủ thẻ, loại,
     assert.ok(Number.isInteger(h) && mong.length, `hạt ${h}: chạy đúng hết thì để ở HAT_XANH`);
     for (const m of mong) assert.ok(m.the && m.loai in LUAT && /^\d+:[a-z]+$/.test(m.o) && m.so, `hạt ${h}: ${JSON.stringify(m)}`);
   }
+});
+
+// Mọi lỗi đã khai phải hết. Chỗ còn lại chỉ được là các câu chờ chủ chọn (docs/decisions/nhap-lieu-01.md), và danh sách chỉ được bớt: lỗi mới thì sửa mã.
+test("lỗi còn được phép ra chỉ gồm câu chờ chủ và chỉ được ngắn đi", () => {
+  const CHO = { v417: "chuyến mới đã hiện trên bảng", v418: "gõ theo hàng ở", v425: "v425" };
+  const con = [...docCa().flatMap((c) => [[c.file, c.the, c.mong], [`${c.file}#goc`, c.theGoc, c.mongGoc ?? []]]), ...SEED_CO_DINH.map((x) => [String(x.hat), x.mong[0].the, x.mong])].filter(([, , mong]) => mong.length);
+  const DA_CO = ["v417.json", "v425.json", "v445-hoan-tac.json#goc", "4001", "4057", "4063", "4070", "4104", "4109"];
+  assert.deepEqual(con.map(([ten]) => ten).filter((ten) => !DA_CO.includes(ten)), []);
+  const moCua = fs.readFileSync(path.join(__dirname, "../../docs/decisions/nhap-lieu-01.md"), "utf8").match(/CÒN MỞ, chưa ai chọn[\s\S]*?\n- /)?.[0] ?? "";
+  for (const [ten, the] of con) assert.ok(the in CHO && moCua.includes(CHO[the]), `${ten}: chủ đã chọn thì sửa mã rồi để mong về []`);
 });
 
 test("workflow: PR không tìm bằng seed mới; lượt đêm và chạy tay có lượt sạch và lượt đầy đủ, mỗi lượt một job, đỏ là đỏ", () => {
@@ -477,12 +570,18 @@ test("lượt sạch: bộ sinh thật sự không ra thao tác nào đã nói l
   assert.ok(so / 3000 > 4, `trung bình ${so / 3000} số mỗi chuỗi`);
 });
 
+test("tắt hang-rieng chỉ bỏ gõ theo hàng ở sổ có cột phí riêng", () => {
+  const cot = new Set();
+  for (let hat = 0; hat < 600; hat += 1) { const c = sinh(hat, { tat: ["hang-rieng"] }); if (JSON.stringify(c.buoc).includes('"phim":"Tab"')) cot.add(c.mau.cot); }
+  assert.deepEqual([...cot], ["khac"]);
+});
+
 // So với lượt đầy đủ, lượt sạch thiếu đúng những gì nó nói. Tắt một nhóm có thể kéo theo tình huống khác biến mất: phụ phí ở cột Khác chỉ có trong
 // nhóm "Tab sang phụ phí". Thiếu mà không có tên ở đây thì đỏ.
 test("lượt sạch: mọi tình huống nó không bao giờ gặp đều có tên trong phạm vi được in ra", () => {
   const net = (chuoi) => {
     const ra = new Set(), them = (x) => {
-      if (x.lam) ra.add([x.lam, typeof x.viec === "string" ? x.viec : "", x.tra ?? ""].join(":"));
+      if (x.lam) ra.add([x.lam, typeof x.viec === "string" ? x.viec : "", x.lam === "nguoi-khac" && x.o.endsWith(":ngay") ? "ngay" : x.tra ?? ""].join(":"));
       else { ra.add(`gõ ${x.o.split(":")[1]} ở sổ ${chuoi.mau.cot}`); ra.add(`phím ${x.phim}`); if (x.giua) ra.add(`giữa số:${x.giua.viec}`); }
     };
     for (const b of chuoi.buoc) for (const x of [b, ...(Array.isArray(b.viec) ? b.viec : [])]) them(x);
@@ -491,7 +590,7 @@ test("lượt sạch: mọi tình huống nó không bao giờ gặp đều có 
   const het = (tat) => { const ra = new Set(); for (let hat = 0; hat < 4000; hat += 1) for (const x of net(sinh(hat, { tat }))) ra.add(x); return ra; };
   const sach = het(Object.keys(NGOAI_SACH)), thieu = [...het([])].filter((x) => !sach.has(x));
   const TEN = { "phím Tab": "Tab sang phụ phí", "phím ArrowDown": "phím mũi tên", "dan::": "dán cột giá", "xoa::": "xóa trắng phụ phí", "chen::": "chuyến mới chen vào", "doi-ngay::chuyen": "đổi ngày", "doi-ngay::giu": "đổi ngày",
-    "hoan-tac::": "Hoàn tác", "nguoi-khac::": "người khác sửa cùng lúc", "gõ phi ở sổ khac": "phụ phí ở cột Khác", "tin::": "trang đọc lại sổ giữa lúc gõ" };
+    "hoan-tac::": "Hoàn tác", "nguoi-khac::": "người khác sửa cùng lúc", "nguoi-khac::ngay": "người khác chuyển chuyến đi", "gõ phi ở sổ khac": "phụ phí ở cột Khác", "tin::": "trang đọc lại sổ giữa lúc gõ" };
   assert.deepEqual(thieu.sort(), Object.keys(TEN).sort());
   assert.deepEqual([...new Set(Object.values(TEN))].sort(), [...Object.values(NGOAI_SACH), ...KEM_SACH].sort());
 });

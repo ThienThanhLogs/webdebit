@@ -375,7 +375,7 @@ test('dòng sổ gốc: điền giá dòng thiếu giá, sửa giá; dòng đi�
   await page.waitForFunction(() => document.querySelector('.info-edit[data-kind="legacy"][data-id="21"][data-field="unit_price_vnd"]')?.textContent === '70.000.000');
   await settled(page);
   assert.deepEqual(posts(world).at(-1), ['/api/v7/legacy/edit', { customer_id: 1, expected_version: 1, idempotency_key: world.requests.at(-1).body.idempotency_key,
-    legacy_row_id: 21, field: 'unit_price_vnd', value: '70000000' }]);
+    legacy_row_id: 21, field: 'unit_price_vnd', value: '70000000', saw: { month: '2026-09', state: 'null', counted: '0' } }]);   // SK-001: lệnh mang số đã thấy
   assert.equal(await legacyCell(page, 21, 'unit_price_vnd').innerText(), '70.000.000');
 
   await legacyCell(page, 22, 'unit_price_vnd').click();

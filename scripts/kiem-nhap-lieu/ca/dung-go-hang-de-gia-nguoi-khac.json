@@ -1,0 +1,92 @@
+{
+ "the": null,
+ "ten": "Gõ theo hàng: phím giữ lại trong lúc phụ phí đang lưu phải so với giá người gõ đã thấy, không đè giá đồng nghiệp vừa ghi",
+ "mong": [],
+ "chuoi": {
+  "phien": 1,
+  "hat": null,
+  "mau": {
+   "cot": "khac",
+   "chuyen": [
+    {
+     "id": 11,
+     "ngay": "2026-09-15",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 12,
+     "ngay": "2026-09-16",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 13,
+     "ngay": "2026-09-17",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 14,
+     "ngay": "2026-09-18",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 15,
+     "ngay": "2026-09-19",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 16,
+     "ngay": "2026-09-20",
+     "gia": "50000000",
+     "phi": []
+    }
+   ]
+  },
+  "nhip": 60,
+  "buoc": [
+   {
+    "ma": 2,
+    "lam": "luot",
+    "tu": "11:gia",
+    "viec": [
+     {
+      "so": "41040000",
+      "o": "11:gia",
+      "phim": "Enter"
+     },
+     {
+      "lam": "nguoi-khac",
+      "o": "12:gia",
+      "so": "61050000"
+     }
+    ]
+   },
+   {
+    "ma": 4,
+    "lam": "luot",
+    "tu": "11:gia",
+    "viec": [
+     {
+      "so": "41060000",
+      "o": "11:gia",
+      "phim": "Tab"
+     },
+     {
+      "so": "307000",
+      "o": "11:phi",
+      "phim": "Enter"
+     },
+     {
+      "so": "41080000",
+      "o": "12:gia",
+      "phim": "Tab"
+     }
+    ]
+   }
+  ]
+ }
+}

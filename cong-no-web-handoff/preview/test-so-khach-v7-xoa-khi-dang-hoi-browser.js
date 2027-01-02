@@ -27,6 +27,6 @@ for (const [name, open] of Object.entries(openAsk)) for (const [key, item, total
     assert.equal(await page.locator('.price-held,.move-ask').count(), left);
     if (left && name === 'giá lạ') assert.match(await page.locator('.price-held').innerText(), /^45\s/);
     else if (left) assert.equal(await page.locator('.info-input').inputValue(), '15/10/2026');
-    else if (name === 'giá lạ') assert.match(await page.locator('.live-notice').innerText(), /^Chưa lưu đơn giá "45" của chuyến DEMU1234567/);
+    else if (name === 'giá lạ') assert.match(await page.locator('.live-notice').innerText(), /^Chưa lưu Đơn giá chuyến DEMU1234567 \(45 đ\)/);
     assert.deepEqual(writes(world).map(([url]) => url), ['/api/v7/rows/delete'], 'chưa trả lời thì không ghi giá hay ngày');
   }));

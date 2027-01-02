@@ -286,7 +286,7 @@ test('lọc Cần xử lý: hàng có con trỏ hay còn có thể là chỗ gõ
    nên luật phải đúng với mọi ý định. Vì vậy mỗi chỗ trang không thể biết đều có cả hai khả năng, trừ các chỗ đoán đã chọn (spec), ghi "đoán đã chọn" ngay tại dòng.
    Trả lời xong một giá chờ thì con trỏ phải ở next, hay ở ô dừng: số gõ ở đó chỉ được nêu ra. Cuối buổi ô nào cũng mang đúng số của nó, số sổ không nhận thì có nêu ra. Số nào cũng khác
    nhau; số âm là giá lạ nên đứng chờ. strict: người gõ đơn giản, chỉ xem, bỏ sót và trả lời, không gõ số ở chỗ khác: phải về đúng ô.
-   Bảng làm như trang (so-khach-v7-gia-cho-ui.js), kể cả chỗ trang không làm gì khi con trỏ đứng sẵn ở ô đó. doubt, loose: hàng mà giấy có thể không có. Cột: một ô chữ bên trái
+   Bảng làm như trang (so-khach-v7-loi-dom.js), kể cả chỗ trang không làm gì khi con trỏ đứng sẵn ở ô đó. doubt, loose: hàng mà giấy có thể không có. Cột: một ô chữ bên trái
    Đơn giá, các cột phí riêng (nửa số buổi không có cột nào; sổ thật đang gõ thì năm sổ có bốn), rồi ô Khác: gõ phí ở đó phải qua khung. */
 const TEXT = 'carrier', BOX = 'other_fee_vnd', FEES = ['fee-1', 'fee-2'], isNumber = col => col === 'price' || FEES.includes(col);
 class Table {

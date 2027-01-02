@@ -1,7 +1,7 @@
 /* Sổ khách V7 bản live — nút lọc "Cần xử lý (n)" (SO-KHACH-MOT-TO-01 (6)), "Ghi chú (n)" (GHI-CHU-CHUYEN-01) của bảng chuyến và lời nhắc của ô: chữ bị cắt "…", số bị cột ghim che.
  * Mỗi lúc một bộ lọc. Cần xử lý lọc bảng còn các dòng có dấu việc: thiếu giá, giá chưa ghi, thiếu cước tàu, chờ kiểm, phụ phí cần xem, khác Sheet, có thể tính 2 lần, booking đã bỏ, chờ
  * vào sổ. Chỉ ẩn bằng CSS nên ô, số cộng và các phần tìm dòng không đổi; dòng tổng ẩn theo để không đọc nhầm là tổng của các dòng đang lọc, chỉ hiện phần giá
- * chưa ghi và ô dừng khi có (so-khach-v7-gia-cho-ui.js). */
+ * chưa ghi và ô dừng khi có (so-khach-v7-loi-ve.js). */
 (window.SoKhachV7LiveParts ??= {}).view = ctx => {
   'use strict';
   const { root, showNotice } = ctx;
@@ -19,6 +19,9 @@
   function todoRows(box) {
     const rows = new Set([...box.querySelectorAll(MARKS)].map(mark => mark.closest('tr')));
     box.querySelectorAll('tr.sheet-conflict:not([data-row])').forEach(row => rows.add(row));
+    // Lõi nhập liệu vẽ ô sau lúc đếm này: dòng còn số chưa lưu và số đang chờ hỏi thì hỏi thẳng lõi, không đọc dấu ở ô.
+    const keys = [...(ctx.loiChuaLuu?.() ?? []), ...(ctx.loiCho?.() ?? [])].map(item => item.key);
+    for (const key of keys) { const row = box.querySelector(`.trip-list tr[data-row="${key}"]`); if (row) rows.add(row); }
     return rows;
   }
   const FILTERS = {
@@ -45,6 +48,7 @@
     }
     box.classList.toggle('is-todo', filter !== null);
     box.classList.toggle('is-note', filter?.kind === 'note');
+    ctx.loiLoc?.();
     if (done) showNotice(`Tháng ${Number(month.slice(-2))} ${done}.`);
   }
   // Tới ô đầu tiên của các dòng đang lọc; dòng không có ô nào làm được ở đây (sổ gốc không sửa được) thì bỏ qua.
@@ -71,11 +75,11 @@
     const kind = Object.keys(FILTERS).find(name => event.target.closest(FILTERS[name].button));
     if (kind) setFilter(filter?.kind === kind ? null : kind);
   });
-  // Esc bỏ câu "Hết chuyến…" ở dòng tổng, rồi mới về đủ bảng, khi không đang gõ và không có gì khác đang mở: mỗi lần Esc chỉ đóng một thứ, thứ mở sau đóng trước.
+  // Esc về đủ bảng, khi không đang gõ và không có gì khác đang mở: mỗi lần Esc chỉ đóng một thứ, thứ mở sau đóng trước (câu "Hết chuyến…" ở dòng tổng:
+  // so-khach-v7-loi-dom.js nuốt phím Esc của nó).
   const OPENED = ':is(.calc-on,.price-panel,.sheet-detail,.review-prompt,.void-prompt,.move-ask,.price-ask,.month-adjustment-input,.paste-review,.ps-pop,.ps-asks,.history-panel,.fee-drawer,.image-viewer):not([hidden])';
   root.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || event.defaultPrevented || event.target.matches('input,select,textarea') || document.querySelector(OPENED)) return;
-    if (ctx.clearStop()) { event.preventDefault(); return; }
     if (filter === null) return;
     event.preventDefault();
     setFilter(null);
@@ -104,7 +108,7 @@
       if (shown.left >= right - 1 || shown.right <= left + 1) return '';   // khuất hẳn (1px sai số)
       return shown.right > right + 1 ? 'right' : shown.left < left - 1 ? 'left' : '';
     });
-    // Ô chữ của dòng tổng trôi một đoạn qua mép trái: "chưa ghi…" và nút đếm (so-khach-v7-gia-cho-ui.js) đứng ở đoạn còn thấy.
+    // Ô chữ của dòng tổng trôi một đoạn qua mép trái: "chưa ghi…" và nút đếm (so-khach-v7-loi-ve.js) đứng ở đoạn còn thấy.
     const note = root.querySelector('.trip-foot.is-over .subtotal-note'), hidden = note ? openSpan(note.parentElement).left - note.getBoundingClientRect().left : 0;
     cells.forEach((td, index) => { if (sides[index]) td.dataset.cut = sides[index]; else delete td.dataset.cut; });
     note?.style.setProperty('--note-cut', `${Math.max(0, hidden)}px`);

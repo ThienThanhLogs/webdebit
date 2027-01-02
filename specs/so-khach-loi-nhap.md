@@ -1,6 +1,6 @@
 # Lõi nhập liệu Sổ khách: giao thức và ranh giới
 
-Hướng ĐÃ CHỐT ở [`NHAP-LIEU-01`](../docs/decisions/nhap-lieu-01.md) (1), (10). Chi tiết kỹ thuật dưới đây do Claude đặt, 1/1/2027. Máy chủ (mục 4) đã có mã ở PR 1240, chưa lên web; trang chưa gửi `saw`. Bất biến I1 tới I7 và bộ kiểm ở [spec toàn vẹn nhập liệu](kiem-nhap-lieu.md).
+Hướng ĐÃ CHỐT ở [`NHAP-LIEU-01`](../docs/decisions/nhap-lieu-01.md) (1), (10). Chi tiết kỹ thuật dưới đây do Claude đặt, 1/1/2027. Máy chủ (mục 4) đã có mã ở PR 1240, lõi và tầng gửi đã có mã trên nhánh tích hợp; chưa lên web. Bất biến I1 tới I7 và bộ kiểm ở [spec toàn vẹn nhập liệu](kiem-nhap-lieu.md).
 
 Initiative: [SK-001](../product/initiatives/sk-001.md).
 
@@ -29,7 +29,7 @@ Dòng sổ gốc: Thành tiền người dùng vừa xem hay đồng ý phụ th
 `intent = { id, cell, op, saw, value, at, source }`
 
 - `id`: `<phiên>:<số tăng dần>`. Adapter cấp phần phiên; lõi không tự lấy ngẫu nhiên hay giờ. `id` cũng là `idempotency_key`; gửi lại thì y nguyên thân lệnh.
-- `op`: `set`, `clear`, `add`, `void`, `move` (đổi ngày). Hoàn tác là một ý định mới có `source: 'undo'`, `saw` là số lệnh gốc đã để lại.
+- `op`: `set`, `clear`, `add`, `void`, `move` (đổi ngày). Hoàn tác là một ý định mới có `source: 'undo'`: giá trị là ngày in ở dòng mờ vừa bấm (`on.undo(addr, iso)`), `saw` là ngày và tháng mà lần đổi sau cùng của trang này đã để lại. Chuyến đổi ngày nhiều lần thì mỗi dòng mờ về đúng ngày nó in.
 - `source`: `type`, `paste`, `undo`.
 
 | Kết quả | Là kết thúc | Nghĩa |
@@ -41,7 +41,7 @@ Dòng sổ gốc: Thành tiền người dùng vừa xem hay đồng ý phụ th
 | `dropped` | có | Chưa gửi và sẽ không gửi, kèm lý do |
 | `unknown` | không | Mất trả lời. Chỉ gửi lại cùng `id` |
 
-Lệnh bị từ chối vì khóa tháng hay mất quyền chưa có kết quả kết thúc: nó đứng lại trong hàng đợi ([mục 10](#10-bị-từ-chối-thì-dừng-tới-đâu)). Mỗi ý định có đúng một kết quả kết thúc. `conflict`, `refused`, `dropped` ở lại màn tới khi gõ lại lưu được hoặc người dùng bấm × ([`HANG-DOI-GIU-SO-01`](../docs/decisions/hang-doi-giu-so-01.md) (1)). Gõ lại lưu được chỉ gỡ câu của những số gõ **trước** nó ở đúng ô đó; khoản cộng thêm (`add`) không gỡ câu nào.
+Lệnh bị từ chối vì khóa tháng hay mất quyền chưa có kết quả kết thúc: nó đứng lại trong hàng đợi ([mục 10](#10-bị-từ-chối-thì-dừng-tới-đâu)). Mỗi ý định có đúng một kết quả kết thúc. `conflict`, `refused`, `dropped` ở lại màn tới khi gõ lại lưu được hoặc người dùng bấm × ([`HANG-DOI-GIU-SO-01`](../docs/decisions/hang-doi-giu-so-01.md) (1)). Gõ lại lưu được chỉ gỡ câu của những số gõ **trước** nó ở đúng ô đó. Riêng phí ở cột riêng bị từ chối: ghi được cùng loại phí cho chuyến đó bằng khung phụ phí (thêm hay sửa khoản) cũng là lưu được, đúng câu cuối luật (1). CÒN MỞ: khoản ghi ở khung khác số đã gõ thì câu có nên ở lại không; chưa ai chọn, trang giữ như hôm nay.
 
 ## 4. Máy chủ
 
@@ -58,7 +58,7 @@ Thân lệnh thêm trường tùy chọn `saw`. Áp cho mọi lệnh ghi một �
 9. `saw.counted` chỉ có ở đơn giá và phụ phí của dòng sổ gốc. Ngày và nội địa không có: chúng không làm Thành tiền đổi.
 10. Lệnh nhiều dòng (`fees/add` nhiều dòng, `fees/void-many`) không nhận `saw`, giữ so cả sổ.
 11. `trips/fees/replace` mà **đổi loại** của khoản thì không nhận `saw` (`INVALID_COMMAND`), giữ so cả sổ. `saw` chỉ mang số của khoản cũ, không nói gì về loại mới: đồng nghiệp vừa ghi đúng loại đó thì một phí bị tính hai lần mà không ai hỏi.
-12. **`version` trong trả lời không còn nghĩa là "chỉ có lệnh của mình".** Bản gửi lên được phép cũ hơn, nên trang chỉ nhận `version` trả về làm bản của mình khi nó đúng bằng bản đã gửi cộng 1. Lớn hơn thì người khác đã đổi chỗ trang chưa vẽ: đọc lại sổ trước khi gửi bất kỳ lệnh nào không có `saw`. Bỏ bước này thì lệnh so cả sổ (xóa chuyến, sửa ô chữ) đi qua dù người dùng chưa thấy số mới.
+12. **`version` trong trả lời không còn nghĩa là "chỉ có lệnh của mình".** Bản gửi lên được phép cũ hơn, nên trang chỉ nhận `version` trả về làm bản của mình khi nó đúng bằng bản đã gửi cộng 1. Lớn hơn thì người khác đã đổi chỗ trang chưa vẽ: đọc lại sổ, vẽ số mới, và lệnh không có `saw` **soạn trước lượt vẽ đó** (xóa chuyến, sửa ô chữ) trả lại cho người dùng bấm lại, không tự gửi. Chỉ đọc lại rồi gửi tiếp là chưa đủ: chương trình đã thấy số mới, người bấm thì chưa. Review độc lập 1/1/2027 làm lại được trên cơ sở dữ liệu: số 2.500 đồng nghiệp vừa lưu thành 2.100, và một lệnh xóa cũng đi qua. Lệnh có `saw` đi tiếp bình thường.
 
 Thứ tự lên web: SQL trước (tham số mới có mặc định, API cũ gọi được), rồi API, rồi trang. Lùi thì ngược lại.
 
@@ -67,9 +67,9 @@ Thứ tự lên web: SQL trước (tham số mới có mặc định, API cũ g�
 | Lớp | File | Được làm | Cấm |
 | --- | --- | --- | --- |
 | Lõi | `so-khach-v7-loi-nhap.js` | Nhận sự kiện, trả trạng thái và lệnh cần gửi: `s.active` là chỗ đặt con trỏ, `s.notices` là câu báo, `pump()` là lệnh kế | `document`, `window`, `fetch`, `Date`, `Math.random`, hẹn giờ |
-| DOM | `so-khach-v7-loi-dom.js` | Đổi phím và chuột thành sự kiện; thực thi `focus` | Gửi lệnh, tự chọn ô kế |
+| DOM | `so-khach-v7-loi-dom.js` | Đổi phím và chuột thành sự kiện; thực thi `focus`; Enter, ↑ ↓ ở ô chữ | Gửi lệnh, tự chọn ô số kế |
+| Vẽ và lời | `so-khach-v7-loi-ve.js` | Vẽ ô số theo trạng thái lõi; lời hỏi cạnh ô, câu ở dòng tổng, câu "Chưa lưu …" | Nghe phím, chuột, dời tiêu điểm, gửi lệnh |
 | Gửi lệnh | `so-khach-v7-loi-gui.js` | Đổi ý định thành thân lệnh, gửi, đổi trả lời thành kết quả | Đụng DOM, sửa `saw` |
-| Chạy bóng | `so-khach-v7-loi-bong.js` | Đưa cùng sự kiện vào lõi, đếm chỗ lệch với đường cũ | Gửi lệnh, đặt con trỏ, ghi giá hay tên khách ra log |
 
 Lõi có cùng hình dạng với `taoLoi` của `scripts/kiem-nhap-lieu/mo-hinh.js` để chạy qua `chayChuoi(hat, sai, dai, tao)`.
 
@@ -89,15 +89,24 @@ Cách xét do Claude đặt, mô hình và chuẩn riêng đã chạy ([`mo-hinh
 1. **Mốc là thứ tự chuyến lúc nhân viên tự chọn ô**, tức thứ tự họ đang chép từ giấy. Hàng kế chắc chắn khi hàng kế trên màn vẫn là hàng kế ở mốc. Thêm, xóa, đổi chỗ ở
    nơi khác thì không dừng cho tới khi con trỏ đi tới chỗ đó. Không lấy mốc ở chữ số đầu của hàng vừa gõ: chuyến chen vào giữa 13 và 14 trong lúc con trỏ chờ ở 13 thì
    mốc đã gồm chuyến mới, và giá của 14 rơi vào nó.
+   **Mốc và chỗ gõ dở là một cặp, ghi và thay cùng lúc.** Bấm vào một ô đã có số mà không gõ gì là chỉ xem: không thay chỗ gõ dở thì cũng không thay mốc. Lấy mốc mới ở cú bấm đó
+   thì lúc quay lại, trang so thứ tự mới với chính nó, hết dừng, và giá rơi vào chuyến đồng nghiệp vừa chen (lượt kiểm riêng 1/1/2027).
 2. Vẽ lại bảng hay máy chủ trả lời mà thứ tự không đổi thì không bao giờ dừng.
 3. Ô nhân viên tự bấm chọn, hoặc đã gõ chữ số đầu, luôn là chắc chắn. Ô máy đưa tới mà chưa gõ gì thì dừng khi hàng ngay trên nó không còn là hàng vừa xong.
 4. Chuyến đang gõ bị xóa khỏi sổ: cả số đang gõ chuyển sang khay và gõ tiếp ở đó, không cắt đôi. Số vừa đặt từ khay cũng về khay.
 5. Khay giữ từng số riêng, theo thứ tự gõ; Enter là hết một số. Số chỉ rời khay khi vào ô hoặc người dùng bấm ×.
 6. Lần bấm chọn ô ngay sau khi dừng đặt số đầu tiên của lượt dừng đó vào ô, `saw` chụp lúc bấm. **Chưa Enter thì chưa phải lệnh ghi**: bấm sang ô khác thì số đi theo,
    Esc thì số về khay, gõ thẳng thì số mới thế chỗ và số cũ về khay (không nối vào nhau).
+   **Số nhớ nó được gõ ở cột giá hay cột phí, và chỉ tự vào ô cùng loại.** Bấm vào ô loại kia thì chỉ mở ô đó, Delete và Enter ở đó làm việc như thường, số ở lại khay. Muốn đưa vào
+   ô khác loại thì bấm chính số đó trong khay: lúc ấy người dùng tự nói ra. Từng để giá rơi vào ô phí, người dùng bấm Delete để xóa phí thì chỉ cất lại số, phí còn nguyên mà không ai nói (1/1/2027).
 7. Các số còn lại, và số rơi vào khay vì lý do khác (gõ dưới hộp, sau dòng cuối), không tự bay vào ô: bấm số đó trong khay thì nó vào ô đang chọn, Enter mới gửi.
 8. Dán nhiều giá dùng cùng mốc: tới hàng không còn chắc thì các giá từ đó trở đi vào khay.
 9. Chuyến do chính người đang gõ đổi ngày rồi nhảy chỗ không tính là xáo trộn (làm ở chặng 4, cùng câu đổi ngày hai lần).
+10. Ô dừng chỉ có một, ở dòng tổng, nhưng có **hai lý do dừng** và màn nói khác nhau:
+    - **Giấy vẫn chắc, sổ hết chỗ nhận** (qua hàng cuối ở bất kỳ cột nào, hàng không nhận số, trả lời xong mà còn hai chỗ gõ dở): như trang hôm nay, "Hết chuyến · chưa ghi …" hoặc "Chưa ghi …". Gõ lại ở ô đúng; Esc là đã đọc, câu đi.
+    - **Không chắc ô kế** (mục 1): số nằm ở "Chưa vào ô nào", bấm được để đưa vào ô. Esc không bao giờ xóa số ở đây; chỉ bấm ×, hoặc đưa số vào ô.
+11. Esc chỉ bỏ số đang gõ và câu đã đọc ở trên. Một số chưa vào sổ thì luôn còn đọc được ở đâu đó cho tới khi người dùng bỏ nó.
+    Đã dừng vì không chắc thì Esc không làm giấy chắc lại, chỉ bấm chọn ô mới làm: số gõ sau Esc đó cũng thuộc loại không chắc, Esc lần nữa không xóa nó. Hai số nằm cạnh nhau trông như nhau thì phải được giữ như nhau.
 
 Hai ca bắt buộc nằm ở [`doi-chuyen.js`](../scripts/kiem-nhap-lieu/doi-chuyen.js), chạy cho cả thêm, xóa, đổi chỗ: đổi chuyến **trước** chữ số đầu (0 lệnh ghi, số ở khay, chọn ô rồi
 Enter thì đúng một lệnh vào ô đã chọn) và **sau** chữ số đầu (đúng một lệnh, đủ chữ số, đúng chuyến). Mô hình đã chạy; lõi thật và trang phải chạy cùng hai ca đó.
@@ -111,7 +120,16 @@ tính lại ([`PHI-ROI-O-01`](../docs/decisions/phi-roi-o-01.md) (2), (3)). Số
 2. Có lý do thì lệnh vào hàng đợi ở trạng thái `ask`: `pump` bỏ qua nó, không ô nào và lệnh nào đứng đợi nó, ô vẫn hiện số đó.
 3. Gõ số khác vào ô thì số mới thế chỗ, số chờ kết thúc `dropped` mã `REPLACED`, không cần câu báo. `saw` của số mới là `saw` của số chờ: máy chủ chưa từng thấy số chờ. Gõ đúng số sổ đang có là thôi chờ.
 4. `on.answer(true)` chỉ áp cho số chờ ở ô con trỏ đang đứng: thành lệnh gửi, giữ `id` và `saw`. `on.answer(false)`: `dropped` mã `DECLINED`, ô về số của sổ. Không phím nào khác là đồng ý.
-5. Bấm vào ô đang có số chờ là quay lại trả lời, **không phải chọn chỗ chép mới**: trả lời xong hay Esc (vẫn chờ) thì con trỏ về chỗ trước đó, với mốc cũ ở mục 6. Chỗ đó không còn chắc thì dừng như mục 6. Luật chọn chỗ quay về đã có ở hàm thuần `so-khach-v7-con-tro.js`: lõi gọi nó (chặng 3), không viết luật thứ hai. Kết quả chỉ được là đúng dòng trên giấy, hoặc dừng.
+5. Bấm vào ô đang có số chờ là quay lại trả lời, **không phải chọn chỗ chép mới**. Trả lời xong, giữ lại hay Esc (vẫn chờ) thì con trỏ về chỗ đang gõ dở; Delete bỏ số chờ thì đứng tại ô. Chỗ đó do **một mình** hàm thuần [`so-khach-v7-con-tro.js`](../cong-no-web-handoff/preview/so-khach-v7-con-tro.js) quyết, đúng như trang hôm nay (bảng ở [spec đơn giá lạ](v7-gia-la-cho-o.md)); lõi không viết luật thứ hai. Lõi chỉ xét thêm mục 6: chuyến đó còn không, hàng ngay trên nó có còn như trên giấy.
+   - Một chỗ: tới đó. Nhiều chỗ có thể: dừng, không đoán. Chưa biết chỗ nào: xuống hàng dưới.
+   - Bấm vào một ô đã có số mà không gõ gì là chỉ xem, không thành chỗ gõ dở. Bấm vào ô trống thì có thể sắp gõ ở đó.
+   - Gõ dở một phụ phí lúc cột giá còn dở thì về giá **còn trống**, không bao giờ về một giá đã có số.
+   - Xuống giá chờ ngay dưới chỉ khi cột giá không còn chỗ gõ dở.
+   - **Đang dừng vì không chắc rồi mới ghé thì vẫn dừng**: trả lời một số chờ không làm trang biết thêm giấy tới đâu.
+
+   Giám khảo (`scripts/kiem-nhap-lieu/thu-mo-hinh.js`) viết lại các điều này độc lập, từ tờ giấy của người gõ. Nó phải đỏ với năm luật con trỏ sai cài thử: về giá đã có số, xuống giá chờ lúc cột còn dở, sửa ở xa thì luôn xuống hàng dưới, nhiều chỗ thì chọn chỗ đầu, quên rằng vừa có một số không biết của chuyến nào.
+   Giám khảo thứ hai ([`chep-giay.js`](../scripts/kiem-nhap-lieu/chep-giay.js)) dựng riêng cảnh chép một cột rồi quay lại trả lời, và đòi **đúng một ô** ở mọi dòng của bảng mà bảng nói một ô: dừng ở đó cũng là sai.
+   Bản đầu cho dừng ở mọi chỗ khó nên để lọt 5 trên 23 luật sai của lượt kiểm riêng, có luật về nhầm giá chỉ vừa bấm xem (1/1/2027).
 6. Người khác đổi đúng ô đó thì thôi chờ: kết thúc `conflict`, câu báo giữ số vừa gõ. Chuyến bị xóa hay chuyển tháng thì số về khay ([mục 10](#10-bị-từ-chối-thì-dừng-tới-đâu)). Xét lại sau mỗi bản sổ mới và mỗi câu trả lời làm số trong sổ đổi hay lộ ra số khác (`saved`, `same`, `conflict`); còn lệnh trước của chính mình ở ô đó thì chưa xét.
 7. Riêng `COUNTED_CHANGES`: `saw.counted` chụp lúc câu hỏi mở, vì đó là Thành tiền người dùng đọc trước khi đồng ý.
 
@@ -137,7 +155,7 @@ Phụ phí lạ và v462 (giá trống, xóa giá) chưa có giá trị nào đ�
 
 Do Claude đặt 1/1/2027. Mỗi ô chỉ có một đường ghi: đã qua lõi thì đường cũ của ô đó không được gọi.
 
-1. **Công tắc.** `?nhap-loi=1` bật đường mới cho các ô đã chuyển; không có thì trang y như cũ. Chỉ dùng để làm dần và để so hai đường. Chặng 6 gỡ cả công tắc lẫn mã cũ; tắt công tắc không phải là đã gỡ.
+1. **Một đường.** Trang luôn nhập qua lõi. Công tắc `?nhap-loi=1` của chặng 2 đến 5 đã gỡ ở chặng 6 (2/1/2027, PR 1241): không còn cách bật lại đường cũ, lùi bản là lùi cả trang.
 2. **Lõi thấy đúng thứ người dùng thấy.** `on.snapshot` gọi ngay **sau khi màn vẽ xong**, không phải lúc dữ liệu về. Trang vẫn hoãn vẽ trong lúc ô nhập đang mở, nên `saw` luôn là số đang hiện trên màn; bản mới hơn mà màn chưa vẽ thì máy chủ so.
 3. **Hàng.** `on.snapshot` kèm `rows` (`shown`, `empty`, `work`, `doubt`, `loose` của mỗi hàng) và `todo` (đang lọc Cần xử lý), đúng nghĩa ở [`so-khach-v7-con-tro.js`](../cong-no-web-handoff/preview/so-khach-v7-con-tro.js). Lõi giữ `State` của file đó và gọi `arrive`, `leave`, `answered`, `pasted`, `unsure` để biết ô kế; luật mốc ở mục 6 xét sau cùng: hai luật khác nhau thì dừng. Không viết luật "ô kế" ở chỗ thứ ba.
 4. **Ô nhập là một thẻ `input` thật** trong ô của bảng (bộ gõ tiếng Việt, bàn phím điện thoại, Ctrl+Z trong ô). Lõi nhận cả chữ đang có (`on.input`), không nhận từng phím đã đoán. Chữ sai thì ô còn mở kèm lý do, Enter không đi, như hiện nay.
@@ -160,12 +178,38 @@ Do Claude đặt 1/1/2027. Mỗi ô chỉ có một đường ghi: đã qua lõi
 | Mã khác | `refused`, giữ câu của máy chủ |
 | Dòng sổ gốc | Sau `saved`, lệnh kế ở **cùng dòng** chỉ gửi khi đã biết Thành tiền mới (mục 7). Trả lời không có thì đọc lại sổ trước |
 | Thêm khoản ở ô Khác | `saved` kèm `cells` là tổng mới của đúng loại phí đó, lấy từ `targets` trong trả lời; thiếu thì khoản thêm kế tiếp cùng loại bị từ chối nhầm |
+| Khoản bị thay | Sửa một khoản (`trips/fees/replace`) thì máy chủ cho khoản đó mã mới; tầng gửi nhớ mã cũ → mã mới từ `targets` trong trả lời, để lệnh gõ sau ở mã cũ vẫn trỏ đúng khoản |
 | Tháng trong `saw` | Tháng **nợ** của dòng (`debt_month`), không phải tháng của ngày chạy |
 | Hết hàng đợi | Đọc lại sổ đúng một lần, như hiện nay |
 
 Bản sổ đang vẽ là bản đã xác nhận cộng các lệnh của lõi chưa có kết quả, vá bằng `model.patchLedger` như hàng đợi cũ. Số chờ hỏi (`ask`) không vào tổng nào.
 
-**Chia file khi làm song song:** một người giữ `loi-nhap`, `loi-dom`, các file `*-ui.js` của ô giá và phí; người kia giữ `loi-gui` và `so-khach-v7-api.js`. Hai bên chỉ gặp nhau ở `pump()`, `on.reply()`, `on.retry()`.
+**Chia file khi làm song song:** một người giữ `loi-nhap`, `loi-dom`, các file `*-ui.js` của ô giá và phí; người kia giữ `loi-gui` và `so-khach-v7-api.js`. Hai bên chỉ gặp nhau ở `pump()`, `on.reply()`, `on.retry()`. Các file khác muốn gọi lõi thì qua `ctx.loiViec(việc)`: chạy việc đó trên lõi, vẽ lại, đặt tiêu điểm, gửi.
+
+### Chặng 4: chia việc
+
+Làm sau khi cột giá và phí đã chạy qua lõi. Mỗi file một người giữ; lõi vẫn của người giữ `loi-nhap`.
+
+| Việc | File | Người giữ | Lõi cần thêm |
+| --- | --- | --- | --- |
+| Dán một cột hay ghép theo container | `edit-ui.js` (khối dán) | B | `on.pasteAt`: ghi đúng các hàng bảng xem lại đã hiện, không tính lại "ô kế" lúc bấm Ghi. Số dán thay số đang chờ hỏi ở cùng ô, không hỏi thêm |
+| Xóa trắng, xóa khoản | `loi-dom.js`, `loi-ve.js` | A | Không: `clear`, `void` |
+| Đổi ngày, chuyển tháng | `edit-ui.js` (khối ngày), `cau-hoi-mo.js` | B | Trang đưa ô ngày vào bản sổ của lõi; lệnh là `move`. Câu hỏi chuyển tháng vẫn hỏi trước khi thành lệnh |
+| Khung chi tiết ô Khác: thêm, sửa, xóa khoản | `fee-ui.js` (phần khung), `khung-phi-gui.js` | B | `add` và `line:` mang được ghi chú của khoản; `on.line` sửa hay xóa một khoản mà không dời con trỏ, không đụng khay |
+| Hoàn tác đổi ngày | `hoan-tac-ui.js` | B | `on.undo(addr, iso)`: lệnh `move`, `source: 'undo'`, `iso` là ngày in ở dòng mờ, `saw` là ngày và tháng mà lần đổi sau cùng của trang để lại |
+
+Không qua lõi, đi cùng một kênh gửi, không có `saw` và máy chủ vẫn so cả sổ: đổi **loại** của khoản (mục 4 điểm 11), xóa nhiều khoản, xóa dòng, ô chữ, điều chỉnh tháng, duyệt chuyến chờ kiểm, danh mục loại phí.
+
+Chỗ giao nhau phải có ca thử trên trang, mỗi ca chạy thêm với mạng chậm, mất trả lời, và trả lời tới sau thao tác kế:
+
+1. Gõ nhanh ba ô rồi dán ngay vào ô thứ hai lúc số của nó chưa lưu.
+2. Câu hỏi xóa trắng đang mở thì đồng nghiệp đổi đúng ô đó.
+3. Gõ giá rồi đổi ngày cùng chuyến sang tháng khác trước khi giá lưu: giá vẫn vào đúng chuyến, hoặc nằm ở khay.
+4. Hoàn tác đổi ngày sau khi đồng nghiệp đã đổi ngày đó: bị hỏi, không đè. Đổi ngày hai lần rồi Hoàn tác: về đúng ngày in ở dòng vừa bấm.
+5. Thêm hai khoản cùng loại liền tay ở khung ô Khác: đủ hai khoản, không khoản nào bị ghi hai lần.
+6. Khung ô Khác đang mở thì chuyến bị xóa hay chuyển đi: chữ đang gõ còn nguyên.
+7. Dán khi có một lệnh chưa rõ kết quả: không gửi gì cho tới khi rõ, không mất bảng dán.
+8. Khung ô Khác còn một khoản chưa rõ kết quả: số gõ sau vẫn được nhận, đứng chờ đúng thứ tự và ghi đúng một lần sau khi bấm Thử lại. Đóng khung thì câu ở góc màn nêu nó, rời trang thì trang hỏi.
 
 ## 10. Bị từ chối thì dừng tới đâu
 
@@ -191,5 +235,42 @@ Cách xét do Claude đặt, mô hình và chuẩn riêng đã chạy:
 8. Lệnh từng mất trả lời mà lần hỏi lại gặp mất quyền thì vẫn là `unknown`: lần đầu có thể đã ghi.
 9. Đổi ngày sang một tháng đang khóa: chỉ lệnh đó bị từ chối, không dừng tháng cũ của chuyến.
 10. `on.snapshot` nhận thêm tháng của **mọi dòng trong sổ** (`thang`), không chỉ của tháng đang xem: đổi tháng trên màn không phải là chuyến bị xóa.
+11. **Lời trên màn phải đúng.** "Sổ đang có …" và hai nút chọn chỉ hiện khi màn đã vẽ bản sổ mới hơn bản mà lệnh bị từ chối đã gửi. Trước đó ô chỉ ghi "chưa lưu". Vẽ lại bản cũ không
+    phải là đã thấy số của đồng nghiệp.
+12. **Số chưa lưu luôn tìm lại được.** Dòng có số chưa lưu không bị lọc Cần xử lý giấu đi, dù chuyến vừa có giá của đồng nghiệp. Xem tháng khác thì đầu sổ vẫn nêu còn số chưa lưu, như
+    câu "Chưa lưu …" của đường hôm nay.
+13. Ô số chỉ có một đường nhập: Ctrl, Shift hay Alt + bấm không được mở ô nhập cũ.
+
+Điểm 11 tới 13, mục 6 điểm 10, 11 và câu "vẫn dừng" ở mục 7 thêm sau lượt review độc lập 1/1/2027; ca suốt đường ở
+[`test_pg_v7_nhap_lieu_canh_bao.py`](../cong-no-web-handoff/tools/test_pg_v7_nhap_lieu_canh_bao.py).
 
 Ca bắt buộc nằm ở [`hai-may.js`](../scripts/kiem-nhap-lieu/hai-may.js): hai lõi riêng, một máy chủ giả. Lõi thật chạy đúng các ca đó; PostgreSQL thật có ca hai phiên chồng nhau; trang có ca hai trình duyệt.
+
+## 11. Chặng 6: gỡ gì, còn gì
+
+ĐỀ XUẤT của Claude 1/1/2027, đã có mã ở PR 1241, chưa merge, chưa triển khai. Công tắc, và đường cũ trong `edit-ui`, `fee-ui`, `hoan-tac-ui`, `cau-hoi-mo`, `api.js`, đã gỡ 2/1/2027, cùng `loi-bong`, `gia-cho-ui`, `phi-cho-ui`; lệnh ghi cuối trong `khung-phi-gui` cũng đã gỡ (mức trần một cửa: ghi 0).
+
+| Phần | Kết cục |
+| --- | --- |
+| `?nhap-loi=1`, `WEBDEBIT_NHAP_LOI` và mọi nhánh "đường cũ" của ô giá, phí, nội địa, ngày | Xóa. Trang chỉ còn một đường |
+| `so-khach-v7-loi-bong.js` (chạy bóng) | Xóa cùng test của nó: không còn đường cũ để so |
+| `so-khach-v7-gia-cho-ui.js`, `so-khach-v7-phi-cho-ui.js` | Xóa. Phần vẽ và lời lõi còn dùng chuyển sang `loi-ve`; dời tiêu điểm chuyển sang `loi-dom` |
+| Lệnh ghi giá, phí, ngày trong `edit-ui`, `fee-ui`, `khung-phi-gui`, `hoan-tac-ui`, `cau-hoi-mo` | Gọi ý định của lõi; tên lệnh không còn ở các file này |
+| Hàng đợi chung trong `so-khach-v7-api.js` | Giữ cho lệnh không thuộc lõi (phiếu thu, xóa dòng, ô chữ…), cùng một kênh với tầng gửi. Phần chỉ phục vụ giá và phí theo đường cũ thì xóa |
+
+**Bốn lệnh không qua lõi vẫn chỉ được viết ở tầng gửi** (`so-khach-v7-loi-gui.js`), để mức trần `ghi` của `lint:cua` về đúng 0 mà không cần danh sách ngoại lệ:
+
+- `chu(hàng, trường, chữ)`: ô chữ của chuyến và dòng sổ gốc. Chỉ nhận tên trường chữ; `unit_price_vnd`, `event_date`, nội địa thì ném lỗi.
+- `doiLoai(khoản, loại mới, số, ghi chú)`: đổi loại của một khoản. Cùng loại thì ném lỗi, vì việc đó là của lõi.
+- `xoaNhieu(các khoản)`: từ hai khoản. Một khoản thì ném lỗi, vì việc đó là của lõi.
+- `themNhieu(các hàng, loại, số, ghi chú)`: thêm một khoản vào từ hai hàng một lượt (khung phí nhiều chuyến). Một hàng thì ném lỗi, vì việc đó là của lõi.
+
+**Chứng minh đã gỡ**, đủ cả năm:
+
+1. `lint:cua` báo `ghi 0` và file mức trần không còn mục `ghi` nào; thử cài lại một lời gọi `quick('price', …)` ở `edit-ui` thì đỏ.
+2. Không còn chữ `nhap-loi` trong mã trang, gói dựng sẵn và bộ test.
+3. Bốn hàm trên bị gọi sai việc (trường tiền, cùng loại, một khoản, một hàng) thì ném lỗi, có ca thử cho từng hàm.
+4. Mỗi test cũ bị xóa đều có tên test mới giữ hành vi đó, hay lý do hành vi đó không còn; bảng này nằm trong PR.
+5. Toàn bộ ca của `test_pg_v7_nhap_lieu.py` đạt trên bản không còn công tắc, trên PostgreSQL 18.
+
+Lùi bản: trang mới gặp máy chủ cũ thì mọi lệnh bị trả 422, không ghi gì, số còn tại ô kèm "chưa lưu" (thử 1/1/2027, PostgreSQL 17). Vì vậy lùi thì lùi trang trước, máy chủ sau.

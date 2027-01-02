@@ -9,6 +9,15 @@
 const js = require("@eslint/js");
 const globals = require("globals");
 
+// Ranh giới của lõi nhập liệu Sổ khách (specs/so-khach-loi-nhap.md mục 5). Ca phải đỏ của từng dòng: scripts/test-mot-cua-nhap-lieu.js.
+const NHAP = "cong-no-web-handoff/preview/so-khach-v7-loi-";
+const camTen = (message, ...names) => ["error", ...names.map((name) => ({ name, message }))];
+const camGoi = (message, ...names) => ({ selector: `MemberExpression[property.name=/^(${names.join("|")})$/]`, message });
+const TRANG = ["document", "window", "globalThis", "self", "localStorage", "sessionStorage", "navigator", "location"];
+const MANG = ["fetch", "XMLHttpRequest", "WebSocket", "EventSource"];
+const GIO = ["setTimeout", "setInterval", "requestAnimationFrame", "queueMicrotask", "performance"];
+const GUI_LENH = ["submit", "submitSeries", "submitOffset", "quick", "cellRun", "sendBeacon"];
+
 module.exports = [
   {
     ignores: [
@@ -59,6 +68,15 @@ module.exports = [
         SoKhachV7ThuTu: "readonly",   // thứ tự chuyến theo file booking (so-khach-v7-thu-tu.js)
         SoKhachV7GiaLa: "readonly",   // luật đơn giá lạ, chung với Việc cần làm (so-khach-v7-gia-la.js)
         SoKhachV7ConTro: "readonly",   // con trỏ đi đâu khi gõ giá (so-khach-v7-con-tro.js)
+        SoKhachV7LoiO: "readonly",      // ô và số đã thấy của lõi (so-khach-v7-loi-o.js)
+        SoKhachV7LoiKhay: "readonly",   // khay "Chưa vào ô nào" của lõi (so-khach-v7-loi-khay.js)
+        SoKhachV7LoiDan: "readonly",   // dán vào lõi (so-khach-v7-loi-dan.js)
+        SoKhachV7LoiDongTong: "readonly",   // dòng tổng của màn lõi (so-khach-v7-loi-dong-tong.js)
+        SoKhachV7LoiVe: "readonly",   // vẽ ô số theo trạng thái của lõi (so-khach-v7-loi-ve.js)
+        SoKhachV7LoiBoGo: "readonly",   // bộ gõ đang ghép chữ ở ô nhập của màn lõi (so-khach-v7-loi-bo-go.js)
+        SoKhachV7LoiNhap: "readonly",   // lõi nhập liệu (so-khach-v7-loi-nhap.js)
+        SoKhachV7LoiGui: "readonly",   // tầng gửi lệnh của lõi (so-khach-v7-loi-gui.js)
+        SoKhachV7DsKhach: "readonly",   // nhóm, xếp, đặt nhãn danh sách khách (so-khach-v7-ds-khach.js)
         SoKhachV7ChiaCot: "readonly",
         SoKhachV7DatKhoi: "readonly",   // đặt các khối của trang sổ vào chỗ sau khi vẽ (so-khach-v7-dat-khoi.js)
         SoKhachV7SoBangGia: "readonly",   // so tên, so hai bảng giá cho khung Bảng giá (so-khach-v7-so-bang-gia.js)
@@ -97,6 +115,31 @@ module.exports = [
         TDN: "readonly",          // THEO-DOI-02: các khối của tab Hôm nay (theo-doi-hom-nay-*.js)
         BanThu: "readonly",       // lớp giả của bản bấm thử (ban-thu-shim.js)
       },
+    },
+  },
+  {
+    files: [`${NHAP}nhap.js`],
+    rules: {
+      "no-restricted-globals": camTen("Lõi nhập liệu là hàm thuần: không chạm trang, mạng hay giờ.", ...TRANG, ...MANG, ...GIO, "Date", "crypto"),
+      "no-restricted-properties": ["error", { object: "Math", property: "random", message: "Lõi không tự lấy số ngẫu nhiên: mã lệnh do lớp ngoài cấp." }],
+      "no-restricted-syntax": ["error", camGoi("Lõi không gửi lệnh, không đặt con trỏ.", ...GUI_LENH, "focus")],
+    },
+  },
+  {
+    files: [`${NHAP}gui.js`],
+    rules: {
+      "no-restricted-globals": camTen("Tầng gửi không chạm trang, không hẹn giờ; mạng đi qua so-khach-v7-api.js.", ...TRANG, ...MANG, ...GIO),
+      "no-restricted-syntax": ["error",
+        camGoi("Tầng gửi chỉ đi qua kênh cellRun của so-khach-v7-api.js.", ...GUI_LENH.filter((name) => name !== "cellRun"), "focus"),
+        { selector: "AssignmentExpression > MemberExpression.left[property.name='saw']", message: "Số đã thấy do lõi giữ, tầng gửi không được đổi." },
+        { selector: "AssignmentExpression > MemberExpression.left[object.property.name='saw']", message: "Số đã thấy do lõi giữ, tầng gửi không được đổi." }],
+    },
+  },
+  {
+    files: [`${NHAP}dom.js`, `${NHAP}ve.js`],
+    rules: {
+      "no-restricted-globals": camTen("Lớp nối trang không gửi lệnh: việc đó của so-khach-v7-loi-gui.js.", ...MANG),
+      "no-restricted-syntax": ["error", camGoi("Lớp nối trang không gửi lệnh: việc đó của so-khach-v7-loi-gui.js.", ...GUI_LENH)],
     },
   },
   {

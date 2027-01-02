@@ -1,0 +1,86 @@
+{
+  "so-khach-v7-cau-hoi-mo.js": {
+    "con-tro": 1
+  },
+  "so-khach-v7-cot-phi-ui.js": {
+    "con-tro": 2
+  },
+  "so-khach-v7-debit-ui.js": {
+    "con-tro": 17
+  },
+  "so-khach-v7-edit-ui.js": {
+    "con-tro": 19
+  },
+  "so-khach-v7-entry-ui.js": {
+    "con-tro": 14
+  },
+  "so-khach-v7-fee-ui.js": {
+    "con-tro": 13
+  },
+  "so-khach-v7-ghi-chu-khach-ui.js": {
+    "con-tro": 6
+  },
+  "so-khach-v7-ghi-chu-ui.js": {
+    "con-tro": 3
+  },
+  "so-khach-v7-head-ui.js": {
+    "con-tro": 3
+  },
+  "so-khach-v7-history-ui.js": {
+    "con-tro": 2
+  },
+  "so-khach-v7-hoi-gia.js": {
+    "con-tro": 4
+  },
+  "so-khach-v7-images-ui.js": {
+    "con-tro": 2
+  },
+  "so-khach-v7-khung-phi-gui.js": {
+    "con-tro": 6
+  },
+  "so-khach-v7-kieu-bang-ui.js": {
+    "con-tro": 2
+  },
+  "so-khach-v7-loc-ui.js": {
+    "con-tro": 1
+  },
+  "so-khach-v7-month-ui.js": {
+    "con-tro": 2
+  },
+  "so-khach-v7-offset-ui.js": {
+    "con-tro": 13
+  },
+  "so-khach-v7-pay-ui.js": {
+    "con-tro": 1
+  },
+  "so-khach-v7-phone-ui.js": {
+    "con-tro": 3
+  },
+  "so-khach-v7-price-ui.js": {
+    "con-tro": 16
+  },
+  "so-khach-v7-ps-ui.js": {
+    "con-tro": 6
+  },
+  "so-khach-v7-row-ask-ui.js": {
+    "con-tro": 7
+  },
+  "so-khach-v7-sheet-ui.js": {
+    "con-tro": 3
+  },
+  "so-khach-v7-sua-phieu-hop-ui.js": {
+    "con-tro": 11
+  },
+  "so-khach-v7-sua-phieu-ui.js": {
+    "con-tro": 7
+  },
+  "so-khach-v7-trips-ui.js": {
+    "con-tro": 1
+  },
+  "so-khach-v7-ui.js": {
+    "con-tro": 19
+  },
+  "so-khach-v7-vat-ui.js": {
+    "con-tro": 3
+  }
+}

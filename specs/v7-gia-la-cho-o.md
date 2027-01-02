@@ -125,7 +125,7 @@ Vài chỗ trang vẫn chọn một cách hiểu *(tự chọn)*, vì dừng ở
 | Tab từ một giá vừa gõ: sắp gõ phụ phí của chuyến đó | Chuyến đó không có phụ phí mà để con trỏ ở ô phụ phí rồi đi trả lời: giá kế tiếp thành phụ phí |
 | Thêm lẻ một phụ phí xong: số kế tiếp là giá của chuyến còn trống, không phải của một chuyến đã có giá | Đang gõ lại cả giá lẫn phụ phí của các chuyến đã có giá, và cột giá còn dở ở chỗ khác |
 | Bấm vào ô đã có số mà không gõ gì: chỉ xem | Định gõ lại từ ô đó sau khi trả lời |
-| Esc ở câu hỏi: để giá đó chờ, làm tiếp | Muốn gõ lại chính ô đó mà không nhìn màn: gõ thẳng, không cần Esc |
+| Esc ở câu hỏi: để giá đó chờ, con trỏ về chỗ đang gõ dở như luật ở trên | Muốn gõ lại chính giá đó mà không nhìn màn: gõ thẳng lúc câu hỏi còn mở, đừng Esc trước |
 | Cột giá gõ hết rồi, trả lời giá trên trong dãy giá chờ: số gõ tiếp là lời sửa cho giá ngay dưới | Giấy còn dư một số: số đó thay số đang chờ ở dưới; câu hỏi của nó đang mở ngay cạnh |
 
 ### Hết chuyến, và chỗ sổ không nhận được số

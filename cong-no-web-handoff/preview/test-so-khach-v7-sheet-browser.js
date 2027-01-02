@@ -539,6 +539,13 @@ for (const [field, sent] of [['event_date', ['/api/v7/trips/info', 12, '2026-09-
     await changeWhileTyping(tools, 12, without11);
     await take(tools.page, field).click();
     await settled(tools.page);
+    // Trang coi lượt đọc mang việc người khác là sổ chưa vẽ: lệnh đối chiếu không đi, và câu nêu ô, chuyến (chủ đã đồng ý giữ lại).
+    if (field === 'origin') {
+      assert.deepEqual(sheetSends(tools.world), []);
+      assert.equal(await tools.page.locator('.cn-toast .live-notice').innerText(),
+        'Chưa xử lý ô điểm đi của chuyến DEMU0000012. Lệnh vừa bấm chưa ghi vì sổ vừa đổi. Xem lại số mới rồi bấm lại.');
+      return;
+    }
     assert.deepEqual(sheetSends(tools.world), [sent]);
   }, threeDiffs));
 }

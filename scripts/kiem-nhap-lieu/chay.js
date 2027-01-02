@@ -24,7 +24,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
-const { NHOM, NGOAI_SACH, KEM_SACH, sinh, rutGon, dauHieu, chuDau, ke, doPhu, kePhu } = require("./chuoi.js");
+const { NHOM, NGOAI_SACH, KEM_SACH, sinh, sinhCoDinh, rutGon, dauHieu, chuDau, ke, doPhu, kePhu } = require("./chuoi.js");
 const { choi, PREVIEW } = require("./nguoi-go.js");
 const { soVoiMong, ketQua, cungLoi } = require("./ca.js");
 const { chayNhanh, SEED_CO_DINH } = require("./nhanh.js");
@@ -85,7 +85,7 @@ const phamVi = (luot, tatLuot) => `lượt ${luot === "sach" ? "sạch" : "đầ
 async function tim() {
   const luot = lay("--luot", "day-du"), batDau = Date.now();
   if (!["sach", "day-du"].includes(luot)) throw new Error(`--luot chỉ nhận sach hay day-du, không có "${luot}"`);
-  const tatLuot = [...new Set([...(luot === "sach" ? Object.keys(NGOAI_SACH) : []), ...tat])], la = tatLuot.filter((k) => !(k in NHOM) || k === "gia");
+  const tatLuot = [...new Set([...(luot === "sach" ? Object.keys(NGOAI_SACH) : []), ...tat])], la = tatLuot.filter((k) => k !== "hang-rieng" && !(k in NHOM) || k === "gia");
   if (la.length) throw new Error(`không tắt được nhóm ${la.join(", ")}`);
   let ra = lay("--ra"), chay = 0, coBao = 0, daGhi = 0;
   const dem = { "chua-nhan-dien": [], "khong-ket-luan": [], dat: [] }, kieu = new Map(), phu = { viec: {}, soDinh: 0, soGo: 0 };
@@ -142,7 +142,7 @@ async function tim() {
 async function chonXanh(can) {
   const lay = [], daCo = new Set();
   for (let h = hatDau; lay.length < can; h += 1) {
-    const chuoi = sinh(h), dau = chuDau(dauHieu(chuoi, { loai: "" }));
+    const chuoi = sinhCoDinh(h), dau = chuDau(dauHieu(chuoi, { loai: "" }));
     if (daCo.has(dau) || (JSON.stringify(chuoi).match(/"so":"/g) ?? []).length < 6) continue;
     const { loi, hut, hong } = await choi(chuoi, { goc });
     if (loi.length || hut || hong) continue;
@@ -159,7 +159,7 @@ async function coDinh() {
   for (const { hat: h, mong } of SEED_CO_DINH) {
     let dau;
     for (let i = 0; i < lap; i += 1) {
-      const kq = await choi(sinh(h), { goc }), { moi, het } = soVoiMong(kq.loi, mong), chu = JSON.stringify([kq.loi, kq.vet]);
+      const kq = await choi(sinhCoDinh(h), { goc }), { moi, het } = soVoiMong(kq.loi, mong), chu = JSON.stringify([kq.loi, kq.vet]);
       khop += ketQua(kq, mong) === "khop-baseline" ? 1 : 0;
       dau ??= chu;
       if (ketQua(kq, mong) !== "khop-baseline") sai.push(`hạt ${h}: ${kq.hong ?? `hụt ${kq.hut}, lỗi mới ${moi.join(", ") || "không"}, không còn ${het.join(", ") || "không"}`}`);

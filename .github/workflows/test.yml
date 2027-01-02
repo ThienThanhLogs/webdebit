@@ -314,8 +314,20 @@ jobs:
             echo "::warning::playwright install-deps lượt $i lỗi hoặc quá 4 phút"
           done
           exit 1
-      - name: Trang đang chạy trên web
+      - name: Nhập liệu suốt đường, mọi ca
         run: uv run --python 3.14 python cong-no-web-handoff/tools/test_pg_v7_nhap_lieu.py --anh anh-nhap-lieu
+      # Chuỗi gõ ngẫu nhiên trên trang, máy chủ giả. Ba nhóm bị tắt: phím ↑↓ và gõ theo hàng ở sổ có
+      # cột phí riêng còn chờ chủ nghiệp vụ; chuyến mất khỏi bảng trước lúc gõ cũng vậy (docs/decisions/nhap-lieu-01.md).
+      - name: Gõ ngẫu nhiên
+        run: node scripts/kiem-nhap-lieu/chay.js --tat hang-rieng,mui-ten,mat-dong --chuoi 60 --hat 70
+      - name: Tầng gửi của lõi, hai và ba máy, chuỗi ngẫu nhiên
+        run: uv run --python 3.14 python cong-no-web-handoff/tools/test_pg_v7_loi_gui.py --chuoi 80
+      - name: Bốn cửa của lệnh không qua lõi
+        run: uv run --python 3.14 python cong-no-web-handoff/tools/test_pg_v7_loi_gui_cua.py
+      - name: Khung ô Khác, hai người cùng lúc
+        run: uv run --python 3.14 python cong-no-web-handoff/tools/test_pg_v7_loi_gui_khung.py
+      - name: Khung ô Khác trên trang thật, người khác ghi trước
+        run: uv run --python 3.14 python cong-no-web-handoff/tools/test_pg_v7_loi_gui_trang.py
       - name: Ảnh màn của ca đỏ (dữ liệu giả)
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

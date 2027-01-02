@@ -1,13 +1,8 @@
 {
  "the": "v403",
  "ten": "Câu \"chưa lưu\" của một phụ phí biến mất khi một giá khác lưu xong",
- "mong": [
-  {
-   "loai": "BAO-ROI-MAT",
-   "o": "11:phi",
-   "so": "301000"
-  }
- ],
+ "daSua": "2/1/2027, NHAP-LIEU-01 chặng 6 (PR 1241, chưa lên web)",
+ "mong": [],
  "chuoi": {
   "phien": 1,
   "hat": null,

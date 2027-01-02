@@ -1,0 +1,125 @@
+{
+ "the": null,
+ "ten": "Ô đang hiện số lấy từ khay, lệnh trước về kèm giá đồng nghiệp vừa ghi ở chính ô đó: gõ số khác rồi Enter thì giá của họ còn nguyên, số mình nằm ở chưa lưu",
+ "mong": [],
+ "chuoi": {
+  "phien": 1,
+  "hat": null,
+  "mau": {
+   "cot": "rieng",
+   "chuyen": [
+    {
+     "id": 11,
+     "ngay": "2026-09-15",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 12,
+     "ngay": "2026-09-16",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 13,
+     "ngay": "2026-09-17",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 14,
+     "ngay": "2026-09-18",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 15,
+     "ngay": "2026-09-19",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 16,
+     "ngay": "2026-09-20",
+     "gia": "50000000",
+     "phi": []
+    }
+   ]
+  },
+  "nhip": 60,
+  "buoc": [
+   {
+    "ma": 0,
+    "lam": "luot",
+    "tu": "12:gia",
+    "viec": [
+     {
+      "so": "41030000",
+      "o": "12:gia",
+      "phim": "Enter"
+     },
+     {
+      "lam": "mang",
+      "viec": "het",
+      "thu": 0
+     },
+     {
+      "lam": "chen",
+      "truoc": 14
+     },
+     {
+      "lam": "tin"
+     },
+     {
+      "lam": "mang",
+      "viec": "het",
+      "thu": 0
+     },
+     {
+      "so": "41040000",
+      "o": "13:gia",
+      "phim": "Enter"
+     },
+     {
+      "so": "41050000",
+      "o": "14:gia",
+      "phim": "Enter"
+     }
+    ]
+   },
+   {
+    "ma": 1,
+    "lam": "luot",
+    "tu": "12:gia",
+    "viec": [
+     {
+      "lam": "nguoi-khac",
+      "o": "12:gia",
+      "so": "61070000"
+     },
+     {
+      "lam": "mang",
+      "viec": "het",
+      "thu": 0
+     },
+     {
+      "so": "41070000",
+      "o": "12:gia",
+      "phim": "Enter"
+     },
+     {
+      "lam": "mang",
+      "viec": "het",
+      "thu": 0
+     }
+    ]
+   },
+   {
+    "ma": 2,
+    "lam": "mang",
+    "viec": "het",
+    "thu": 0
+   }
+  ]
+ }
+}

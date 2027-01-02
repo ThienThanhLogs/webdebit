@@ -13,12 +13,12 @@
 
 "use strict";
 
-const { sinh, NGOAI_SACH, VIEC_BAM } = require("./chuoi.js");
+const { sinh, sinhCoDinh, NGOAI_SACH, VIEC_BAM } = require("./chuoi.js");
 const { choi } = require("./nguoi-go.js");
 const { docCa, soVoiMong } = require("./ca.js");
 
 const SEED_CO_DINH = require("./seed-co-dinh.json");
-const HAT_XANH = [1005, 1009, 1031, 1039, 1059, 1066, 1096, 1106, 1123, 1145, 1148, 4048, 4074];
+const HAT_XANH = [1005, 1009, 1031, 1039, 1059, 1066, 1096, 1106, 1123, 1145, 1148, 4000, 4003, 4004, 4012, 4048, 4067, 4074, 4091];
 
 // Các seed của lượt sạch mà dot-bien.js đem thử với lỗi cài chỉ luatSach mới thấy.
 const HAT_SACH = Array.from({ length: 12 }, (_, i) => 1500000 + i);
@@ -27,7 +27,7 @@ const HAT_SACH = Array.from({ length: 12 }, (_, i) => 1500000 + i);
  * không có lỗi mới; hong: bộ kiểm không chạy hết được chuỗi đó; het: các lỗi đã khai mà không còn ra. `sach`: chạy HAT_SACH theo luật của lượt sạch thay cho bộ nhanh. */
 async function chayNhanh({ goc, sach = false, chay = choi } = {}) {
   let lan = 0;
-  const het = [], viec = sach ? HAT_SACH.map((h) => [h, sinh(h, { tat: Object.keys(NGOAI_SACH) }), []]) : [...docCa().map((ca) => [ca.file, ca.chuoi, ca.mong]), ...HAT_XANH.map((h) => [h, sinh(h), []]), ...SEED_CO_DINH.map((x) => [x.hat, sinh(x.hat), x.mong])];
+  const het = [], viec = sach ? HAT_SACH.map((h) => [h, sinh(h, { tat: Object.keys(NGOAI_SACH) }), []]) : [...docCa().map((ca) => [ca.file, ca.chuoi, ca.mong]), ...HAT_XANH.map((h) => [h, sinhCoDinh(h), []]), ...SEED_CO_DINH.map((x) => [x.hat, sinhCoDinh(x.hat), x.mong])];
   for (const [hat, chuoi, mong] of viec) {
     lan += 1;
     const { loi, hut, hong, vetBuoc } = await chay(chuoi, { goc, sach }), so = soVoiMong(loi, mong);

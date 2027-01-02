@@ -88,7 +88,9 @@ test('ô giá và ô cột phụ phí riêng: Tab ghi rồi sang ô kế, Enter 
   await page.waitForFunction(() => document.querySelector('td.editable[data-trip="11"]')?.textContent.startsWith('55.000.000'));
   assert.equal(await focused(page), 'trip-11:7:other_fee_vnd');
   await settled(page);
-  assert.deepEqual(posts(world).at(-1), ['/api/v7/trips/price', { ...posts(world).at(-1)[1], trip_id: 11, unit_price_vnd: '55000000', other_fee_vnd: null }]);
+  const sent = posts(world).at(-1)[1];   // SK-001: lệnh giá gửi số đã thấy (saw), không gửi phụ phí
+  assert.deepEqual(posts(world).at(-1), ['/api/v7/trips/price',
+    { customer_id: 1, expected_version: sent.expected_version, idempotency_key: sent.idempotency_key, trip_id: 11, unit_price_vnd: '55000000', saw: { month: '2026-09', state: 'value', vnd: '50000000' } }]);
   await price(13).click();
   await page.keyboard.press('Escape');
   assert.equal(await focused(page), 'trip-13:6:unit_price_vnd');

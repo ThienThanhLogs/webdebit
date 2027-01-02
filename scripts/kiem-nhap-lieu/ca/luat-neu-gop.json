@@ -1,18 +1,8 @@
 {
  "the": "luat-neu-gop",
  "ten": "Sổ vừa đổi thì mọi giá đang chờ bị bỏ, câu báo nêu ba ô rồi chỉ đếm phần còn lại (đúng HANG-DOI-GIU-SO-01 (5), yếu hơn I2)",
- "mong": [
-  {
-   "loai": "NEU-GOP",
-   "o": "15:gia",
-   "so": "41050000"
-  },
-  {
-   "loai": "NEU-GOP",
-   "o": "16:gia",
-   "so": "41060000"
-  }
- ],
+ "daSua": "2/1/2027, NHAP-LIEU-01 chặng 6 (PR 1241, chưa lên web)",
+ "mong": [],
  "chuoi": {
   "phien": 1,
   "hat": null,

@@ -97,6 +97,7 @@
     // Giá lạ đang chờ ở ô (GIA-DON-VI-01): kể riêng, chuyến đó thôi nằm trong số thiếu giá.
     const held = ctx.heldPrices(data);
     for (const item of held) add(item.month, item.key, 'giá chưa ghi');
+    for (const item of ctx.loiChuaLuu?.() ?? []) add(item.month, item.key, 'số chưa lưu');
     for (const item of ctx.missingPrice(data)) if (!held.some(one => one.key === item.key)) add(item.month, item.key, 'chuyến thiếu giá');
     for (const trip of trips) {
       if (trip.status === 'pending_review') add(trip.month, `trip-${trip.id}`, 'chuyến chờ kiểm');
@@ -239,9 +240,10 @@
   // Sau lần chuyển tay mà máy đổi ngày theo Sheet thì chuyến không còn ở tháng `to`: dòng này hết đúng, không vẽ.
   const stillThere = (ghost, trips) => ghost.kind !== 'trip' || monthKey(trips.find(trip => String(trip.id) === String(ghost.id))?.month) === ghost.to;
   const ghostRows = (trips, key) => ghosts.map(ghost => ghost.month !== key || !stillThere(ghost, trips) ? '' : `<tr class="ghost"><td colspan="${columns.count()}">`
-    + `↪ ${escape(ghost.container || 'Chuyến')} (ngày cũ ${escape(dateText(ghost.oldIso))}) đã chuyển sang tháng ${monthLabel(ghost.to)}`
+    + `↪ ${escape(ghost.container || 'Chuyến')} (${ghost.oldIso ? `ngày cũ ${escape(dateText(ghost.oldIso))}` : 'trước đó chưa có ngày'}) đã chuyển sang tháng ${monthLabel(ghost.to)}`
     + `<button type="button" class="ghost-go" data-go-row="${escape(`${ghost.kind}-${ghost.id}`)}">Xem</button>`
-    + `<button type="button" class="ghost-undo" data-ghost="${escape(`${ghost.kind}-${ghost.id}-${ghost.month}`)}">Hoàn tác</button></td></tr>`).join('') + sheetGhostRows(trips, key);
+    // Dòng trước đó chưa có ngày thì không có gì để hoàn tác: máy chủ không nhận ngày trống (INVALID_DATE).
+    + `${ghost.oldIso ? `<button type="button" class="ghost-undo" data-ghost="${escape(`${ghost.kind}-${ghost.id}-${ghost.month}`)}">Hoàn tác</button>` : ''}</td></tr>`).join('') + sheetGhostRows(trips, key);
 
   // Dòng tổng: tổng từng cột phụ phí (chuyến đã tính tiền và dòng sổ gốc của tháng) và Thành tiền của server. Đã thu ở số nợ của tháng và
   // khối phiếu thu (SO-GON-06). Không có chữ "Cộng" (SO-KHACH-MOT-TO-01 (7)): dòng đậm dưới cột số tự nói là tổng.
@@ -250,7 +252,7 @@
     return `<tr class="subtotal" aria-label="Tổng tháng ${number}"><td colspan="2" class="subtotal-act">`
       + `<button class="add-month-adjustment" data-month="${escape(item.month)}" ${active ? '' : 'disabled '}aria-label="Điều chỉnh cả tháng ${number}" data-tip="Điều chỉnh cả tháng ${number}">Điều chỉnh…</button>`
       + `</td><td colspan="${columns.unitPrice() - 2}" class="subtotal-note">${open ? '<span class="tam-tinh">tạm tính</span>' : ''}</td>`
-      // Ô dừng của cột giá: Enter ở chuyến cuối tới đây, nên số gõ tiếp theo đà không đè lên chuyến nào (so-khach-v7-gia-cho-ui.js).
+      // Ô dừng của cột giá: Enter ở chuyến cuối tới đây, nên số gõ tiếp theo đà không đè lên chuyến nào (so-khach-v7-loi-dom.js).
       + `<td class="num unit-total" tabindex="-1" data-stop="price" title="Chỉ cộng giá đã có; bỏ qua chuyến thiếu giá, chờ kiểm hoặc đã loại">${fmt(totals.unitPriceVnd)}</td>`
       + `${feeTotalCells}${num(fmt(totals.chargesVnd), 'amount-total')}</tr>`;
   }

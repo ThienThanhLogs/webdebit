@@ -494,14 +494,14 @@
     // HANG-DOI-GIU-SO-01 (6): đang gõ dở một ô trong sổ thì không vẽ, dù ai gọi: giữ bản mới, vẽ khi rời ô (paintWhenFree).
     // Trả true khi hoãn, false khi đã vẽ.
     function renderSnapshot(data, asked = null) {
-      if (typingBox(asked) || ctx.midNumber()) { snapshot = data; paintWhenFree(); return true; }
+      if (typingBox(asked)) { snapshot = data; paintWhenFree(); return true; }
       drawSnapshot(data);
       return false;
     }
     // Câu hỏi chuyển tháng còn mở không cản việc vẽ: dời theo sang bảng mới (so-khach-v7-cau-hoi-mo.js).
-    const drawSnapshot = data => ctx.heldDraw(data, () => asks.draw(data, drawBook));   // giá lạ đang chờ ở ô đứng yên (so-khach-v7-gia-cho-ui.js)
+    const drawSnapshot = data => { asks.draw(data, drawBook); ctx.tellLostWaits(); };   // khoản phí chờ phải bỏ vì sổ đổi thì nói sau khi vẽ xong
     function drawBook(data) {
-      const focus = ctx.focusMark();   // vẽ lại thay cả #app: giữ tiêu điểm ở đúng ô (so-khach-v7-edit-ui.js)
+      ctx.loiTruocVe?.(); const focus = ctx.focusMark();   // vẽ lại thay cả #app: giữ tiêu điểm ở đúng ô (so-khach-v7-edit-ui.js); lõi nhập liệu gỡ ô nhập của nó trước đó
       redrawDue = false;
       snapshot = data;
       ctx.imagesOnSnapshot?.(data);
@@ -564,7 +564,6 @@
       ctx.removedAfterRender?.(data, active);
       ctx.roadChoicesAfterRender?.(data, active);
       ctx.priceAfterRender?.(active);
-      ctx.heldAfterRender();
       ctx.psAfterRender?.(data, active);
       ctx.noteAfterRender();
       ctx.entryAfterRender();
@@ -584,7 +583,7 @@
         if (!width || Math.abs(width - fitWidth) <= 1) break;
         if (!refitColumns(width, columnArgs)) { drawBook(data); break; }
       }
-      ctx.markCut(); ctx.psPlace?.(); ctx.focusBack(focus);   // sau lần vẽ cuối: đặt hộp phụ phí, trả tiêu điểm; ghi chú ô gõ dở không bị lần vẽ theo bề ngang xóa mất
+      ctx.loiSauVe?.(); ctx.markCut(); ctx.psPlace?.(); ctx.focusBack(focus);   // sau lần vẽ cuối: đặt hộp phụ phí, trả tiêu điểm; ghi chú ô gõ dở không bị lần vẽ theo bề ngang xóa mất
     }
     let resizing = 0;
     if (typeof window.addEventListener === 'function') {
@@ -632,7 +631,7 @@
     const paintSoon = () => { live.track(new Promise(done => { setTimeout(() => { try { paintWhenFree(); } finally { done(); } }); })); };
     const asks = globalThis.SoKhachV7OpenAsks({ root, api, markOf: cell => ctx.markOf(cell), findMark: mark => ctx.findMark(mark), say: showNotice, paintLater: () => paintWhenFree() });
     // Hàng đợi chỉ sống trong trang. Rời đi khi đang ghi hoặc chưa rõ kết quả sẽ mất các lệnh chưa gửi.
-    const unsaved = () => api.hasPending() || api.saving();
+    const unsaved = () => api.hasPending() || api.saving() || ctx.dateWaits?.();
     // Ô còn mở với chữ vừa gõ (PHIEU-ROI-O-01): sang cửa sổ khác không lưu nữa, nên đóng tab hay tải lại phải hỏi trước.
     window.addEventListener?.('beforeunload', event => {
       if (!unsaved() && !ctx.typedBoxes().length && !ctx.leaveChecks.some(check => check())) return;
@@ -649,7 +648,7 @@
       if (!unsaved()) return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      window.CongNoThongBao?.show(api.saving() || api.sending() || api.progress()?.running
+      window.CongNoThongBao?.show(api.saving() || api.sending() || api.progress()?.running || ctx.dateWaits?.()
         ? 'Sổ đang lưu. Chờ lưu xong rồi chuyển trang.'
         : 'Có thao tác chưa rõ đã lưu chưa. Bấm Thử lại thao tác vừa gửi trước khi chuyển trang.');
     }, true);
@@ -711,8 +710,8 @@
       // Nhả chuột và click đi cùng một lượt của trình duyệt: không hẹn giờ nào chen giữa, gỡ cờ ngay là đủ.
       for (const name of ['pointerup', 'pointercancel']) document.addEventListener(name, () => { pointerHeld = false; }, true);
     }
-    const midway = () => pointerHeld || ctx.midNumber()
-      || CongNoMenu.isOpen();   // rời ô bằng cách bấm ⋯: vẽ lại lúc này là menu vừa mở tự đóng
+    const midway = () => pointerHeld
+      || CongNoMenu.isOpen();  // rời ô bằng cách bấm ⋯: vẽ lại lúc này là menu vừa mở tự đóng
     function paintWhenFree() {
       clearTimeout(paintWait);
       const now = document.activeElement;

@@ -5,7 +5,7 @@
 //   daSua  lỗi của ca đã hết trên web từ khi nào, theo việc nào. Ca ở lại để lỗi quay về là đỏ
 //   chuoi  chuỗi tự đủ để phát lại
 //   nguon  lượt CI đã tìm ra lỗi, nếu có; banGoc là chuỗi đầy đủ của lượt đó trước khi rút gọn, phải ra đúng `mong` như `chuoi`.
-//          Chuỗi đầy đủ gặp thêm lỗi của thẻ khác thì khai hết ở mongGoc, vẫn so đúng từng lỗi: mongGoc = `mong` + các lỗi thêm đó
+//          Chuỗi đầy đủ gặp thêm lỗi của thẻ khác thì khai hết ở mongGoc, vẫn so đúng từng lỗi: mongGoc = `mong` + các lỗi thêm đó; theGoc là thẻ của chúng
 //          Chuỗi đầy đủ có cú bấm hụt thì khai đúng số lần ở hutGoc
 //          Chuỗi đầy đủ hóa ra là một lỗi khác với chuỗi ngắn thì để nó ở ca của lỗi đó; nguon.chuoiDayDu chỉ tới file ấy
 //   chuaBaseline   chuỗi đầy đủ phát lại không y hệt: { vi, gap, chuoi } chỉ là bằng chứng để đọc, không bài thử nào chạy

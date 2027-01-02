@@ -71,6 +71,7 @@ Tất cả ở `scripts/kiem-nhap-lieu/`: dữ liệu bịa, máy chủ giả, t
 | Tìm và phát lại | `chay.js` | Dòng lệnh |
 | Cài lỗi ngược | `dot-bien.js` | Chép web ra thư mục tạm, làm hỏng từng chỗ, đòi bộ nhanh đỏ đúng lý do. Tiến trình con có hạn giờ; bị giết, quá hạn hay bộ kiểm hỏng thì không tính là bắt được |
 | Mô hình lõi | `mo-hinh.js`, `thu-mo-hinh.js` | Kiểm các luật ở mục 3 trước khi có mã thật. Con trỏ phải ở đâu, ô phải hiện số nào được tính riêng từ phím đã bấm và gói tin đã tới, không hỏi lõi |
+| Chép giấy | `chep-giay.js` | Một người chép một cột từ giấy, không nhìn màn, chốc chốc quay lại trả lời giá chờ; đồng nghiệp đổi bảng. Chạy trên lõi thật. Bảng ở spec đơn giá lạ nói đúng một ô thì con trỏ phải ở đúng ô đó. Không ai khác sửa giá trong mô hình này, nên máy chủ thấy số đã thấy lệch là lỗi của lõi (`I5`) |
 
 **Bộ kiểm hỏng khác lỗi web.** Chuỗi không chạy hết (hết giờ chờ, không bấm được) thì không kết luận gì về web: báo riêng là "bộ kiểm hỏng", vẫn đỏ. Chỉ khi trang tự ném lỗi mới tính là lỗi web.
 
@@ -110,6 +111,9 @@ Vi phạm được xét trước: bộ kiểm hỏng sau khi đã thấy một v
 
 **Baseline.** `mong` là đúng các lỗi ca đó phải ra hôm nay. Thừa một lỗi là đỏ; thiếu một lỗi cũng đỏ, để người sửa phải ghi nhận bằng cách đặt `mong` về `[]`. Từ đó ca ấy canh lỗi không quay lại. Trong `seed-co-dinh.json`, `the` chỉ là thẻ nên đọc trước, không phép so nào dùng.
 
+**Lỗi còn được phép ra.** Trang chỉ còn một đường nhập (chặng 6) và mọi ca phải sạch, trừ chín mục thuộc ba câu còn chờ chủ chọn (v417, v418, v425). Danh sách đó nằm ở `test-nhap-lieu-kiem.js`, chỉ được bớt:
+chủ chọn xong thì sửa mã rồi để `mong` về `[]`. Lỗi mới thì sửa mã, không khai thêm.
+
 ## 5. Chạy
 
 | Muốn | Lệnh |
@@ -127,6 +131,9 @@ Khi đỏ:
 - **"vi phạm chưa nhận diện" ở lượt sạch**: gõ thường vừa hỏng. Làm như trên, trước mọi việc khác.
 - **"vi phạm chưa nhận diện" ở lượt đầy đủ**: đỏ là bình thường tới khi web hết lỗi nhập liệu. Đọc bảng "theo loại và cột", xem loại nào mới có hay tăng hẳn, rồi mở chuỗi đã lưu. Giống một thẻ thì mới là *có thể* cùng gốc: phải lần trên chính chuỗi đó rồi mới nói.
 - **"không kết luận được"**: file đã lưu nói bước nào hụt hay bộ kiểm hỏng ở đâu. Chưa biết gì về web ở chuỗi đó.
+- **"không áp dụng"** (từ 1/1/2027): sổ cho biết chưa chuyến nào chuyển đi để hoàn tác, hay chuyến không còn trong sổ, nên việc đó không có gì để làm. Đổi ngày một chuyến đã sang tháng khác thì người gõ giả mở tháng đó ra đổi tiếp (từ 2/1/2027): Hoàn tác sau hai lần đổi ngày chỉ lộ ra nhờ vậy. Được đếm riêng, không tính là đã làm. Sổ nói còn mà màn không có thì vẫn là hụt.
+  Lượt dán trước còn "Đang ghi…" hay nút Hoàn tác chưa hiện vì lệnh chưa trả lời thì người gõ giả đợi rồi làm tiếp, như người thật. Thứ cần bấm chưa hiện thì làm như người thật: chốt số gõ dở (trang hoãn vẽ khi ô còn mở), bấm Thử lại nếu trang đang hỏi, chờ thêm ba giây; vẫn không có mới là hụt. Cùng 120 chuỗi (hạt 310000 trở đi), không kết luận được giảm từ 21 xuống 2.
+  Ô bị che cũng vậy: bấm phần còn hở; câu hỏi tại ô đang che thì Esc; câu báo góc màn đang che thì đọc rồi đóng, số chưa lưu nêu trong câu đó tính là đã báo cho các lần gõ trước lúc đóng. Trang tự cất câu đi thì vẫn là lỗi. Câu đã đóng cũng phải đúng: sổ đã có số đó, hay trang tự ghi nó sau khi người gõ đóng câu, là `BAO-SAI`. Cả 11 chuỗi không kết luận được của lượt 300 chuỗi ngày 2/1/2027 (hạt 340000 trở đi) nay kết luận được, không chuỗi nào có vi phạm.
 - **"bấm hụt"**: chỗ định bấm bị che, đang tắt hoặc không còn, nên số của lượt đó chưa hề được gõ. Xem màn trước, không sửa `mong`.
 - **"không còn lỗi"**: web vừa hết một lỗi đã biết. Đặt `mong` của ca đó về `[]`.
 - **"bộ kiểm hỏng"**: chưa biết gì về web. Đọc câu lỗi kèm theo; chuỗi để chạy lại nằm ở file `khong-ket-luan_…` của artifact.
@@ -137,7 +144,7 @@ Khi đỏ:
 
 | Bộ | Khi nào | Gồm | Đo trên PC, 29/12/2026 |
 | --- | --- | --- | --- |
-| Nhanh | Mỗi PR, trong `test.yml` | 4.000 chuỗi mô hình, 41 lỗi cài vào mô hình, 11 lõi sai mà tự nhất quán, 8 ca hai máy, tình huống viết tay của tờ giấy, tiến trình con hỏng của cài lỗi ngược; 35 ca, 4 chuỗi gốc lấy từ CI, 13 seed chạy đúng hết và 12 seed gặp lỗi đã có thẻ trên trình duyệt, một lượt so hai lần phát lại, bảy lượt tìm thật với chuỗi đã biết trước kết quả. Số chuỗi cố định, không phụ thuộc giờ chạy hay số lượt | 81 giây cả hai file (30/12/2026) |
+| Nhanh | Mỗi PR, trong `test.yml` | 4.000 chuỗi mô hình, 41 lỗi cài vào mô hình, 11 lõi sai mà tự nhất quán, 8 ca hai máy, tình huống viết tay của tờ giấy, tiến trình con hỏng của cài lỗi ngược; mọi file trong `ca/`, 4 chuỗi gốc lấy từ CI, các seed chạy đúng hết (`nhanh.js`) và các seed gặp lỗi đã có thẻ (`seed-co-dinh.json`) trên trình duyệt, một lượt so hai lần phát lại, bảy lượt tìm thật với chuỗi đã biết trước kết quả. Số chuỗi cố định, không phụ thuộc giờ chạy hay số lượt | 81 giây cả hai file (30/12/2026) |
 | Cài lỗi ngược | PR sửa chính bộ kiểm (`nhap-lieu-dem.yml`) | Cài 29 lỗi ngược (2 lỗi thử theo luật lượt sạch), không tìm bằng seed mới | 3 phút |
 | Đêm | 03:10 mỗi đêm và chạy tay, tối đa 20 phút mỗi lượt (`nhap-lieu-dem.yml`) | Ba job riêng, mỗi job một màu: `cai-loi`, `sach` 15 phút, `day-du` 15 phút, hai job sau dùng seed mới. Artifact của mỗi lượt giữ tổng kết và mọi chuỗi vi phạm hay không kết luận được | 3 phút; hai lượt tìm khoảng 50 chuỗi mỗi phút |
 
@@ -184,7 +191,15 @@ Thẻ đã biết:
 | Chưa có chuỗi trong bộ này | v338, v346, v351, v367, v377, v404, v419, v428, v429, v431 |
 | Ngoài phạm vi (bot) | v420, v423, v430 |
 
-29 lỗi cài ngược, đều bị bắt đúng loại lỗi: 27 bởi bộ nhanh, 2 bởi các chuỗi và luật của lượt sạch ([nghiệm thu](#12-nghiệm-thu-chặng-0)). Trang chặn việc vẽ đè lúc đang gõ ở hai chỗ; phá một chỗ thì trang vẫn đúng, nên lỗi cài phá cả hai.
+29 lỗi cài ngược, đều bị bắt đúng loại lỗi: 27 bởi bộ nhanh, 2 bởi các chuỗi và luật của lượt sạch ([nghiệm thu](#12-nghiệm-thu-chặng-0)).
+
+**Viết lại cả 29 lỗi cài cho đường nhập mới (2/1/2027, chặng 6).** Gỡ đường cũ xong thì 8 lỗi cài không còn chỗ cài, nhiều lỗi khác nằm ở mã mà số gõ không còn đi qua. Lượt đầu với bộ mới lọt 5, và 2 bị bắt vì lý do khác:
+
+| Lọt vì | Đã làm |
+| --- | --- |
+| Không ca nào thử tình huống đó: bấm chuột ra ngoài; đồng nghiệp thêm chuyến giữa lượt gõ; đồng nghiệp chuyển tháng chuyến đang gõ dở; Esc ở ô phí đang có khoản | thêm bốn ca `dung-…` |
+| Bộ kiểm chỉ đọc câu đếm của đường cũ ("Ghi được 1/3 giá rồi dừng"), nên trang mới nói "Ghi được 3/3 giá" lúc sổ nhận 2 mà vẫn xanh | đọc "Ghi được n/m giá" và "Đã ghi n giá"; chỉ đếm mà không nêu số nào chưa vào thì không tính là đã báo |
+| Lỗi cài không trúng: trang không vẽ lại lúc ô đang mở, hay máy chủ đã chặn trước | cài lại đúng chỗ số có thể sai |
 
 ## 8. Chặn mã mới phá quyền sở hữu (ĐỀ XUẤT)
 
@@ -244,11 +259,13 @@ Phần còn lại của v416 là thẻ v458: hộp "Thành tiền sẽ đổi" �
 
 ## 10. CÒN MỞ, chờ người dùng chọn
 
-1. ĐÃ CHỐT 1/1/2027 ([`NHAP-LIEU-01`](../docs/decisions/nhap-lieu-01.md) (11)): ô kế không còn chắc chắn thì dừng, số vào khay "Chưa vào ô nào"; số đã bắt đầu gõ thì bám đúng ô. Chưa có mã.
-2. ĐÃ CHỐT 30/12/2026 ([`NHAP-LIEU-01`](../docs/decisions/nhap-lieu-01.md) (8)): gõ theo hàng ở sổ chỉ có cột Khác, Enter sang ô giá chuyến kế sau khi phí đã được nhận; bị từ chối hay cần xác nhận thì giữ số và nói rõ. Chưa có mã.
-3. ĐÃ CHỐT 1/1/2027 ([`NHAP-LIEU-01`](../docs/decisions/nhap-lieu-01.md) (12)): chỉ ô xung đột dừng, ô độc lập lưu tiếp; chuyến bị xóa, chuyển và mất quyền, khóa tháng xét riêng. Trang chưa có mã.
+1. ĐÃ CHỐT 1/1/2027 ([`NHAP-LIEU-01`](../docs/decisions/nhap-lieu-01.md) (11)): ô kế không còn chắc chắn thì dừng, số vào khay "Chưa vào ô nào"; số đã bắt đầu gõ thì bám đúng ô. Có mã ở đường nhập mới (nhánh PR 1241), chưa lên web.
+2. ĐÃ CHỐT 30/12/2026 ([`NHAP-LIEU-01`](../docs/decisions/nhap-lieu-01.md) (8)): gõ theo hàng ở sổ chỉ có cột Khác, Enter sang ô giá chuyến kế sau khi phí đã được nhận; bị từ chối hay cần xác nhận thì giữ số và nói rõ. Có mã ở nhánh PR 1241, chưa lên web.
+3. ĐÃ CHỐT 1/1/2027 ([`NHAP-LIEU-01`](../docs/decisions/nhap-lieu-01.md) (12)): chỉ ô xung đột dừng, ô độc lập lưu tiếp; chuyến bị xóa, chuyển và mất quyền, khóa tháng xét riêng. Có mã ở đường nhập mới (nhánh PR 1241), chưa lên web.
 
-Còn mở cho các đợt sau của chặng 1, chưa ai chọn: phím ↑↓ lúc đang gõ dở (v425); gõ theo hàng ở sổ có cột phí riêng hay chuyến có nhiều khoản ở ô Khác (v418); đổi ngày lần hai khi lần đầu chưa xong (v448); phụ phí bao nhiêu thì coi là lạ và hỏi thế nào.
+Còn mở cho các đợt sau của chặng 1, chưa ai chọn: phím ↑↓ lúc đang gõ dở (v425); gõ theo hàng ở sổ có cột phí riêng hay chuyến có nhiều khoản ở ô Khác (v418), gồm cả lúc gõ lại số ở ô phí đang hỏi xóa (trang hôm nay về cột giá, nên phí của chuyến kế nằm chờ ở ô giá chuyến đó kèm dấu hỏi, chưa ghi); đổi ngày lần hai khi lần đầu chưa xong (v448); phụ phí bao nhiêu thì coi là lạ và hỏi thế nào.
+
+**Chuyến mới đã hiện trên bảng trước khi bắt đầu lượt gõ** (1/1/2027, chưa ai chọn): tờ giấy in từ trước không có chuyến đó, người gõ bấm một chuyến ở trên rồi gõ xuống, số kế vào chuyến mới. Quyết định (11) chỉ nói lúc bảng đổi giữa lượt gõ. Trang hôm nay và lõi mới giống nhau ở đây; bộ kiểm ngẫu nhiên gặp 2 trong 150 chuỗi. Trang không có cách nào biết giấy có chuyến đó hay không, nên không tự đặt luật.
 
 ## 11. Giới hạn
 

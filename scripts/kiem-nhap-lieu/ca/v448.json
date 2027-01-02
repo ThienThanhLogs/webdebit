@@ -1,13 +1,8 @@
 {
  "the": "v448",
  "ten": "Đang chuyển ngày mà đổi tiếp ngày khác ở đúng ô đó: ô bị khóa, lần đổi sau bị bỏ, màn không nói",
- "mong": [
-  {
-   "loai": "SO-CU-DE-MOI",
-   "o": "16:ngay",
-   "so": "2026-08-21"
-  }
- ],
+ "daSua": "2/1/2027, NHAP-LIEU-01 chặng 6 (PR 1241, chưa lên web)",
+ "mong": [],
  "chuoi": {
   "phien": 1,
   "hat": 3045,
