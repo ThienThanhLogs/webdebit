@@ -5436,43 +5436,63 @@ const SoKhachV7LoiGui = (() => {
       return moi?.id ?? null;
     }
     // Khung ô Khác sau cú bấm bị chặn (KHUNG-PHU-PHI-01 (5), NHAP-LIEU-01 (11)): chữ số gõ tiếp là số rời, không nối vào số trong khung. Lõi giữ
-    // như số gõ lúc đang có hộp (ask), không tạo lệnh; xong thì vào khay "Chưa vào ô nào" (enter lúc hết số thì đóng hộp). chan: vừa bị chặn,
-    // từ đây không phím nào sửa số trong khung; thoi: quay lại khung (bấm trong khung, Esc, đóng khung) hay khung đã nhận số đó. Tab, Shift+Tab chỉ
-    // kết số mới, không chuyển tiêu điểm. Đã có số vào khay thì Enter không có số mới không làm gì: người đang gõ cả dãy mà không nhìn.
+    // như số gõ lúc đang có hộp (ask), không tạo lệnh; xong thì vào khay "Chưa vào ô nào". chan: vừa bị chặn; thoi: quay lại khung (bấm trong
+    // khung, Esc, đóng khung) hay khung đã nhận số đó. Tab chỉ kết số mới, không chuyển tiêu điểm. Đã có số vào khay thì Enter không có số mới
+    // không làm gì: người đang gõ cả dãy mà không nhìn. Bàn phím điện thoại và bộ gõ đưa chữ số tới bằng beforeinput hay ghép chữ, không có phím
+    // đọc được: cùng đi một đường. Phím đã nhận thì chặn luôn nên không có beforeinput theo sau, phím đang ghép chữ thì đường phím bỏ qua.
     function soRoi() {
-      let bat = false, moi = false, gui = false;   // moi: đang gõ một số mới; gui: trạng thái này đã có số vào khay
+      let bat = false, moi = false, gui = false, ghep = null;   // moi: đang gõ số mới; gui: đã có số vào khay; ghep: ô Số tiền đang được ghép chữ
       const dong = () => giao(on => { on.done(); on.ask(); on.enter(); });
       const go = chu => {
         if (moi && !core.s.loose) gui = true;   // số trước đã được nơi khác cất vào khay
-        giao(on => { if (!core.s.loose) on.leave(); on.ask(); on.digit(chu); });
-        moi = true;
+        giao(on => { if (!core.s.loose) on.leave(); on.ask(); on.digit(chu); }); moi = true; };
+      // Một cụm chữ từ bàn phím: nhận chữ số và dấu trừ đứng đầu, dấu chấm, phẩy, khoảng trắng bỏ qua, chữ khác không nhận.
+      const nhan = cum => { for (const chu of cum ?? '') if (/[0-9]/.test(chu) || chu === '-' && !core.s.loose) go(chu); };
+      // Trình duyệt không cho chặn phần đang ghép nên nó hiện tạm trong ô: trả ô về số cũ trước mọi việc có thể đọc số đó.
+      const tra = (cum = ghep?.chu) => {
+        if (!ghep) return;
+        const { o, truoc, da } = ghep;
+        ghep.da = true; o.value = truoc;   // đánh dấu trước: đặt lại chữ của ô có thể phát compositionend ngay
+        if (!da) nhan(cum);
       };
-      const xong = (tiep = false) => { bat = tiep; gui = tiep && (gui || moi); if (moi) { moi = false; dong(); } };
+      const xong = (tiep = false) => { tra(); bat = tiep; gui = tiep && (gui || moi); if (moi) { moi = false; dong(); } };
+      const xoaLui = () => {
+        if (!core.s.loose) return;
+        giao(on => { on.ask(); on.input(core.s.loose.slice(0, -1)); });
+        if (!core.s.loose) { moi = false; dong(); }   // xóa hết chữ số: coi như chưa có số mới
+      };
+      // true: khung không nhận phím này. oTien: gõ ở ô Số tiền. lap: phím đang giữ.
+      function phim(key, oTien, lap) {
+        if (key === 'Escape') { xong(); return false; }
+        if (key === 'Tab') { tra(); if (moi) xong(true); return true; }
+        if (!oTien) return false;
+        if (/^[0-9]$/.test(key) || !core.s.loose && key === '-') go(key);
+        else if (key === 'Enter') { if (moi) xong(true); else return gui || lap; }
+        else if (key === 'Backspace') xoaLui();
+        else return /^(Delete|Home|End|Arrow\w+)$/.test(key);
+        return true;
+      }
       return {
-        chan: () => xong(true),
-        thoi: () => xong(),
-        dang: () => bat,
-        // true: khung không nhận phím này. oTien: gõ ở ô Số tiền. lap: phím đang giữ.
-        phim(key, oTien, lap) {
-          if (!bat) return false;
-          if (key === 'Escape') { xong(); return false; }
-          if (key === 'Tab') { if (moi) xong(true); return true; }
-          if (!oTien) return false;
-          const so = core.s.loose;
-          if (/^[0-9]$/.test(key) || !so && key === '-') go(key);
-          else if (key === 'Enter') { if (moi) xong(true); else if (!gui && !lap) return false; }
-          else if (!/^(Backspace|Delete|Home|End|Arrow\w+)$/.test(key)) return false;
-          else if (key === 'Backspace' && so) {
-            giao(on => { on.ask(); on.input(so.slice(0, -1)); });
-            if (!core.s.loose) { moi = false; dong(); }   // xóa hết chữ số: coi như chưa có số mới
+        chan: () => xong(true), thoi: () => xong(), nhac: cau => (gui ? cau.replace(/^(Chưa lưu số vừa gõ\.) Enter/, '$1 Bấm vào ô đó rồi Enter') : cau),
+        su(event) {   // mọi sự kiện gõ ở khung phụ phí đi qua đây
+          const { type, target } = event, oTien = target.matches('.fee-add-amount,.fee-line-amount');
+          const chanHan = () => { event.preventDefault(); event.stopImmediatePropagation(); };
+          // Lượt ghép mới thay ghi nhớ cũ: lượt bị cắt ngang mà không có compositionend thì số cũ không được đè lên chữ gõ sau.
+          if (type === 'compositionstart') ghep = bat && oTien ? { o: target, truoc: target.value, chu: '', da: false } : null;
+          else if (type === 'compositionend') { tra(event.data); ghep = null; }
+          else if (!bat) return;
+          else if (type === 'keydown') {
+            const bo = event.ctrlKey || event.metaKey || event.altKey || (event.isComposing || event.keyCode === 229) && event.key !== 'Tab';
+            if (ghep && event.key === 'Enter' || !bo && phim(event.key, oTien, event.repeat)) chanHan();   // Enter chốt chữ đang ghép: không lưu
+          } else if (!oTien) return;
+          else if (type === 'paste') {   // mỗi dòng hay ô dán là một số
+            event.preventDefault();
+            for (const so of event.clipboardData.getData('text/plain').split(/[\t\r\n]+/)) { nhan(so); xong(true); }
+          } else if (type === 'compositionupdate') { if (ghep) ghep.chu = event.data; }
+          else if (!/^insert(CompositionText|LineBreak)$/.test(event.inputType)) {   // beforeinput; LineBreak là Enter
+            event.preventDefault();
+            if (event.inputType === 'insertText') nhan(event.data); else if (event.inputType === 'deleteContentBackward' && !ghep) xoaLui();
           }
-          return true;
-        },
-        // Mỗi dòng hay ô dán là một số.
-        dan(text) {
-          if (!bat) return false;
-          for (const so of text.split(/[\t\r\n]+/)) { for (const chu of so.replace(/[^\d-]/g, '')) go(chu); xong(true); }
-          return true;
         },
       };
     }
@@ -5492,24 +5512,6 @@ const SoKhachV7LoiGui = (() => {
     // Lệnh sửa khoản bị trả lại vì người khác đã thay khoản đó: id lệnh → { row, line: khoản mới, value, note } (fee-ui lần ra từ Lịch sử).
     const biThay = new Map();
     const cua = {
-      // Khung phụ phí đóng bằng × khi còn số tiền chưa gửi (HANG-DOI-GIU-SO-01 (1)): số vào "Chưa lưu …" theo dòng và loại phí như ô cột phí,
-      // nên còn tới khi bấm × ở câu đó hay ô được gõ lại và lưu. o: [ô nhập, loại phí], ô khoản mới đứng trước; dong: các dòng khung đang nhắm.
-      // Ô của một khoản trùng loại với số đứng trước thì giữ theo khoản đó, để hai số không đè nhau. Ô đã vào danh sách thì xóa chữ; còn lại
-      // (không đọc ra số, chưa có loại) theo câu ngắn lúc đóng.
-      boSo(o, dong) {
-        const daCo = new Set();
-        for (const [nhap, loai] of o) {
-          if (!loai || !dong.length) continue;
-          let so; try { so = String(model().parseFeeInput(nhap.value, phiModel().feeSign(loai))); } catch { continue; }
-          const trung = daCo.has(loai.id) && Number(nhap.dataset.line), typeId = Number(loai.id);
-          daCo.add(loai.id);
-          for (const { payload, what } of dong) {
-            api.loi.lost({ path: `/api/v7/trips/fees/${trung ? 'replace' : 'set'}`, label: `${api.tenLoai(typeId)} của ${what}`,
-              intent: { ...(trung ? { fee_line_id: trung } : { target: payload }), fee_type_id: typeId, amount_vnd: so } }, [], null);
-          }
-          nhap.value = nhap.defaultValue;
-        }
-      },
       // Số người gõ đang thấy ở dòng này, chụp lúc gõ chữ số đầu: tổng từng loại phí, tháng, Thành tiền của dòng sổ gốc.
       chup(row) {
         const so = core.s.so.cells, [kind, code] = row.split(':');
@@ -8611,6 +8613,23 @@ globalThis.SoKhachV7OpenAsks = options => {
   // wait: đã vẽ bản này rồi, chỉ còn chờ trả lời.
   return { draw, note, wait: data => drawnAsking === data && list().length + openCells().length > 0 };
 };
+// Khung phụ phí đóng bằng × còn số tiền chưa gửi (HANG-DOI-GIU-SO-01 (1)): số vào "Chưa lưu …" theo dòng và loại phí như ô cột phí, còn tới khi
+// bấm × ở câu đó hay ô được gõ lại và lưu. o: [ô nhập, loại phí], ô khoản mới đứng trước; dong: các dòng khung đang nhắm. Trùng loại thì số ở ô
+// của khoản giữ theo khoản đó. Ô đã vào danh sách thì xóa chữ; còn lại (không đọc ra số, chưa có loại) theo câu ngắn lúc đóng.
+globalThis.SoKhachV7OpenAsks.boSoKhung = ({ api, model, tenLoai }, o, dong) => {
+  const daCo = new Set();
+  for (const [nhap, loai] of o) {
+    if (!loai || !dong.length) continue;
+    let so; try { so = String(model.parseFeeInput(nhap.value, model.feeSign(loai))); } catch { continue; }
+    const trung = daCo.has(loai.id) && Number(nhap.dataset.line), typeId = Number(loai.id);
+    daCo.add(loai.id);
+    for (const { payload, what } of dong) {
+      api.loi.lost({ path: `/api/v7/trips/fees/${trung ? 'replace' : 'set'}`, label: `${tenLoai(typeId)} của ${what}`,
+        intent: { ...(trung ? { fee_line_id: trung } : { target: payload }), fee_type_id: typeId, amount_vnd: so } }, [], null);
+    }
+    nhap.value = nhap.defaultValue;
+  }
+};
 // Bảng xem lại giá dán (so-khach-v7-edit-ui.js) giữ qua lượt vẽ khi các ô sắp dán còn đúng số bảng đang nêu; người khác vừa đổi thì bảng đóng như
 // trước, dán lại để xem số mới. Đang ghi thì giữ nguyên. plan(data): kế hoạch dán tính theo bản sổ đó; html(kế hoạch): ruột bảng.
 globalThis.SoKhachV7OpenAsks.keepPaste = (box, shown, plan, writing, html) => {
@@ -10735,7 +10754,7 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
       note: [job.targets.map(target => findTarget(target)?.what).filter(Boolean).join(', '), job.note].filter(Boolean).join(' · ') })).join('');
   }
   function drawerHtml() {
-    const error = `${box.messages(where())}<p class="fee-error" role="alert">${escape(drawerError)}</p>`;
+    const error = `${box.messages(where())}<p class="fee-error" role="alert">${escape(api.nhapLoi.roi.nhac(drawerError))}</p>`;
     const sent = box.adding(where()).map(job => box.sentRow(job)).join('');
     if (drawer.batch) {
       const targets = selected().map(findTarget).filter(Boolean);
@@ -10859,19 +10878,13 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
   let held = false;
   // Sau cú bấm bị chặn, số gõ tiếp ở ô Số tiền là số rời và Tab không rời ô (api.nhapLoi.roi), không phím nào sửa số trong khung; Enter khi chưa có
   // số nào vào khay thì lưu số đó như câu nhắc. Chỉ bấm trong khung, Esc hay đóng khung mới quay lại khung.
-  const oTien = node => node.matches('.fee-add-amount,.fee-line-amount');
-  drawerEl.addEventListener('beforeinput', event => { if (event.inputType !== 'insertLineBreak' && oTien(event.target) && api.nhapLoi.roi.dang()) event.preventDefault(); });   // insertLineBreak là Enter
-  drawerEl.addEventListener('keydown', event => {
-    if (event.ctrlKey || event.metaKey || event.altKey || !api.nhapLoi.roi.phim(event.key, oTien(event.target), event.repeat)) return;
-    event.preventDefault(); event.stopImmediatePropagation();
-  }, true);
-  drawerEl.addEventListener('paste', event => {
-    if (oTien(event.target) && api.nhapLoi.roi.dan(event.clipboardData.getData('text/plain'))) event.preventDefault();
-  }, true);
+  // Số vừa vào khay hay vừa quay lại khung thì câu "Enter để lưu" đổi theo (roi.nhac), không vẽ lại khung.
+  const doiCau = () => { const cau = [...drawerEl.querySelectorAll('.fee-error[role="alert"]')].at(-1); if (cau) cau.textContent = api.nhapLoi.roi.nhac(drawerError); };
+  for (const type of ['keydown', 'paste', 'beforeinput', 'compositionstart', 'compositionupdate', 'compositionend']) drawerEl.addEventListener(type, event => { api.nhapLoi.roi.su(event); doiCau(); }, true);
   for (const type of ['pointerdown', 'mousedown', 'click', 'contextmenu']) document.addEventListener(type, event => {
     const press = type === 'pointerdown', blocked = held;
     if (type !== 'mousedown') held = false;
-    if (!drawer || !confirmEl.hidden || drawerEl.contains(event.target)) { if (press) api.nhapLoi.roi.thoi(); return; }
+    if (!drawer || !confirmEl.hidden || drawerEl.contains(event.target)) { if (press) { api.nhapLoi.roi.thoi(); doiCau(); } return; }
     const retry = event.target.closest?.('.retry-command');   // Thử lại ở đầu sổ: khung ở lại, theo kết quả
     if (retry || drawer.batch) { if (retry && type === 'click') focusTyped(); return; }
     if (press ? unsaved() : blocked) {
@@ -10993,7 +11006,7 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
     sender.change(lineJob(line, { note }, `ghi chú "${note}"`), line);
   }
 
-  const boSo = () => api.nhapLoi.boSo([...drawerEl.querySelectorAll('.fee-add-amount,.fee-line-amount')].filter(box.unsaved)   // đóng bằng ×: số tiền vào "Chưa lưu …", chữ khác theo câu ngắn
+  const boSo = () => window.SoKhachV7OpenAsks.boSoKhung({ api, model, tenLoai: ctx.feeTypeName }, [...drawerEl.querySelectorAll('.fee-add-amount,.fee-line-amount')].filter(box.unsaved)   // đóng bằng ×: số tiền vào "Chưa lưu …", chữ khác theo câu ngắn
     .reverse().map(o => [o, typeOf(o.dataset.line ? lineOf(o.dataset.line)?.fee_type_id : adder('type')?.value)]), (drawer.batch ? selected() : [drawer.target]).map(findTarget).filter(Boolean));
   drawerEl.addEventListener('click', async event => {
     if (event.target.closest('.fee-close')) { boSo(); closeDrawer(); return; }
