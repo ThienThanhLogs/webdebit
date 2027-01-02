@@ -191,7 +191,9 @@ test("mỗi lỗi cài của LOI_CAI, cài vào lõi thật, đều bị oracle 
 
 // Chuỗi giám khảo từng bắt được khi chạy 200.000: giữ lại để lỗi đó không quay lại mà bộ 4.000 chuỗi không thấy.
 test("lõi thật: các chuỗi từng đỏ ở lượt 200.000 vẫn đi đúng", () => {
-  const HAT = [365160];   // qua ô Khác thì chỗ để về giữ thứ tự trên giấy của nó
+  const HAT = [365160,   // qua ô Khác thì chỗ để về giữ thứ tự trên giấy của nó
+    2739, 15635, 29098, 59766, 80496, 80802, 312494, 337642, 357483, 362118, 367888, 389289,   // ... và giữ cột đang chép
+    2132];   // số giữ ở lượt dừng trước ô Khác thôi theo tay bấm
   for (const secondMove of ["hold", "replace"]) for (const hat of HAT) assert.doesNotThrow(() => chay(hat, noi(lib, { ...HOP_ORACLE, secondMove })), `${secondMove} ${hat}`);
 });
 

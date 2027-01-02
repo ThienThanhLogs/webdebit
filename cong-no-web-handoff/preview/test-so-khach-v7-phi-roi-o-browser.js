@@ -1047,6 +1047,23 @@ test('chuyến mới chen dưới chỗ đang chép, rồi qua ô Khác mới tr
   assert.match(await page.locator('.subtotal-note').innerText(), /41\.090\.000/);
 }, differsFive));
 
+test('đang chọn ô giá, ghé phí đang chờ, qua ô Khác rồi ghé lại và trả lời mà phải dừng: số gõ sau là giá, không phải phí', async () => withPage(async ({ page, world }) => {
+  const cell = old22(page);
+  await type(page, cell, '1000000');   // cột gõ gần nhất là phí
+  await rowPrice(page, 13).click();    // chỗ chép: ô giá, chưa gõ
+  await cell.click();
+  await passOther(page);
+  await colleagueAdds(page, world, '2026-09-16');   // ngay trên chuyến 13: trả lời xong phải dừng
+  await cell.click();
+  await agree(page);
+  await settled(page);
+  await typePrice(page, '41030000');
+  assert.match(await page.locator('.subtotal-note').innerText(), /41\.030\.000/);
+  await rowPrice(page, 14).click();   // số giá theo tay bấm vào ô giá
+  assert.equal((await rowPrice(page, 14).evaluate(td => td.querySelector('input')?.value ?? '')).replace(/\D/g, ''), '41030000');
+  assert.deepEqual(priceSets(world), []);
+}, differsFive));
+
 test('dòng sổ gốc không lệch và ô Nội địa của dòng lệch: gõ phí rồi rời ô là lưu ngay, không chờ', async () => withPage(async ({ page, world }) => {
   await type(page, fee(page, 'legacy:22', 'domestic'), '800000');
   await away(page);
