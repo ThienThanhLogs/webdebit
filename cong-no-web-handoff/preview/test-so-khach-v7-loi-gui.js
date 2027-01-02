@@ -277,7 +277,7 @@ both('2. mất trả lời trước hay sau khi máy chủ ghi: Thử lại gử
     p.type('trip:11', 'price', '1500000');
     p.type('trip:12', 'price', '1600000');
     await rest();
-    // Ô đường cũ gõ lúc này xếp sau lệnh chưa rõ, cùng dòng 11.
+    // Ô không qua lõi gõ lúc này xếp sau lệnh chưa rõ, cùng dòng 11.
     p.api.quick('tripInfo', { trip_id: 11, field: 'carrier', value: 'A' }, { label: 'ô hãng tàu' });
     p.gui.day();
     await rest();
@@ -444,7 +444,7 @@ both('6a. xóa dòng, phiếu thu bấm lúc lệnh ô đang đi: đợi, không
   ['cửa chờ không biết lượt ô', () => broken('api', 'while (queueRun || lane) await (queueRun ?? lane.done);', 'while (queueRun) await queueRun;')]);
 both('6b. ô gõ lúc xóa dòng, phiếu thu đang đi: lệnh ô đợi', libs => cellsAfter(libs),
   ['lượt ô không đợi kênh trống', () => broken('api', 'while (!pending?.cell && taken())', 'while (false)')]);
-both('6c. lượt ô xong thì ô đường cũ đang xếp hàng được gửi', libs => cellsFirst(libs, ['xóa dòng']),
+both('6c. lượt ô xong thì ô không qua lõi đang xếp hàng được gửi', libs => cellsFirst(libs, ['xóa dòng']),
   ['lượt ô không thả hàng đợi', () => broken('api', 'lane = null; done(); onSaving(); release();', 'lane = null; done(); onSaving();')]);
 
 both('7. thêm khoản và nội địa khi đồng nghiệp đổi dòng khác: ghi một lần; cùng loại phí vừa được họ thêm thì hỏi', async libs => {
@@ -585,7 +585,7 @@ both('12a. sổ nhảy quá một bước: lệnh không có số đã thấy đ
 },
 ['kênh không giữ lệnh cũ lại', () => broken('api', 'if (from === null) strayed(version);', '')],
 ['cửa chờ bỏ qua lượt chưa vẽ', () => broken('api', '&& !early', '')],
-['ô đường cũ bấm trước lượt vẽ vẫn đi', () => broken('api', 'if (unpainted || unseen.size', 'if (unseen.size')]);
+['ô không qua lõi bấm trước lượt vẽ vẫn đi', () => broken('api', 'if (unpainted || unseen.size', 'if (unseen.size')]);
 
 both('12a2. xóa một khoản lúc sổ đã đọc mà màn chưa vẽ: không gửi, nêu lệnh; vẽ rồi bấm lại mới xóa', async libs => {
   const server = fakeServer(), lineId = server.line(server.trip(11), 4, '500'), a = await open(server, libs), b = await open(server, libs, 'b');

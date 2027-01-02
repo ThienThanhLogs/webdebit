@@ -24,7 +24,7 @@ test('ô Đơn giá chuyến web: gõ số là mở ô với số đó, Enter l�
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.querySelector('td.editable[data-trip="11"]')?.textContent.startsWith('45.000.000'));
   await settled(page);
-  const sent = pricePosts(world).at(-1)[1];   // SK-001: lệnh mang số đã thấy (saw), không mang phụ phí
+  const sent = pricePosts(world).at(-1)[1];   // SK-001: lệnh giá gửi số đã thấy (saw), không gửi phụ phí
   assert.deepEqual(pricePosts(world).at(-1), ['/api/v7/trips/price',
     { customer_id: 1, expected_version: sent.expected_version, idempotency_key: sent.idempotency_key, trip_id: 11, unit_price_vnd: '45000000', saw: { month: '2026-09', state: 'value', vnd: '50000000' } }]);
   // Enter lưu thì tiêu điểm xuống ô Đơn giá hàng dưới; gõ tiếp là sửa luôn chuyến đó.
