@@ -295,8 +295,12 @@
   // Còn số chưa lưu thì cả cú bấm (nhấn, thả, click) không tới trang: menu Thêm cột phí, menu ghi chú (chuột phải) hay nút khác mà mở ra và giữ bàn phím thì Enter
   // chạy việc của nó, không lưu số vừa gõ như câu nhắc nói.
   let held = false;
-  // Sau cú bấm bị chặn, số gõ tiếp ở ô Số tiền là số rời (api.nhapLoi.roi); Enter khi không có số mới thì lưu số trong khung như câu nhắc.
-  const oTien = node => node.matches('.fee-add-amount,.fee-line-amount');
+  // Sau cú bấm bị chặn, số gõ tiếp ở ô Số tiền là số rời (api.nhapLoi.roi), không phím nào sửa số trong khung; Enter khi không có số mới thì lưu
+  // số đó như câu nhắc. Bấm vào ô Số tiền, hay Tab quay về ô, mới là sửa tiếp: khung tự đưa con trỏ về (keepTyping) thì không.
+  const oTien = node => node.matches('.fee-add-amount,.fee-line-amount'); let tab = false;
+  for (const type of ['keydown', 'keyup']) document.addEventListener(type, event => { if (event.key === 'Tab') tab = type === 'keydown'; }, true);
+  drawerEl.addEventListener('focusin', event => { if (tab && oTien(event.target)) api.nhapLoi.roi.thoi(); });
+  drawerEl.addEventListener('beforeinput', event => { if (event.inputType !== 'insertLineBreak' && oTien(event.target) && api.nhapLoi.roi.dang()) event.preventDefault(); });   // insertLineBreak là Enter
   drawerEl.addEventListener('keydown', event => {
     if (event.ctrlKey || event.metaKey || event.altKey || !api.nhapLoi.roi.phim(event.key, oTien(event.target), event.repeat)) return;
     event.preventDefault(); event.stopImmediatePropagation();
@@ -307,7 +311,7 @@
   for (const type of ['pointerdown', 'mousedown', 'click', 'contextmenu']) document.addEventListener(type, event => {
     const press = type === 'pointerdown', blocked = held;
     if (type !== 'mousedown') held = false;
-    if (!drawer || !confirmEl.hidden || drawerEl.contains(event.target)) { if (press) api.nhapLoi.roi.thoi(); return; }
+    if (!drawer || !confirmEl.hidden || drawerEl.contains(event.target)) { if (press && oTien(event.target)) api.nhapLoi.roi.thoi(); return; }
     const retry = event.target.closest?.('.retry-command');   // Thử lại ở đầu sổ: khung ở lại, theo kết quả
     if (retry || drawer.batch) { if (retry && type === 'click') focusTyped(); return; }
     if (press ? unsaved() : blocked) {
