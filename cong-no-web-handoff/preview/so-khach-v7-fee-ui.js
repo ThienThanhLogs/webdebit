@@ -100,7 +100,7 @@
     } catch (problem) { return problem.message; }
     return '';
   }
-  // Câu hỏi trước khi xóa khoản bằng phím Delete: tiêu điểm ở Thôi. Ô bị xóa trắng rồi rời đi thì hỏi ngay tại ô (so-khach-v7-phi-cho-ui.js).
+  // Câu hỏi trước khi xóa khoản bằng phím Delete: tiêu điểm ở Thôi.
   function askVoid(items, blocked = new Map()) {
     const rows = [...new Map(items.map(item => [item.info.target, item.info])).values()];   // một dòng sổ có thể chọn nhiều ô
     const list = items.map(({ info, line }) => `<li><b>${escape(info.what)}</b> · ${escape(ctx.feeTypeName(line.fee_type_id))} ${vndText(line.amount_vnd)}</li>`).join('');
