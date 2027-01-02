@@ -5436,23 +5436,24 @@ const SoKhachV7LoiGui = (() => {
       return moi?.id ?? null;
     }
     // Khung ô Khác sau cú bấm bị chặn (KHUNG-PHU-PHI-01 (5), NHAP-LIEU-01 (11)): chữ số gõ tiếp là số rời, không nối vào số trong khung. Lõi giữ
-    // như số gõ lúc đang có hộp (ask), không tạo lệnh; xong thì vào khay "Chưa vào ô nào" (enter lúc hết số thì đóng hộp). chan: vừa bị chặn;
-    // thoi: quay lại sửa số trong khung, hay khung đã nhận số đó.
+    // như số gõ lúc đang có hộp (ask), không tạo lệnh; xong thì vào khay "Chưa vào ô nào" (enter lúc hết số thì đóng hộp). chan: vừa bị chặn,
+    // từ đây không phím nào sửa số trong khung; thoi: quay lại sửa số đó, hay khung đã nhận nó.
     function soRoi() {
-      let bat = false, moi = false;
-      const go = chu => { giao(on => { if (!moi) on.leave(); on.ask(); on.digit(chu); }); moi = true; };
-      const xong = (tiep = false) => { bat = tiep; if (moi) { moi = false; giao(on => { on.done(); on.ask(); on.enter(); }); } };
+      let bat = false, hop = false;   // hop: đã mở hộp của lõi cho số rời, xong phải đóng
+      const go = chu => { giao(on => { if (!core.s.loose) on.leave(); on.ask(); on.digit(chu); }); hop = true; };
+      const xong = (tiep = false) => { bat = tiep; if (hop) { hop = false; giao(on => { on.done(); on.ask(); on.enter(); }); } };
       return {
         chan: () => xong(true),
         thoi: () => xong(),
-        // true: phím là của số rời, khung không nhận. oTien: gõ ở ô Số tiền. lap: phím đang giữ.
+        dang: () => bat,
+        // true: khung không nhận phím này. oTien: gõ ở ô Số tiền. lap: phím đang giữ.
         phim(key, oTien, lap) {
-          if (!bat) return false;
-          if (/^(Backspace|Delete|Tab|Home|End|Arrow\w+)$/.test(key)) { xong(); return false; }
-          if (!oTien) return false;
-          if (/^[0-9]$/.test(key) || !moi && key === '-') go(key);
-          else if (key === 'Enter' && (moi || lap)) xong(true);
-          else return moi && /^[.,\s]$/.test(key);
+          if (!bat || !oTien) return false;
+          const so = core.s.loose;
+          if (/^[0-9]$/.test(key) || !so && key === '-') go(key);
+          else if (key === 'Enter') { if (!so && !lap) return false; xong(true); }
+          else if (!/^(Backspace|Delete|Home|End|Arrow\w+)$/.test(key)) return false;
+          else if (key === 'Backspace' && so) giao(on => { on.ask(); on.input(so.slice(0, -1)); });
           return true;
         },
         // Mỗi dòng hay ô dán là một số.
@@ -10802,8 +10803,12 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
   // Còn số chưa lưu thì cả cú bấm (nhấn, thả, click) không tới trang: menu Thêm cột phí, menu ghi chú (chuột phải) hay nút khác mà mở ra và giữ bàn phím thì Enter
   // chạy việc của nó, không lưu số vừa gõ như câu nhắc nói.
   let held = false;
-  // Sau cú bấm bị chặn, số gõ tiếp ở ô Số tiền là số rời (api.nhapLoi.roi); Enter khi không có số mới thì lưu số trong khung như câu nhắc.
-  const oTien = node => node.matches('.fee-add-amount,.fee-line-amount');
+  // Sau cú bấm bị chặn, số gõ tiếp ở ô Số tiền là số rời (api.nhapLoi.roi), không phím nào sửa số trong khung; Enter khi không có số mới thì lưu
+  // số đó như câu nhắc. Bấm vào ô Số tiền, hay Tab quay về ô, mới là sửa tiếp: khung tự đưa con trỏ về (keepTyping) thì không.
+  const oTien = node => node.matches('.fee-add-amount,.fee-line-amount'); let tab = false;
+  for (const type of ['keydown', 'keyup']) document.addEventListener(type, event => { if (event.key === 'Tab') tab = type === 'keydown'; }, true);
+  drawerEl.addEventListener('focusin', event => { if (tab && oTien(event.target)) api.nhapLoi.roi.thoi(); });
+  drawerEl.addEventListener('beforeinput', event => { if (event.inputType !== 'insertLineBreak' && oTien(event.target) && api.nhapLoi.roi.dang()) event.preventDefault(); });   // insertLineBreak là Enter
   drawerEl.addEventListener('keydown', event => {
     if (event.ctrlKey || event.metaKey || event.altKey || !api.nhapLoi.roi.phim(event.key, oTien(event.target), event.repeat)) return;
     event.preventDefault(); event.stopImmediatePropagation();
@@ -10814,7 +10819,7 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
   for (const type of ['pointerdown', 'mousedown', 'click', 'contextmenu']) document.addEventListener(type, event => {
     const press = type === 'pointerdown', blocked = held;
     if (type !== 'mousedown') held = false;
-    if (!drawer || !confirmEl.hidden || drawerEl.contains(event.target)) { if (press) api.nhapLoi.roi.thoi(); return; }
+    if (!drawer || !confirmEl.hidden || drawerEl.contains(event.target)) { if (press && oTien(event.target)) api.nhapLoi.roi.thoi(); return; }
     const retry = event.target.closest?.('.retry-command');   // Thử lại ở đầu sổ: khung ở lại, theo kết quả
     if (retry || drawer.batch) { if (retry && type === 'click') focusTyped(); return; }
     if (press ? unsaved() : blocked) {

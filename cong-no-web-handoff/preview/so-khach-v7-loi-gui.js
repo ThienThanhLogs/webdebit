@@ -371,23 +371,24 @@ const SoKhachV7LoiGui = (() => {
       return moi?.id ?? null;
     }
     // Khung ô Khác sau cú bấm bị chặn (KHUNG-PHU-PHI-01 (5), NHAP-LIEU-01 (11)): chữ số gõ tiếp là số rời, không nối vào số trong khung. Lõi giữ
-    // như số gõ lúc đang có hộp (ask), không tạo lệnh; xong thì vào khay "Chưa vào ô nào" (enter lúc hết số thì đóng hộp). chan: vừa bị chặn;
-    // thoi: quay lại sửa số trong khung, hay khung đã nhận số đó.
+    // như số gõ lúc đang có hộp (ask), không tạo lệnh; xong thì vào khay "Chưa vào ô nào" (enter lúc hết số thì đóng hộp). chan: vừa bị chặn,
+    // từ đây không phím nào sửa số trong khung; thoi: quay lại sửa số đó, hay khung đã nhận nó.
     function soRoi() {
-      let bat = false, moi = false;
-      const go = chu => { giao(on => { if (!moi) on.leave(); on.ask(); on.digit(chu); }); moi = true; };
-      const xong = (tiep = false) => { bat = tiep; if (moi) { moi = false; giao(on => { on.done(); on.ask(); on.enter(); }); } };
+      let bat = false, hop = false;   // hop: đã mở hộp của lõi cho số rời, xong phải đóng
+      const go = chu => { giao(on => { if (!core.s.loose) on.leave(); on.ask(); on.digit(chu); }); hop = true; };
+      const xong = (tiep = false) => { bat = tiep; if (hop) { hop = false; giao(on => { on.done(); on.ask(); on.enter(); }); } };
       return {
         chan: () => xong(true),
         thoi: () => xong(),
-        // true: phím là của số rời, khung không nhận. oTien: gõ ở ô Số tiền. lap: phím đang giữ.
+        dang: () => bat,
+        // true: khung không nhận phím này. oTien: gõ ở ô Số tiền. lap: phím đang giữ.
         phim(key, oTien, lap) {
-          if (!bat) return false;
-          if (/^(Backspace|Delete|Tab|Home|End|Arrow\w+)$/.test(key)) { xong(); return false; }
-          if (!oTien) return false;
-          if (/^[0-9]$/.test(key) || !moi && key === '-') go(key);
-          else if (key === 'Enter' && (moi || lap)) xong(true);
-          else return moi && /^[.,\s]$/.test(key);
+          if (!bat || !oTien) return false;
+          const so = core.s.loose;
+          if (/^[0-9]$/.test(key) || !so && key === '-') go(key);
+          else if (key === 'Enter') { if (!so && !lap) return false; xong(true); }
+          else if (!/^(Backspace|Delete|Home|End|Arrow\w+)$/.test(key)) return false;
+          else if (key === 'Backspace' && so) giao(on => { on.ask(); on.input(so.slice(0, -1)); });
           return true;
         },
         // Mỗi dòng hay ô dán là một số.
