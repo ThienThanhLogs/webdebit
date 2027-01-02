@@ -156,7 +156,7 @@ Không ghép vào `flaky-nightly.yml`: workflow đó tự chạy 10 lượt trê
 | Gõ phụ phí ở cột riêng | Nhanh | không |
 | Gõ phụ phí ở ô Khác | Nhanh | I4 (v403) |
 | Gõ theo hàng: giá, Tab, phí, Enter | Nhanh | I1, I2 (v418) |
-| Phím mũi tên lúc đang gõ | Nhanh | I1, I2 (v425) |
+| Phím mũi tên lúc đang gõ | Nhanh | không. Đã sửa: hai số từng dính thành một (v425) |
 | Xóa trắng phụ phí rồi rời ô | Nhanh | không. Đã sửa ở đợt con trỏ: hộp hỏi lấy con trỏ (v416). Bấm Xóa hay Giữ lại ở câu hỏi tại ô: chưa có trong bộ này, có test riêng |
 | Dán một cột giá | Nhanh | I3 (v415). Đã sửa ở đợt B: bị trả lại mà màn quên (v446), câu báo mất khi sổ vừa đổi (`v449.json`) |
 | Gõ sửa cùng một ô | Nhanh | không |
@@ -180,6 +180,7 @@ Thẻ đã biết:
 | Bộ kiểm tự tìm ra, lập thẻ 29/12/2026 | v445: đang ghi giá vừa dán mà bấm Chuyển ngày thì ngày mới bị bỏ; cũng thế khi bấm Hoàn tác rồi dán giá lúc một giá khác đang ghi mà sổ vừa đổi. v446: dán giá lúc còn lệnh chưa rõ kết quả thì lượt dán bị trả lại, bấm Thử lại xong là câu báo mất. v447: như v446 nhưng là bấm Chuyển ngày. Ba lỗi này cùng một gốc: `whenReady` ở `so-khach-v7-api.js` từ chối bằng một câu thoáng qua, câu kế tiếp đè lên. v448: đổi ngày một chuyến sang tháng khác, bấm Chuyển, đổi tiếp ngày khác ở đúng ô đó khi lệnh trước chưa xong thì lần đổi sau bị bỏ, sổ giữ ngày trước (ô khóa mà không báo). v449: câu "chưa ghi" của lượt dán, của ngày hay của nút Hoàn tác mất khi một giá khác lưu xong, cùng kiểu v403 |
 | Đã hết ở đợt B chặng 1, ca ở lại canh (`daSua`) | v445 (3 ca), v446, v447, `luat-neu-lenh`, và `v449.json`: lượt dán bị trả lại **trước khi gửi**, cùng cửa. v449 **còn** ở ba ca `v449-hoan-tac*` và seed 4067: máy chủ từ chối **sau khi gửi**, đường khác, không sửa ở đợt này |
 | Đã hết ở đợt con trỏ chặng 1, ca ở lại canh (`daSua`) | v416 (2 ca); seed 4074 chạy đúng hết, chuyển sang nhóm phải xanh |
+| Đã hết ở việc phím ↓ ↑ chặng 1, ca ở lại canh (`daSua`) | v425; seed 4001, 4057, 4104 chạy đúng hết, chuyển sang nhóm phải xanh. Seed 4048 từ nhóm phải xanh sang khai `luat-neu-gop` |
 | Chưa tái hiện | v406 |
 | Chưa có chuỗi trong bộ này | v338, v346, v351, v367, v377, v404, v419, v428, v429, v431 |
 | Ngoài phạm vi (bot) | v420, v423, v430 |
@@ -203,7 +204,7 @@ Chốt có giá trị nhất vẫn là bộ nhanh: nó bắt hậu quả, dù m�
 | Chặng | Việc | Tình trạng |
 | --- | --- | --- |
 | 0 | Bộ kiểm và tài liệu này | Đã merge (PR 1227). Phần tác giả tự kiểm ở [mục 12](#12-nghiệm-thu-chặng-0) |
-| 1 | Chặn thiệt hại trên mã cũ: v416, v418, v425, v445 tới v448; phụ phí lạ thì hỏi | Giao 30/12/2026. Đợt B (v445, v446, v447) đã lên web (PR 1234). Đợt con trỏ (v416, v458) đã lên web (PR 1236, PR 1237). Còn v418, v425, v448, phụ phí lạ |
+| 1 | Chặn thiệt hại trên mã cũ: v416, v418, v425, v445 tới v448; phụ phí lạ thì hỏi | Giao 30/12/2026. Đợt B (v445, v446, v447) đã lên web (PR 1234). Đợt con trỏ (v416, v458) đã lên web (PR 1236, PR 1237). Phím ↓ ↑ (v425) có mã ở PR nháp 1210, chờ người dùng gõ thử và review độc lập. Còn v418, v448, phụ phí lạ |
 | 2 | Lõi chạy bóng: nhận sự kiện, so kết quả, không ghi | |
 | 3 | Đơn giá và cột phí riêng chạy qua lõi, có công tắc | |
 | 4 | Ô Khác, dán, xóa, Hoàn tác, chuyển tháng (v384, v403, v405, v415) | |
@@ -234,6 +235,10 @@ Tác giả tự kiểm đợt con trỏ, 31/12/2026, **không phải review đ�
 
 Phần còn lại của v416 là thẻ v458: hộp "Thành tiền sẽ đổi" ở ô cột phí của dòng sổ gốc. Từ 31/12/2026 số chờ tại ô thay cho hộp ([`PHI-ROI-O-01`](../docs/decisions/phi-roi-o-01.md) (3); đã lên web 31/12/2026). Test trình duyệt ở `test-so-khach-v7-phi-roi-o-browser.js`; bộ kiểm chuỗi ngẫu nhiên chưa có dòng sổ gốc như vậy.
 
+**Chặng 1, phím ↓ ↑ lúc đang gõ (v425), ĐỀ XUẤT, chờ người dùng gõ thử.** Đang gõ ở ô Đơn giá hay ô cột phụ phí mà bấm ↓ thì lưu rồi con trỏ tới đúng chỗ Enter tới, ↑ thì lên một hàng ([luật](v7-gia-la-cho-o.md)). Không đổi lệnh gửi, máy chủ, SQL hay quy tắc tiền.
+
+Tác giả tự kiểm, 31/12/2026, **không phải review độc lập**: `ca/v425.json`, seed 4001, 4057, 4104 từ 3 vi phạm mỗi chuỗi xuống 0. Seed 4048 ra thêm một `NEU-GOP`: ↓ nay gửi giá thật nên lúc sổ đổi có thêm một ô bị trả lại, câu báo nêu ba ô rồi đếm. Đối chứng: trang chưa sửa, thay ↓ bằng Enter ở cả năm chuỗi, ra y hệt trang đã sửa. Không chạy lại 300 chuỗi.
+
 **Điều kiện sang chặng 1.** Ngày 30/12/2026 người dùng bỏ điều kiện chờ cho việc viết mã chặng 1 ([`NHAP-LIEU-01`](../docs/decisions/nhap-lieu-01.md) (7)). Mục nào chưa đạt vẫn để trống, không tính là đạt:
 
 - [ ] PR chặng 0 xanh trên cả hai máy của CI và được duyệt merge.
@@ -248,7 +253,7 @@ Phần còn lại của v416 là thẻ v458: hộp "Thành tiền sẽ đổi" �
 2. ĐÃ CHỐT 30/12/2026 ([`NHAP-LIEU-01`](../docs/decisions/nhap-lieu-01.md) (8)): gõ theo hàng ở sổ chỉ có cột Khác, Enter sang ô giá chuyến kế sau khi phí đã được nhận; bị từ chối hay cần xác nhận thì giữ số và nói rõ. Chưa có mã.
 3. ĐÃ CHỐT 1/1/2027 ([`NHAP-LIEU-01`](../docs/decisions/nhap-lieu-01.md) (12)): chỉ ô xung đột dừng, ô độc lập lưu tiếp; chuyến bị xóa, chuyển và mất quyền, khóa tháng xét riêng. Trang chưa có mã.
 
-Còn mở cho các đợt sau của chặng 1, chưa ai chọn: phím ↑↓ lúc đang gõ dở (v425); gõ theo hàng ở sổ có cột phí riêng hay chuyến có nhiều khoản ở ô Khác (v418); đổi ngày lần hai khi lần đầu chưa xong (v448); phụ phí bao nhiêu thì coi là lạ và hỏi thế nào.
+Còn mở cho các đợt sau của chặng 1, chưa ai chọn: gõ theo hàng ở sổ có cột phí riêng hay chuyến có nhiều khoản ở ô Khác (v418); đổi ngày lần hai khi lần đầu chưa xong (v448); phụ phí bao nhiêu thì coi là lạ và hỏi thế nào.
 
 ## 11. Giới hạn
 

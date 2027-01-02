@@ -1,23 +1,8 @@
 {
  "the": "v425",
  "ten": "Phím mũi tên xuống khi ô đang mở nối hai số thành một",
- "mong": [
-  {
-   "loai": "SO-LA",
-   "o": "13:phi",
-   "so": "301000302000"
-  },
-  {
-   "loai": "MAT-IM",
-   "o": "13:phi",
-   "so": "301000"
-  },
-  {
-   "loai": "MAT-IM",
-   "o": "14:phi",
-   "so": "302000"
-  }
- ],
+ "daSua": "31/12/2026, NHAP-LIEU-01 chặng 1, phím ↓ ↑ (v425)",
+ "mong": [],
  "chuoi": {
   "phien": 1,
   "hat": null,

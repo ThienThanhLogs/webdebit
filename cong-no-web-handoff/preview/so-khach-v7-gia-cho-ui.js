@@ -145,6 +145,8 @@
     const to = moveOn(from);
     if (todo() && from.col === 'price' && from.row !== null && to.row === null && !rows().some(item => item.empty && takesPrice(find(ctx.snapshot, item.row)) || item.waiting)) showNotice(`Đã đủ giá tháng ${Number(from.month.slice(-2))}.`);
   }
+  // ↓ hay ↑ trơn: 'down', 'up'; phím khác, có phím kèm, hay bộ gõ đang ghép chữ: null.
+  const arrowOf = event => (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing ? null : { ArrowDown: 'down', ArrowUp: 'up' }[event.key] ?? null);
   // ↑ ↓: true khi có hàng để sang.
   function arrowFrom(cell, way) {
     const from = placeOf(cell);
@@ -153,6 +155,11 @@
     if (left && way === 'down' && unsure(from)) { stop(from.col); return true; }
     const row = Move.step(rows(), from, way, todo());
     return row ? go({ ...from, row }, way) : false;
+  }
+  // Ô tiền vừa đóng: ↓ đi đúng chỗ Enter đi, vì người gõ nhìn giấy: số gõ tiếp không được rơi vào ô vừa ghi hay ô đã có giá. ↑ lên một hàng; ở hàng đầu
+  // thì ở lại ô đó.
+  function leaveFrom(cell, way) {
+    if (way !== 'up') enterFrom(cell); else if (!arrowFrom(cell, way)) cell?.focus();
   }
 
   // ---- số chờ ----
@@ -442,11 +449,12 @@
     if (!deaf(cell)) return;
     const spot = placeOf(cell), at = spot?.row === null ? { ...spot, ...halt } : spot, value = typing?.value ?? '';
     if (!at) return;
+    const way = event.key === 'Enter' ? 'enter' : value && arrowOf(event);   // đang gõ dở thì ↓ ↑ cũng khép số lại, không thì số sau dính vào
     if (/^[0-9]$/.test(event.key)) typing = { ...at, value: value + event.key };
     else if (event.key === '-' && !value && at.col !== 'price') typing = { ...at, value: '-' };
     else if (event.key === 'Backspace' && value) typing = value.length > 1 ? { ...at, value: value.slice(0, -1) } : null;
     else if (event.key === 'Escape' && value) typing = null;
-    else if (event.key === 'Enter') { done(); enterFrom(cell); }
+    else if (way) { done(); leaveFrom(cell, way); }
     else if (event.key === 'Tab' && at.row === null) {   // ô dừng: đi khỏi đây thì số gõ tiếp mất hay vào một nút. ⇧Tab chỉ tới nút đếm
       done();
       if (event.shiftKey) card()?.querySelector('.odd-count')?.focus();
@@ -538,5 +546,5 @@
   const typedIn = input => typed.has(input);
   const waitChanged = () => paintFoot();   // số ô phí đang chờ vừa đổi
   ctx.leaveChecks.push(() => held.size > 0 || extra.length > 0 || midNumber());
-  Object.assign(ctx, { keepPrice, priceSaved, numberPlaced, midNumber, heldPaste, typedIn, heldValue, heldClick, heldPrices, heldText, cursorHolds, enterFrom, arrowFrom, clearStop, heldDraw, heldAfterRender, waitChanged });
+  Object.assign(ctx, { keepPrice, priceSaved, numberPlaced, midNumber, heldPaste, typedIn, heldValue, heldClick, heldPrices, heldText, cursorHolds, arrowOf, arrowFrom, leaveFrom, clearStop, heldDraw, heldAfterRender, waitChanged });
 };
