@@ -15,7 +15,7 @@ Nhập liệu Sổ khách được sửa tận gốc bằng kiến trúc, không
 7. **Chặng 1 viết mã ngay, không chờ ba đêm sạch** (30/12/2026). Ba đêm đó **chưa có**: đây là bỏ điều kiện, không phải đã đạt. Chỉ bỏ cho việc viết mã
    chặng 1; review độc lập, CI xanh và quyền merge, deploy giữ như cũ. Chặng 1 chia đợt; đợt B (v445, v446, v447) làm trước.
 8. **Gõ theo hàng ở sổ chỉ có cột Khác:** Enter ở phụ phí sang ô giá chuyến kế **sau khi khoản phí đã được nhận**. Phí bị từ chối hay còn phải xác nhận thì giữ số
-   lại và nói rõ, chưa đi tiếp (30/12/2026). Phạm vi đúng sổ chỉ có cột Khác; gõ xuống theo cột ở các cột khác không đổi. Có mã ở nhánh PR 1241 (`eb3e7e7`, 1/1/2027), cho cả đường đang chạy và đường nhập mới; chưa merge, chưa lên web.
+   lại và nói rõ, chưa đi tiếp (30/12/2026). Phạm vi đúng sổ chỉ có cột Khác; gõ xuống theo cột ở các cột khác không đổi. Có mã ở nhánh PR 1241, chưa merge, chưa lên web.
 9. **Việc cũ xong muộn không lấy con trỏ.** Câu trả lời của máy chủ hay của người dùng chỉ được đưa con trỏ về chỗ của nó khi con trỏ không đứng ở đâu
    khác (30/12/2026). Áp cho xóa trắng phụ phí ([`PHI-ROI-O-01`](phi-roi-o-01.md) (2)), nút Giữ chuyến, ghi chú bị từ chối. Chữ ghi chú được giữ lại; ô đã có ghi chú khác thì khung nêu cả hai, bấm ra ngoài không
    ghi đè. Từ 31/12/2026 áp cả cho số phụ phí làm Thành tiền của dòng sổ gốc tính lại ([`PHI-ROI-O-01`](phi-roi-o-01.md) (3), thẻ v458).
@@ -26,7 +26,7 @@ Nhập liệu Sổ khách được sửa tận gốc bằng kiến trúc, không
 
 11. **Chuyến thêm, xóa, đổi thứ tự làm ô kế không còn chắc chắn thì dừng** (1/1/2027). Không tự đưa con trỏ đi, giữ nguyên số vừa gõ ở trạng thái "Chưa vào ô nào",
     không gửi lệnh ghi; nhân viên chọn đúng ô rồi đi tiếp, không gõ lại. Số **đã bắt đầu gõ** ở một ô có mã thì bám đúng ô đó, không dừng chỉ vì bảng vẽ lại hay máy
-    chủ trả lời. Cách xét từng trường hợp ở [giao thức, mục 6](../../specs/so-khach-loi-nhap.md#6-chuyến-thêm-xóa-đổi-thứ-tự-lúc-đang-gõ). Chưa có mã.
+    chủ trả lời. Cách xét từng trường hợp ở [giao thức, mục 6](../../specs/so-khach-loi-nhap.md#6-chuyến-thêm-xóa-đổi-thứ-tự-lúc-đang-gõ). Có mã ở nhánh PR 1241, chưa merge, chưa lên web.
 
 12. **Một ô xung đột chỉ chặn ô đó** (1/1/2027). Ô độc lập khác vẫn lưu tiếp. **Thay quy tắc dừng cả hàng đợi** ở [`HANG-DOI-GIU-SO-01`](hang-doi-giu-so-01.md) (4)
     cho số gõ vào ô.
@@ -36,7 +36,7 @@ Nhập liệu Sổ khách được sửa tận gốc bằng kiến trúc, không
     - **Mất quyền hay khóa tháng** thì dừng đúng phạm vi đó.
     - Phải có test hai client: ô xung đột không bị ghi đè; ô độc lập lưu đúng một lần; phản hồi muộn không làm mất số, không xóa cảnh báo.
 
-    Cách xét ở [giao thức, mục 10](../../specs/so-khach-loi-nhap.md#10-bị-từ-chối-thì-dừng-tới-đâu). Mô hình, ca hai máy và mã máy chủ đã có (PR 1240, chưa lên web); trang chưa có mã. Web đang chạy vẫn theo quy
+    Cách xét ở [giao thức, mục 10](../../specs/so-khach-loi-nhap.md#10-bị-từ-chối-thì-dừng-tới-đâu). Máy chủ có mã ở PR 1240, trang ở nhánh PR 1241; cả hai chưa merge, chưa lên web. Web đang chạy vẫn theo quy
     tắc cũ tới khi chặng 3 lên web.
 
 ## Ngày / nguồn
