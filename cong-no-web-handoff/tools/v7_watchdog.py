@@ -32,6 +32,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import functools
+import gzip
 import json
 import os
 import re
@@ -41,6 +42,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+import zlib
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
@@ -54,6 +56,8 @@ SNAPSHOT_DIR = "/var/lib/webdebit-sheet-sync"
 # `prices.json`, `receipts.json` của Sheet sổ nợ đứng yên từ 1/12/2026, thôi canh từ đợt 3 của specs/go-ma-theo-sheet-so-no.md.
 SNAPSHOTS = ("snapshot.json", "road.json", "ps.json")
 SNAPSHOT_MAX_MINUTES = 60   # runner 15 phút một lần, lỗi lẻ tự lành ở lượt sau (audit DevOps #14: 5 lần trong 2 ngày)
+HOLD_HISTORY = "giu-nha"        # mỗi đêm một file ETA và chữ giữ, nhả (CRD-001, tools/v7_hold_history.py)
+HOLD_HISTORY_MAX_HOURS = 26     # chạy ba lượt mỗi tối; lỡ cả ba là mất hẳn ngày đó
 SHEET_WATCH = "sheet-watch.json"   # trạng thái máy canh Sheet (CANH-SHEET-01)
 SHEET_WATCH_MAX_MINUTES = 10       # hỏi 30 giây một lần: lỗi mạng lẻ tự lành trong vài lượt
 # Nguồn chuyến: tab tháng mới chưa vào nguồn thì bản chụp vẫn mới mà không thêm chuyến. Đo 18/11/2026 từ 1/5/2026: cả hai nguồn chưa
@@ -101,6 +105,8 @@ GROUPS: dict[str, tuple[str, ...]] = {
     # Bản thử (9/12/2026, MIGRATION-BAN-THU-01): lỗi mã 6 kéo dài tới khi migration lên máy thật, nên có chỗ cho check riêng để
     # khỏi che lỗi sao lưu; chưa có thì đi chung check sao lưu (lượt làm mới là một lần phục hồi bản sao lưu).
     "banthu": ("WEBDEBIT_ALERT_PING_URL_BANTHU", "WEBDEBIT_ALERT_PING_URL_SAOLUU"),
+    # Lưu ETA và giữ, nhả mỗi đêm (CRD-001): thiếu cột thì đỏ tới khi đối tác sửa file, nên có chỗ cho check riêng để khỏi che lỗi sao lưu.
+    "giunha": ("WEBDEBIT_ALERT_PING_URL_GIUNHA", "WEBDEBIT_ALERT_PING_URL_SAOLUU"),
     # Mọi job (JOB-01 phần 2, bổ sung 9/12/2026): máy PC im 7–20 giờ, job `alert: may-pc` trên PC tắt/lỗi/trễ, container Hermes
     # trên hao dừng. Check riêng theo JOB-01; chưa có thì về check chính.
     "maypc": ("WEBDEBIT_ALERT_PING_URL_MAYPC",),
@@ -250,6 +256,24 @@ def check_booking_month(folder: Path, today: dt.date) -> list[str]:
         return []
     return [f"File booking chưa có tab tháng {today:%m/%Y} mà máy đọc được (tên dạng \"THÁNG {today.month}/{today.year}\"): "
             f"chuyến biển tháng này chưa vào web."]
+
+
+def check_hold_history(folder: Path, now: float) -> list[str]:
+    """Bản lưu ETA và chữ giữ, nhả mỗi đêm (CRD-001, specs/luu-giu-nha-moi-dem.md). Chưa có thư mục là chưa cài thì im."""
+    if not folder.is_dir():
+        return []
+    files = sorted(folder.glob("*.json.gz"))
+    if not files:
+        return ["Lưu ETA và giữ, nhả mỗi đêm: chưa có file nào."]
+    hours = (now - files[-1].stat().st_mtime) / 3600
+    if hours > HOLD_HISTORY_MAX_HOURS:
+        return [f"Lưu ETA và giữ, nhả mỗi đêm đã {hours:.0f} giờ chưa có file mới: ngày lỡ không lấy lại được. "
+                "Xem journalctl -u webdebit-hold-history."]
+    try:
+        missing = json.loads(gzip.decompress(files[-1].read_bytes()))["missing"]
+    except (OSError, EOFError, ValueError, KeyError, TypeError, zlib.error):
+        return ["Lưu ETA và giữ, nhả mỗi đêm: file mới nhất không đọc được."]
+    return [f"Lưu ETA và giữ, nhả mỗi đêm: tab {tab} của file booking thiếu cột {', '.join(names)}." for tab, names in missing.items()]
 
 
 def check_inbox(url: str, opener: Callable = urllib.request.urlopen) -> list[str]:
@@ -689,6 +713,7 @@ def collect_groups(now: dt.datetime, *, healthz: str, reconcile: Path, snapshots
         ("tien", "hộp việc", lambda: check_inbox(healthz)), ("tien", "timer", lambda: check_units(show, moment, MONEY_TIMERS)),
         ("saoluu", "timer sao lưu", lambda: check_units(show, moment, BACKUP_TIMERS)), ("saoluu", "đĩa", lambda: check_disks(DISKS)),
         ("saoluu", "ổ cứng", lambda: disk(now)),
+        ("giunha", "lưu giữ, nhả", lambda: check_hold_history(snapshots / HOLD_HISTORY, moment)),
         ("luoi", "lưới an toàn", lambda: safety(now)), ("saoluu", "bản sao ngoài máy", lambda: offsite(now)),
         ("saoluu", "diễn tập phục hồi", lambda: restore(now)), ("saoluu", "lưu WAL", lambda: wal(now)),
         ("banthu", "làm mới bản thử", lambda: staging(now)),

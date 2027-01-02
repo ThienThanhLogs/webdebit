@@ -89,6 +89,8 @@ class ConfigTests(unittest.TestCase):
                      "/var/lib/webdebit-sheet-sync/baseline-refs.json",
                      # 5/12/2026: bảng Theo dõi việc và bản hỏng đã giữ lại (thẻ gõ tay không có nguồn khác).
                      "/var/lib/webdebit-sheet-sync/nhat-ky/theo-doi*.json",
+                     # CRD-001: lịch sử ETA và giữ, nhả không có nguồn khác.
+                     "/var/lib/webdebit-sheet-sync/giu-nha*/*.json.gz",
                      # RPO/RTO 25/11/2026: cổng 8445 dựng lại được từ gói (chứng chỉ, khóa DNS, hook), mốc lưới an toàn.
                      "/etc/letsencrypt", "/var/lib/v7-watchdog", "/usr/local/sbin",
                      # WAL-PITR-01: thiếu mật khẩu mã hóa kho pgBackRest thì kho ngoài máy vô dụng.
