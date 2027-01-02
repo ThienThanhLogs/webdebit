@@ -1335,7 +1335,7 @@ const khay = async page => ((await page.locator('.subtotal-note .odd-extra').cou
 const phim = async (page, ...list) => { for (const item of list) { if (/^\d+$/.test(item)) await page.keyboard.type(item); else await page.keyboard.press(item); } };
 const giaVaPhi = world => world.trips.map(trip => [trip.id, trip.unit_price_vnd, trip.fee_lines.map(line => line.amount_vnd).join('+')]);
 
-test('khoản phí phải chờ sau một lệnh chưa rõ: không giữ phím mãi, gõ tiếp vẫn thấy chữ', async () => withPage(async ({ page }) => {
+test('khoản phí phải chờ sau một lệnh chưa rõ: không giữ phím mãi, gõ tiếp vẫn thấy chữ ở dòng tổng, không vào khung', async () => withPage(async ({ page }) => {
   await page.route(url => url.pathname.endsWith('/trips/price'), route => route.abort());
   await priceCell(page, 'trip-11').focus();
   await page.keyboard.type('41000000');
@@ -1344,7 +1344,7 @@ test('khoản phí phải chờ sau một lệnh chưa rõ: không giữ phím m
   await typeFee(page);
   await page.waitForTimeout(600);
   await page.keyboard.type('5');
-  assert.equal(await amountBox(page).inputValue(), '5');
+  assert.deepEqual([await amountBox(page).inputValue(), await khay(page)], ['', ['5']]);
 }));
 
 // Gõ theo hàng mà chuyến đổi chỗ giữa lượt: một chủ giữ thứ tự là lõi (NHAP-LIEU-01 mục 8). Người gõ bấm ô giá chuyến 11 rồi gõ trước theo giấy.
@@ -1447,6 +1447,82 @@ test('sau một lượt gõ theo hàng, Enter ở ô chữ vẫn xuống ô cùn
   await settled(page);
   assert.deepEqual(await page.evaluate(() => [document.activeElement.closest('tr').dataset.row, document.activeElement.closest('[data-field]')?.dataset.field]), ['trip-12', 'container']);
 }, bonChuyen));
+
+// Khung mở bằng gõ theo hàng: chữ số gõ sau Enter là của chuyến sau. Lượt không đi tiếp được thì vào "Chưa vào ô nào", không thành khoản thứ hai.
+const sent = world => feeAndPrice(world).map(([kind, , amount]) => [kind, amount]);
+const cauThuLai = page => page.locator('.retry-command').first();
+
+test('khoản phí mất trả lời: số gõ sau đó vào khay, Thử lại xong chỉ có đúng khoản đó', async () => withPage(async ({ page, world }) => {
+  await page.route(url => url.pathname.endsWith('/fees/add'), route => route.abort('connectionreset'), { times: 1 });
+  await other(page, 'trip:11').focus();
+  await phim(page, '20000', 'Enter');
+  await cauThuLai(page).waitFor();
+  await phim(page, '41020000', 'Enter');
+  assert.deepEqual([await amountBox(page).inputValue(), await khay(page)], ['', ['41.020.000']]);
+  await cauThuLai(page).click();
+  await settled(page);
+  await phim(page, '41030000', 'Enter');   // Thử lại không phải bấm vào ô Số tiền: số gõ mù vẫn không thành khoản
+  await settled(page);
+  assert.deepEqual([sent(world), await khay(page)], [[['phí', '20000']], ['41.020.000', '41.030.000']]);
+}, bonChuyen));
+
+test('khoản phí phải chờ sau giá chuyến khác chưa rõ: giá chuyến kế gõ mù vào khay, không thành phí của chuyến này', async () => withPage(async ({ page, world }) => {
+  await page.route(url => url.pathname.endsWith('/trips/price'), route => route.abort('connectionreset'), { times: 1 });
+  await priceCell(page, 'trip-14').click();
+  await phim(page, '41090000', 'Enter');
+  await cauThuLai(page).waitFor();
+  await priceCell(page, 'trip-11').click();
+  await phim(page, '41100000', 'Tab', '311000', 'Enter', '41120000', 'Enter');
+  await cauThuLai(page).click();
+  await settled(page);
+  await page.waitForTimeout(900);
+  await settled(page);
+  assert.deepEqual([giaVaPhi(world).slice(0, 2), await khay(page)], [[[11, '41100000', '311000'], [12, '50000000', '']], ['41.120.000']]);
+}, bonChuyen));
+
+test('khoản phí bị từ chối: số gõ tiếp sau câu từ chối vẫn vào khay, bấm vào ô Số tiền mới là thêm khoản khác', async () => withPage(async ({ page, world }) => {
+  const release = await holdAdd(page);
+  await other(page, 'trip:11').focus();
+  await phim(page, '20000', 'Enter');
+  world.failNext = { error: 'FEE_TYPE_INACTIVE', message: 'Loại phí này đã ngừng dùng.' };
+  release();
+  await page.waitForFunction(() => document.querySelector('.fee-add-amount')?.value === '20000');
+  await settled(page);
+  await phim(page, '41020000', 'Enter');
+  await settled(page);
+  assert.deepEqual([await amountBox(page).inputValue(), sent(world), await khay(page)], ['20000', [['phí', '20000']], ['41.020.000']]);
+  await amountBox(page).click();
+  await amountBox(page).fill('25000');
+  await phim(page, 'Enter');
+  await settled(page);
+  assert.deepEqual(world.trips[0].fee_lines.map(line => line.amount_vnd), ['25000']);
+}, bonChuyen));
+
+const hopGhi = page => page.locator('.fee-confirm .fee-yes');
+const doiThanhTien = world => { world.legacy[1].current.counted_vnd = '95000000'; };
+test('khoản phí phải hỏi Thành tiền: số gõ tiếp vào khay, Enter của nó không bấm Ghi; đồng ý xong cũng không đi tiếp', async () => withPage(async ({ page, world }) => {
+  await other(page, 'legacy:22').focus();
+  await phim(page, '1000000', 'Enter');
+  await page.waitForFunction(() => document.activeElement?.matches('.fee-yes'));
+  await phim(page, '43000000', 'Enter');
+  await settled(page);
+  assert.deepEqual([await hopGhi(page).isVisible(), sent(world), await khay(page)], [true, [], ['43.000.000']]);
+  await hopGhi(page).click();
+  await settled(page);
+  await page.waitForTimeout(900);
+  await phim(page, '44000000', 'Enter');
+  await settled(page);
+  assert.deepEqual([sent(world), await khay(page)], [[['phí', '1000000']], ['43.000.000', '44.000.000']]);
+}, doiThanhTien));
+
+test('hỏi Thành tiền mà chưa gõ gì, bấm Ghi: khoản được nhận thì sang ô giá chuyến kế như thường', async () => withPage(async ({ page }) => {
+  await other(page, 'legacy:22').focus();
+  await phim(page, '1000000', 'Enter');
+  await hopGhi(page).click();
+  await page.locator('.fee-drawer').waitFor({ state: 'hidden' });
+  await settled(page);
+  assert.equal(await where(page), 'trip-11:unit_price_vnd:');
+}, doiThanhTien));
 
 test('đang chờ mà bấm chuột sang chỗ khác: khoản được nhận không kéo con trỏ về, số đã gõ nêu ở dòng tổng', async () => withPage(async ({ page }) => {
   const release = await holdAdd(page);

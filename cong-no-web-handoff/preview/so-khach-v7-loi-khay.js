@@ -36,6 +36,13 @@ const SoKhachV7LoiKhay = (() => {
       if (i >= 0) s.notices.splice(i, 1);
     }
     const catKhay = () => { if (s.loose) { vaoKhay(s.loose); s.loose = ''; } };
+    // Một phím vào khay từ chỗ không phải ô nào (khung ô Khác, lượt gõ theo hàng không đi tiếp được): như gõ ở ô dừng. Trả phần số còn đang gõ.
+    function phimKhay(key) {
+      if (key === 'Enter' || key === 'Tab') catKhay();
+      else if (key === 'Backspace') s.loose = s.loose.slice(0, -1);
+      else if (/^[0-9]$/.test(key)) s.loose += key;
+      return s.loose;
+    }
     // Số từ khay đặt vào ô: chưa phải lệnh, còn đi theo tay bấm cho tới khi Enter.
     function dat(cau) {
       s.notices = s.notices.filter(x => x !== cau);
@@ -50,7 +57,7 @@ const SoKhachV7LoiKhay = (() => {
     // Lệnh xóa trắng không có số để cất, chỉ còn câu nhắc là chưa xóa.
     const veKhay = (x, code) => neu(x.value === null ? 'chua-xoa' : 'chua-vao-o', null, x.value, { tu: x.addr, cot: x.addr.col, loai: x.loai, code, ...kemGhiChu(x.note) });
 
-    return { cotDang, danhDau, vaoKhay, giuODung, goKhoiCau, catKhay, dat, traKhay, veKhay };
+    return { cotDang, danhDau, vaoKhay, giuODung, goKhoiCau, catKhay, dat, traKhay, veKhay, phimKhay };
   }
 
   return { tao };

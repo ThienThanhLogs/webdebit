@@ -4358,6 +4358,13 @@ const SoKhachV7LoiKhay = (() => {
       if (i >= 0) s.notices.splice(i, 1);
     }
     const catKhay = () => { if (s.loose) { vaoKhay(s.loose); s.loose = ''; } };
+    // Một phím vào khay từ chỗ không phải ô nào (khung ô Khác, lượt gõ theo hàng không đi tiếp được): như gõ ở ô dừng. Trả phần số còn đang gõ.
+    function phimKhay(key) {
+      if (key === 'Enter' || key === 'Tab') catKhay();
+      else if (key === 'Backspace') s.loose = s.loose.slice(0, -1);
+      else if (/^[0-9]$/.test(key)) s.loose += key;
+      return s.loose;
+    }
     // Số từ khay đặt vào ô: chưa phải lệnh, còn đi theo tay bấm cho tới khi Enter.
     function dat(cau) {
       s.notices = s.notices.filter(x => x !== cau);
@@ -4372,7 +4379,7 @@ const SoKhachV7LoiKhay = (() => {
     // Lệnh xóa trắng không có số để cất, chỉ còn câu nhắc là chưa xóa.
     const veKhay = (x, code) => neu(x.value === null ? 'chua-xoa' : 'chua-vao-o', null, x.value, { tu: x.addr, cot: x.addr.col, loai: x.loai, code, ...kemGhiChu(x.note) });
 
-    return { cotDang, danhDau, vaoKhay, giuODung, goKhoiCau, catKhay, dat, traKhay, veKhay };
+    return { cotDang, danhDau, vaoKhay, giuODung, goKhoiCau, catKhay, dat, traKhay, veKhay, phimKhay };
   }
 
   return { tao };
@@ -4512,7 +4519,7 @@ const SoKhachV7LoiNhap = (() => {
     const goCau = c => { s.notices = s.notices.filter(x => !(x.kind === 'xung-dot' && x.at < c.at && khoa(x.addr) === khoa(c.addr))); };
 
     // ---- khay "Chưa vào ô nào" (so-khach-v7-loi-khay.js) ----
-    const { cotDang, danhDau, vaoKhay, giuODung, goKhoiCau, catKhay, dat, traKhay, veKhay } = Khay.tao(s, { neu, choO: o => choO(o), daThay });
+    const { cotDang, danhDau, vaoKhay, giuODung, goKhoiCau, catKhay, dat, traKhay, veKhay, phimKhay } = Khay.tao(s, { neu, choO: o => choO(o), daThay });
     const lac = (row, thang) => s.thang.get(row) !== thang;
     function xetHang() {
       const maLac = row => (s.thang.has(row) ? 'ROW_MOVED' : row.startsWith('legacy:') ? 'LEGACY_NOT_FOUND' : 'TRIP_NOT_FOUND');
@@ -4908,7 +4915,7 @@ const SoKhachV7LoiNhap = (() => {
         s.tro = { ...s.tro, chosen: true };
       },
       // Số đang gõ ở chỗ sổ không nhận thì xong, con trỏ ở yên.
-      done() { catKhay(); },
+      done() { catKhay(); }, phimKhay,
       // Tới ô dừng mà không phải do gõ tiếp: gõ số lúc đang đứng ở một nút của bảng.
       stop(het) { toiDung(false, het); },
       ask() { s.dialog = true; },
@@ -6265,7 +6272,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = SoKhachV7L
   function arrived(el) {
     if (drawing || moving || el.closest?.('.price-ask,[data-loi-nut],.odd-count')) return;
     // Ghi chú, menu hay khung phụ phí của ô đang đứng: đóng lại là về ô đó, nên con trỏ vẫn tính là ở đấy. Số đang gõ dở thì xong rồi.
-    if (el.closest?.('.note-box,.cn-menu,.fee-drawer')) { if (s.draft || s.loose) leave(); else shut(); return; }
+    // Khung ô Khác không cắt số đang gõ dở ở khay: phím của nó có thể đang đi vào khay từ chính khung đó, khung vẽ lại thì tiêu điểm về ô của nó.
+    if (el.closest?.('.note-box,.cn-menu,.fee-drawer')) { if (s.draft || s.loose && !el.closest('.fee-drawer')) leave(); else shut(); return; }
     const o = addrOf(el);
     // Con trỏ còn đứng ở ô lõi không giữ (s.tro.at) mà ra khỏi bảng cũng là rời bảng: không thì dòng đó bị giữ lại khi lọc.
     if (!o) { const cho = choNgang(el); if (cho || engaged() || s.tro.at) { leave(cho, tab); if (s.active) go(); } return; }   // lõi dừng thì tiêu điểm tới ô dừng
@@ -10320,8 +10328,9 @@ window.SoKhachV7FeeSend = (drawerEl, ctx, box, drawer) => {
 };
 ;
 /* Sổ chỉ có cột Khác: gõ theo hàng (NHAP-LIEU-01 mục 8). Chữ số đầu ở ô Khác mở khung chi tiết với chữ số đó; khoản được nhận thì khung đóng, con
- * trỏ sang ô giá chuyến kế. Phím gõ trong lúc chờ không vào khung: giữ lại, tới nơi thì gõ vào đó như vừa gõ. Không tới được (bị từ chối, chưa rõ,
- * người dùng đã làm việc khác) thì số nêu ở dòng tổng. Thứ tự chuyến và bước xuống giá hàng kế là của lõi nhập liệu, cùng lượt gõ với cột giá.
+ * trỏ sang ô giá chuyến kế. Phím gõ trong lúc chờ không vào khung: giữ lại, tới nơi thì gõ vào đó như vừa gõ. Không đi tiếp được (bị từ chối, chưa rõ,
+ * phải hỏi Thành tiền, người dùng đã làm việc khác) thì số gõ sau Enter là của chuyến sau: nêu ở dòng tổng, không thành khoản thứ hai, tới khi bấm vào
+ * khung. Thứ tự chuyến và bước xuống giá hàng kế là của lõi nhập liệu, cùng lượt gõ với cột giá.
  * so-khach-v7-fee-ui.js dựng, nạp trước file đó. `frame`: { drawer(), open(next), close(back) }. */
 window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
   'use strict';
@@ -10329,8 +10338,14 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
   const CHO_SO = 3000;   // đợi sổ đọc lại tối đa từng này
   let held = null;   // khoản vừa Enter đang chờ máy chủ
   const keys = [];   // phím gõ trong lúc chờ, còn chưa vào đâu
+  let daGui = null;   // khung gõ theo hàng đã Enter một khoản: chữ số gõ tiếp ở ô Số tiền của nó không thành khoản nữa
+  let daVaoKhay = false;   // đã có số của chuyến sau vào khay: đi tiếp nữa là số kế lệch một chuyến
+  let dangGo = false;   // số đó còn đang gõ dở
   const put = (box, value) => { box.value = value; box.dispatchEvent(new Event('input', { bubbles: true })); };
   const send = (el, key) => el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  const conMo = () => daGui !== null && frame.drawer() === daGui;   // mở lại khung là một khung khác
+  const enter = () => { daGui = frame.drawer(); daVaoKhay = false; };
+  const vaoKhay = key => { daVaoKhay ||= /^[0-9]$/.test(key); dangGo = ctx.loiViec(viec => viec.phimKhay(key)) !== ''; };
 
   // Số đã gõ mà không còn ô chắc chắn: nêu ở dòng tổng, không dời con trỏ.
   function tray(list) {
@@ -10339,7 +10354,12 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
     // Vào khay mà không theo cú bấm kế tiếp vào ô.
     if (numbers.length) ctx.loiViec(viec => viec.pasteAt([], { du: numbers }));
   }
-  function stop() { held = null; tray(keys.splice(0)); }
+  // Khung còn mở thì từng phím vào khay như gõ ở ô dừng, số đang gõ dở không bị cắt đôi.
+  function stop() {
+    held = null;
+    const list = keys.splice(0);
+    if (conMo()) list.forEach(vaoKhay); else tray(list);
+  }
 
   // Mở khung ở ô Khác của `target`, ô Số tiền mang chữ số đầu. false: khung không nhận (đang giữ số khác chưa lưu).
   function type(target, key) {
@@ -10374,7 +10394,7 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
     if (el.matches('.fee-add-amount') && frame.drawer()?.hang) {
       if (key === 'Tab') return false;
       if (key !== 'Enter') put(el, key === 'Backspace' ? el.value.slice(0, -1) : el.value + key);
-      else { el.form.requestSubmit(); if (!held) tray(keys.splice(0)); }   // không gửi được (số sai, còn câu hỏi): phần gõ sau không nối vào khung
+      else { enter(); el.form.requestSubmit(); if (!held) stop(); }   // không gửi được (số sai, còn câu hỏi): phần gõ sau là của chuyến sau
       return true;
     }
     if (!root.contains(el) || !el.matches('td,input')) return false;
@@ -10394,15 +10414,32 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
   document.addEventListener('keydown', event => {
     // Khoản đứng sau một lệnh chưa rõ thì chưa biết tới bao giờ: thôi giữ phím, không thì bàn phím như chết.
     if (held?.id !== undefined && ctx.api.nhapLoi.ketQua(held.id).sau) stop();
-    if (!held || event.ctrlKey || event.metaKey || event.altKey || ['Shift', 'CapsLock', 'NumLock'].includes(event.key)) return;
-    if (!/^(.|Backspace|Enter|Tab)$/.test(event.key) || event.key === 'Tab' && event.shiftKey) { stop(); return; }
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    keys.push(event.key);
+    if (event.ctrlKey || event.metaKey || event.altKey || ['Shift', 'CapsLock', 'NumLock'].includes(event.key)) return;
+    const { key, target } = event, giu = () => { event.preventDefault(); event.stopImmediatePropagation(); };
+    if (held) {
+      if (!/^(.|Backspace|Enter|Tab)$/.test(key) || key === 'Tab' && event.shiftKey) { stop(); return; }
+      giu();
+      keys.push(key);
+      return;
+    }
+    // Enter vừa gửi khoản: từ đây chữ số là của chuyến sau.
+    if (!conMo()) { if (key === 'Enter' && frame.drawer()?.hang && target.matches?.('.fee-add-amount,.fee-add-note')) enter(); return; }
+    const oSo = target.matches?.('.fee-add-amount'), hoi = target.closest?.('.fee-confirm');
+    if (!oSo && !hoi) return;
+    // Tab, ⇧Tab khi chưa gõ mù gì là người dùng đi trong khung hay hộp: chữ gõ từ đó là của họ.
+    if (key === 'Tab' && (event.shiftKey || !daVaoKhay)) { daGui = null; return; }
+    // Ở hộp hỏi Thành tiền: Enter, dấu cách của người đã gõ mù không được bấm Ghi; chưa gõ gì thì hai phím đó vẫn trả lời hộp.
+    const cua = /^[0-9]$/.test(key) || (oSo || daVaoKhay) && (/^([.,\s]|Backspace|Enter)$/.test(key)) || key === 'Tab' && dangGo;
+    if (cua) { giu(); vaoKhay(key); }
   }, true);
-  document.addEventListener('pointerdown', () => { if (held) stop(); }, true);
+  // Bấm vào khung hay vào ô Khác là người dùng muốn gõ thêm khoản ở đó.
+  document.addEventListener('pointerdown', event => {
+    if (held) stop();
+    if (drawerEl.contains(event.target) || event.target.closest?.('td.fee-other')) daGui = null;
+    dangGo = false;
+  }, true);
   document.addEventListener('paste', event => {
-    if (!held) return;
+    if (!held && !(conMo() && event.target.matches?.('.fee-add-amount'))) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     tray([...keys.splice(0), ...(event.clipboardData?.getData('text/plain') ?? '')]);
@@ -10416,7 +10453,7 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
     // báo lỗi: giữ phím mãi là số đã gõ không hiện ở đâu.
     done(job, { error, clash } = {}) {
       if (job !== held) return;
-      if (error || clash) { stop(); return; }
+      if (error || clash || daVaoKhay) { stop(); return; }
       const doc = job.id ? Promise.race([ctx.api.nhapLoi.cho(job.id), new Promise(het => setTimeout(het, CHO_SO))]) : Promise.resolve();
       doc.then(() => setTimeout(() => {
         if (held !== job) return;   // vừa bấm chuột hay Esc
@@ -10424,6 +10461,7 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
         const at = document.activeElement;
         // Con trỏ đã ở chỗ khác thì không kéo về (NHAP-LIEU-01 mục 9).
         if (frame.drawer()?.target !== job.where || at !== document.body && !drawerEl.contains(at)) { tray(keys.splice(0)); return; }
+        daGui = null;
         frame.close(false);
         ctx.redraw();   // sổ vừa đọc lại có thể chưa vẽ vì khung còn mở
         ctx.loiViec(viec => viec.xongHang(job.where), true);

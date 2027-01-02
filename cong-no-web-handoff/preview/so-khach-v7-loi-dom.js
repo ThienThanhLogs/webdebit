@@ -271,7 +271,8 @@
   function arrived(el) {
     if (drawing || moving || el.closest?.('.price-ask,[data-loi-nut],.odd-count')) return;
     // Ghi chú, menu hay khung phụ phí của ô đang đứng: đóng lại là về ô đó, nên con trỏ vẫn tính là ở đấy. Số đang gõ dở thì xong rồi.
-    if (el.closest?.('.note-box,.cn-menu,.fee-drawer')) { if (s.draft || s.loose) leave(); else shut(); return; }
+    // Khung ô Khác không cắt số đang gõ dở ở khay: phím của nó có thể đang đi vào khay từ chính khung đó, khung vẽ lại thì tiêu điểm về ô của nó.
+    if (el.closest?.('.note-box,.cn-menu,.fee-drawer')) { if (s.draft || s.loose && !el.closest('.fee-drawer')) leave(); else shut(); return; }
     const o = addrOf(el);
     // Con trỏ còn đứng ở ô lõi không giữ (s.tro.at) mà ra khỏi bảng cũng là rời bảng: không thì dòng đó bị giữ lại khi lọc.
     if (!o) { const cho = choNgang(el); if (cho || engaged() || s.tro.at) { leave(cho, tab); if (s.active) go(); } return; }   // lõi dừng thì tiêu điểm tới ô dừng
