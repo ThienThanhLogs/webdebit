@@ -241,6 +241,27 @@ test('giá và phí chuyến kế đều gõ trong lúc chờ, phí ghép chữ 
   assert.deepEqual(world.trips.map(trip => trip.fee_lines.map(line => line.amount_vnd).join()), ['20000', '30000', '', '']);
 }));
 
+// ---- Nửa giá của lượt gõ. Khung phụ phí chỉ mở từ keydown chữ số ở ô Khác. Ô của sổ không phải ô gõ được nên bộ gõ không ghép chữ vào đó. ----
+test('ghép giá ở ô giá rồi Enter: con trỏ đứng ở ô của sổ, lượt ghép số kế không đi đâu và không khung nào mở', async () => withPage(async ({ page, world }) => {
+  await page.locator('td.editable[data-trip="11"][data-field="unit_price_vnd"]').click();
+  await page.keyboard.press('Control+a');
+  await (await ghep(page, '4', '41010000'))();
+  await page.keyboard.press('Enter');
+  await cho(page);
+  assert.deepEqual(await page.evaluate(() => [document.activeElement.tagName, document.activeElement.closest('tr').dataset.row]), ['TD', 'trip-12']);
+  await (await ghep(page, '4', '41020000'))();
+  await cho(page);
+  assert.deepEqual([await page.locator('.fee-drawer').isVisible(), prices(world), adds(world), await khay(page)], [false, ['41010000', '50000000', '50000000', '50000000'], [], []]);
+}));
+
+test('đứng ở ô Khác thì bộ gõ không ghép được chữ: không mở khung, không số nào đi đâu', async () => withPage(async ({ page, world }) => {
+  await other(page, 11).focus();
+  await (await ghep(page, '3', '30000'))();
+  await softType(page, '30000');
+  await cho(page);
+  assert.deepEqual([await page.locator('.fee-drawer').isVisible(), adds(world), await khay(page)], [false, [], []]);
+}));
+
 const HUA = 'Chưa lưu số vừa gõ. Enter để lưu, Esc để bỏ.';
 const BAM_LAI = 'Chưa lưu số vừa gõ. Bấm vào ô đó rồi Enter để lưu, Esc để bỏ.';
 const cau = page => page.locator('.fee-drawer .fee-error[role="alert"]').innerText();
