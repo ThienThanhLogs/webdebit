@@ -545,7 +545,7 @@ if (typeof module !== 'undefined') module.exports = CongNoFormat;
  * COT-PHU-PHI-02 (4/12/2026): show(text, { action: { label, run }, onHide }) thêm một nút việc (Hoàn tác) trước nút ×; bấm nút
  * thì tắt rồi chạy run. onHide chạy một lần khi thông báo này tắt (hết giờ, ×, Esc, nút việc, hay bị câu khác thay).
  * HANG-DOI-GIU-SO-01: keep(text, onClose) giữ một câu còn đúng ("Chưa lưu …"): câu khác thay nó thì khi câu đó tắt nó hiện lại, tới khi
- * người dùng bấm × (hay Esc) ở chính nó, lúc đó onClose chạy; keep('') thì thôi giữ. */
+ * người dùng bấm × (hay Esc) ở chính nó, lúc đó onClose chạy; keep('') thì thôi giữ. shown(): chữ đang hiện, '' khi không có. */
 (() => {
   'use strict';
   const ERROR = /^(Không|Chưa rõ|Lỗi)|không (lưu|tải|ghi|duyệt|đọc|giữ|đính|tách)[^.]* được|không hợp lệ/i;
@@ -572,6 +572,8 @@ if (typeof module !== 'undefined') module.exports = CongNoFormat;
     document.body.append(host);
     box = host.firstElementChild;
     box.querySelector('.cn-toast-close').addEventListener('click', () => hide(true));
+    // Bấm × bằng chuột không lấy tiêu điểm: con trỏ ở lại ô đang đứng, số gõ tiếp vẫn vào ô đó.
+    box.querySelector('.cn-toast-close').addEventListener('mousedown', event => event.preventDefault());
     box.querySelector('.cn-toast-action').addEventListener('click', () => { const run = action; hide(); run?.(); });
     box.addEventListener('keydown', event => { if (event.key === 'Escape') { event.stopPropagation(); hide(true); } });
     box.addEventListener('mouseenter', pause);
@@ -655,7 +657,7 @@ if (typeof module !== 'undefined') module.exports = CongNoFormat;
     showKept();
     return true;
   }
-  window.CongNoThongBao = { show, hide, keep, kindOf };
+  window.CongNoThongBao = { show, hide, keep, shown, kindOf };
 })();
 ;
 /* Ghi câu báo chặn về máy chủ (GHI-CAU-BAO-01, docs/decisions/ghi-cau-bao-01.md).
@@ -1890,6 +1892,14 @@ const SoKhachV7Model = (() => {
     return { amountVnd: isMissingPrice || trip.status === "pending_review" ? null : (price ?? 0n) + (fee ?? 0n), isFeeOnly, isMissingPrice };
   }
 
+  // Tiền một chuyến web đang chờ kiểm sẽ thêm vào nợ khi tính vào sổ, như _trip_amount của máy chủ (phụ phí có thể âm); null khi chưa có giá, lúc đó tính vào
+  // sổ cũng chưa thêm gì. Chưa gồm VAT: máy chủ tính lúc ghi, `vat` cho biết chuyến có khoản chịu VAT không.
+  function heldAmount(trip, settings) {
+    const set = vatAt(settings, String(trip.month ?? "").slice(0, 7)), part = value => (value == null ? 0n : vnd(String(value), true));
+    return { amountVnd: trip.is_missing_price ? null : part(trip.unit_price_vnd) + part(trip.other_fee_vnd),
+      vat: !trip.vat_skip && ((set.price && trip.unit_price_vnd != null) || (trip.fee_lines ?? []).some(line => vatTaxes(set, line.fee_type_id))) };
+  }
+
   function amountWith(trip, values) {
     const amount = tripAmount({ ...trip, ...values }).amountVnd;
     if (amount === null) throw new Error("Trip has no price");
@@ -3072,7 +3082,7 @@ const SoKhachV7Model = (() => {
   // THEO-BOOKING-01: ô máy tự lấy theo Sheet (`machine_fields`) không phải việc của người. Còn ô nào khác thì dòng vẫn cần người.
   const sheetNeedsPerson = item => !item.machine_fields?.length || item.changed_fields.some(field => !item.machine_fields.includes(field));
 
-  return { patchLedger, QUICK_ACTIONS, BOOKING_FIELDS, sheetNeedsPerson, tripAmount, amountWith, parsePastedTrips, tripKey, sameTrip, classifyPastedTrips, parseVnd, MONEY_INPUT_HELP, readMoneyInput, sumVnd, receiptDoubt, receiptDoubtText, RECEIPT_LOW, nearReceipt, RECEIPT_DUPLICATE_DAYS, feeDoubt, FEE_LOW, FEE_HIGH, parsePricePaste, planPricePaste, parseFeePaste, planFeePaste, feeOf, bookingHint, bookingLabel, parsePositiveVnd, formatVnd, formatOutstanding, monthChain, outstandingByMonth, planReceipt, planReallocation,
+  return { patchLedger, QUICK_ACTIONS, BOOKING_FIELDS, sheetNeedsPerson, tripAmount, heldAmount, amountWith, parsePastedTrips, tripKey, sameTrip, classifyPastedTrips, parseVnd, MONEY_INPUT_HELP, readMoneyInput, sumVnd, receiptDoubt, receiptDoubtText, RECEIPT_LOW, nearReceipt, RECEIPT_DUPLICATE_DAYS, feeDoubt, FEE_LOW, FEE_HIGH, parsePricePaste, planPricePaste, parseFeePaste, planFeePaste, feeOf, bookingHint, bookingLabel, parsePositiveVnd, formatVnd, formatOutstanding, monthChain, outstandingByMonth, planReceipt, planReallocation,
     nextReceiptPid, receiptNotice, receiptDetails, voidedLines, planVoid, planReceiptEdit, planAdjustment, planMonthAdjustment,
     parseSignedVnd, adjustmentAmount, isMonthOpen, pendingCounts, parseCellEdit, sumAdjustments, parseOffsetSources, filterOffsetSources, planOffsetEntry, planOffsetPreview, offsetErrorMessage, priceTableChange, planReceiptPreview, feeCells, feeColumnTotals, unitPriceTotal, vatAt, vatTaxes, VAT_PREVIEW_NOTE, hasVat, vatTotal, legacyPriceMissing, legacyShown, planPsFees, psOddText, psFeePreview, feeLinesText, parseFeeInput,
     parseOffsetResult, parseOffsetLink, parseOutgoingOffsets, DN_FEES, DN_PLACES, DN_PORTS, dnFeeCode, containerCheck, vndInWords,
@@ -3526,9 +3536,10 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
   // onRedraw: trang vẽ lại từ bản đang có mà giữ ô đang gõ; thiếu thì vẽ lại bằng onSnapshot.
   // NHAP-NHANH-01: onPatched nhận bản sổ đã vá (ô vừa gõ) hay bản đọc lại trong lúc hàng đợi ghi nền chạy — trang vẽ khi rảnh,
   // không thay #app lúc đang gõ; thiếu thì vẽ bằng onSnapshot. onSaving: hàng đợi bắt đầu/xong (dòng "Đang lưu…" đầu sổ).
+  // onTripEdited(lệnh, trả lời): một lệnh sửa ô chữ hay ngày của chuyến vừa lưu xong, đi lối nào cũng vậy (cả Thử lại); gọi trước khi đọc lại sổ.
   // asking (HANG-DOI-GIU-SO-01 (6)): dòng hỏi đang gửi lệnh; onSnapshot nhận lại nó để đóng, và trả true khi hoãn vẽ vì có ô đang gõ dở.
   function create({ customerId, fetcher = fetch, key = () => crypto.randomUUID(), onSnapshot = () => {}, onRedraw = null, onNotice = () => {}, asking = () => null,
-    onPatched = null, onSaving = () => {}, onUnchanged = () => {}, isBusy = () => false, pause = ms => new Promise(done => { setTimeout(done, ms); }) }) {
+    onPatched = null, onSaving = () => {}, onUnchanged = () => {}, onTripEdited = () => {}, isBusy = () => false, pause = ms => new Promise(done => { setTimeout(done, ms); }) }) {
     let snapshot = null;
     let pending = null;
     let outcome = null;
@@ -3629,6 +3640,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
     };
     // Lệnh bấm trước mà lưu xong sau thì không xóa câu của số bấm sau ở cùng ô: số trong sổ là số cũ, số sau vẫn chưa lưu.
     const savedNow = command => {
+      if (command.path === routes.tripInfo[0]) onTripEdited(command.intent, command.result);
       const cells = cellsOf(command), at = command.at ?? Infinity;
       unsaved = unsaved.filter(item => !cells.includes(item.cell) || (item.at ?? 0) > at).map(item => (item.rest ? { ...item, rest: item.rest.filter(cell => !cells.includes(cell)) } : item))
         .filter(item => !item.rest || item.rest.length);
@@ -3827,7 +3839,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
         }
         outcome = remember(sentKey, { status: 'saved', result });
         if ('expected_version' in sent.body || 'target_version' in sent.body) sent.to = versionOf(result);   // lệnh danh mục không đổi phiên bản sổ
-        savedNow({ path: sent.path, intent: sent.body, at: sent.at });
+        savedNow({ path: sent.path, intent: sent.body, at: sent.at, result });
         const readBack = await reloadAfterSave({ asked });
         // Lệnh khác bị từ chối trong lúc đọc lại sổ đã xóa kết quả dùng chung: gán lại cho đúng lệnh này trước khi nó trả về.
         outcome = settled.get(sentKey);
@@ -4412,7 +4424,7 @@ const SoKhachV7Ctx = (() => {
     // Phần tính năng: hàm cho phần khác.
     missingPrice: ['loc', 'hàm', 'held month', 'các chuyến chưa có đơn giá của cả sổ: [{ key, month, counted }], chung cho chấm việc, nhãn tạm tính và ?loc=thieu-gia'],
     setHistory: ['history', 'hàm', 'edit', 'mở hay đóng khung Lịch sử rồi vẽ lại sổ'],
-    reviewReasonText: ['history', 'giá trị', 'edit', 'lý do CHỜ KIỂM → câu tiếng Việt'],
+    reviewReasonText: ['history', 'giá trị', 'core edit', 'lý do CHỜ KIỂM → câu tiếng Việt'],
     todayIso: ['offset', 'hàm', 'edit entry month paycell payedit sheet', 'hôm nay (giờ VN) dạng yyyy-mm-dd'],
     startOffset: ['offset', 'hàm', 'entry', 'kiểm phiếu cấn trừ từ sổ khác và mở hộp xác nhận; false khi là phiếu Cấn trừ thường'],
     openOffsetSource: ['offset', 'hàm', 'entry', 'hiện ô Lấy từ sổ của khung Ghi phiếu thu (menu Cấn trừ từ sổ khác…)'],
@@ -6200,6 +6212,58 @@ globalThis.SoKhachV7OpenAsks = options => {
   return { draw, note, wait: data => drawnAsking === data && list().length + openCells().length > 0 };
 };
 ;
+/* Sổ khách V7 bản live — chuyến vừa sửa số container hay ngày mà máy chủ còn giữ CHỜ KIỂM (NEWTRIP-01, thẻ v404).
+ * Máy chủ giữ chuyến khi số mới trông như trùng, và không tự tính lại khi số đã đúng: chỉ người bấm "Tính vào sổ" mới đưa tiền về nợ. Nên câu báo phải đứng
+ * tới lúc đó, hoặc tới khi người dùng bấm ×. Phần này nhớ chuyến nào, viết câu, ghép câu với tin khác (cùng chỗ với câu "Chưa lưu …", notSaved, cũng ở lại
+ * tới khi hết đúng), và tắt câu khi nó hết đúng; lõi (showNotice trong so-khach-v7-ui.js) đưa cả câu lên màn.
+ * edited() được gọi ở chỗ mọi lệnh sửa chuyến đi qua khi đã lưu (onTripEdited của so-khach-v7-api.js): gõ ở ô, chuyển tháng, Hoàn tác, Thử lại.
+ * Chuyến còn chờ kiểm hay không thì đọc từ bản sổ, nên người khác kết luận hay xóa chuyến là câu tự hết. */
+globalThis.SoKhachV7StillHeld = options => {
+  'use strict';
+  const { model, dateText, reasonText, notSaved, unclear, notice } = options;
+  const NAMED = 3;   // nêu tên từng ấy chuyến, còn lại đếm
+  const held = new Map();   // mã chuyến → vì sao lần sửa vừa rồi làm nó bị giữ; '' khi nó đã bị giữ từ trước
+  function edited({ trip_id: id, field }, result) {
+    if (!['container', 'event_date'].includes(field) || !result) return;
+    if (!result.pending_review) held.delete(String(id));
+    else held.set(String(id), result.reason ? reasonText(result.reason) ?? 'Nghi trùng' : '');
+  }
+  const lower = text => text.charAt(0).toLowerCase() + text.slice(1);
+  function text(data) {
+    const trips = (data?.trips ?? []).filter(trip => trip.status === 'pending_review' && !trip.deleted && held.has(String(trip.id)));
+    if (!trips.length) return '';
+    const sums = trips.map(trip => model.heldAmount(trip, data.vat)).filter(sum => sum.amountVnd !== null);
+    const money = sums.length ? `: ${model.formatVnd(sums.reduce((all, sum) => all + sum.amountVnd, 0n))} đ${sums.some(sum => sum.vat) ? ' (chưa gồm VAT)' : ''} chưa tính vào nợ.`
+      : ', chưa tính vào nợ.';
+    if (trips.length > 1) {
+      const names = trips.slice(0, NAMED).map(trip => trip.container).join(', ') + (trips.length > NAMED ? ` và ${trips.length - NAMED} chuyến khác` : '');
+      return `${trips.length} chuyến CHỜ KIỂM (${names})${money} Bấm "chờ kiểm" ở từng dòng để tính lại.`;
+    }
+    const [trip] = trips, why = held.get(String(trip.id)), who = `Chuyến ${trip.container} (${dateText(trip.event_date).slice(0, 5)})`;
+    return why ? `${who} thành CHỜ KIỂM, ${lower(why)}${money}` : `${who} vẫn CHỜ KIỂM${money} Bấm "chờ kiểm" ở dòng đó để tính lại.`;
+  }
+  let said = '', message = '', own = '';   // câu chờ kiểm lõi vừa ghép; cả câu lõi vừa đưa lên màn, và phần tin riêng trong đó
+  const stay = data => [notSaved(), said = text(data)].filter(Boolean);
+  // lost: các câu phải ở lại; own: tin vừa tới ("Đã lưu." trơn đứng cạnh chúng thì bỏ); message: cả câu sẽ lên màn.
+  function compose(data, value, named) {
+    const parts = stay(data), lost = parts.join(' ');
+    own = lost && value === 'Đã lưu.' ? '' : String(value ?? '');
+    message = named([own, ...parts.filter(part => !own.includes(part))].join(' ').trim());
+    return { lost, own, message };
+  }
+  // Sau mỗi lần vẽ sổ: có người vừa kết luận hay xóa chuyến thì chỉ câu chờ kiểm đổi. Tin đứng cạnh nó còn nguyên, tin khác đang hiện (có nút Hoàn tác) cũng vậy.
+  // Còn lệnh chưa rõ kết quả (unclear) thì để yên: câu nhắc Thử lại đang ở băng đầu sổ.
+  function drawn(data) {
+    if (unclear() || text(data) === said) return;
+    const toast = window.CongNoThongBao, now = toast?.shown?.() ?? '';
+    if (now === '' || now === message) notice(now && own);
+    else if (stay(data).length) notice('');
+    else toast.keep('');
+  }
+  return { edited, compose, drawn, forget: () => held.clear() };
+};
+if (typeof module !== 'undefined') module.exports = globalThis.SoKhachV7StillHeld;
+;
 /* Sổ khách V7 bản live — cách trả lời một câu hỏi mở cạnh ô. Người gõ nhìn chứng từ, không nhìn màn, nên phím gõ theo đà không bao giờ là lời
  * đồng ý: phải bấm chuột vào đúng nút, hoặc phím → rồi Enter liền sau đó.
  * `answers`: hai câu "Chuyển sang tháng…" của chuyến (so-khach-v7-edit-ui.js) và của phiếu (so-khach-v7-sua-phieu-ui.js): tiêu điểm ở nút an toàn.
@@ -6430,8 +6494,7 @@ globalThis.SoKhachV7AskPrice = (() => {
         const [action, fields] = kind === 'trip' ? ['tripInfo', { trip_id: Number(id), field, value }] : ['legacyEdit', { legacy_row_id: Number(id), field, value }];
         if (!confirmedMove) {
           const what = rowValues(kind, before).container || 'phí lẻ';
-          let done;
-          try { done = quickSave(action, fields, `ô ${fieldNames[field]} của ${kind === 'trip' ? 'chuyến' : 'dòng'} ${what}`); }
+          try { quickSave(action, fields, `ô ${fieldNames[field]} của ${kind === 'trip' ? 'chuyến' : 'dòng'} ${what}`); }
           catch (error) {
             // Đang ghi chuỗi giá: trả ô về chữ cũ. Để ô mở thì lúc sổ vẽ lại, rời ô sẽ gửi nhầm lệnh vừa bị chặn.
             if (error.message === 'Đang ghi các giá vừa dán. Chờ xong rồi làm tiếp.') restore();
@@ -6442,11 +6505,6 @@ globalThis.SoKhachV7AskPrice = (() => {
           if (field === 'unit_price_vnd') ctx.priceSaved(td, value || null);
           savedInPlace(td, shownValue(field, value));
           if (down) goDown(td);
-          // Máy chủ đổi chuyến thành CHỜ KIỂM (trùng container…): báo khi lệnh đã ghi.
-          done.then(outcome => {
-            if (outcome?.status === 'saved' && outcome.result?.pending_review && before?.status !== 'pending_review')
-              showNotice(`Đã lưu. Chuyến thành CHỜ KIỂM, chưa tính vào số dư — ${reviewReasonText[outcome.result.reason] ?? 'nghi trùng'}.`);
-          });
           return;
         }
         // Esc chỉ thôi được khi lệnh chưa đi ('saving': còn chờ ô trước lưu xong). Đi rồi ('sent') thì ô ở lại tới khi có kết quả của đúng lệnh
@@ -6470,8 +6528,6 @@ globalThis.SoKhachV7AskPrice = (() => {
         const after = findRow(kind, id);
         // Đang gõ dở ô khác thì sổ chưa vẽ lại: tự đóng ô này, không thì sổ chờ nó mãi (paintWhenFree).
         if (td.isConnected) savedInPlace(td, shownValue(field, after ? rowValues(kind, after)[field] : null));
-        if (kind === 'trip' && after?.status === 'pending_review' && before?.status !== 'pending_review')
-          showNotice(`Đã lưu. Chuyến thành CHỜ KIỂM, chưa tính vào số dư — ${reviewReasonText[after.review_reason] ?? 'nghi trùng'}.`);
         if (before && after && monthKey(before.month) !== monthKey(after.month)) {
           const rowKey = `${kind}-${id}`;
           const back = ghosts.findIndex(ghost => `${ghost.kind}-${ghost.id}` === rowKey && ghost.month === monthKey(after.month));
@@ -18637,7 +18693,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DatKhoi;
       return false;
     }
     // Câu hỏi chuyển tháng còn mở không cản việc vẽ: dời theo sang bảng mới (so-khach-v7-cau-hoi-mo.js).
-    const drawSnapshot = data => ctx.heldDraw(data, () => asks.draw(data, drawBook));   // giá lạ đang chờ ở ô đứng yên (so-khach-v7-gia-cho-ui.js)
+    const drawSnapshot = data => { ctx.heldDraw(data, () => asks.draw(data, drawBook)); stillHeld.drawn(data); };   // heldDraw: giá lạ đang chờ ở ô đứng yên (so-khach-v7-gia-cho-ui.js)
     function drawBook(data) {
       const focus = ctx.focusMark();   // vẽ lại thay cả #app: giữ tiêu điểm ở đúng ô (so-khach-v7-edit-ui.js)
       redrawDue = false;
@@ -18738,10 +18794,11 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DatKhoi;
     // nổi, vì đó là tình trạng phải xử lý chứ không phải tin đã xong.
     const paintStatus = () => { const status = root.querySelector('.book-status'); if (status) status.innerHTML = statusRows(snapshot); };
     // HANG-DOI-GIU-SO-01: còn ô "Chưa lưu …" (api.notSaved) thì câu đó ở lại cạnh mọi tin sau, tới khi ô đó lưu được hoặc người dùng bấm ×.
+    // Câu chuyến còn CHỜ KIỂM sau khi sửa (so-khach-v7-con-cho-kiem.js) cũng ở lại như vậy, tới khi có người kết luận chuyến.
+    const stillHeld = globalThis.SoKhachV7StillHeld({ model, dateText, reasonText: code => ctx.reviewReasonText[code], notSaved: () => api.notSaved?.() ?? '', unclear: () => api.hasPending(), notice: showNotice });
     function showNotice(value) {
       const named = text => (ctx.presenceStale ? ctx.presenceStale(text) : text);
-      const lost = api.notSaved?.() ?? '', own = lost && value === 'Đã lưu.' ? '' : String(value ?? '');
-      const message = named(lost && !own.includes(lost) ? `${own} ${lost}`.trim() : own);
+      const { lost, own, message } = stillHeld.compose(snapshot, value, named);
       const toast = window.CongNoThongBao;
       // GHI-CAU-BAO-01: câu không phải "đã xong" thì ghi về log API, kể cả câu dồn xuống băng đầu sổ (dễ bị bỏ sót).
       const log = kind => { if (message && toast?.kindOf?.(String(message)) !== 'ok') window.CongNoGhiCauBao?.report(kind, message); };
@@ -18752,7 +18809,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DatKhoi;
         // "Đã lưu." trơn không báo: kết quả đã thấy ngay trên dòng (góp ý 23/10/2026).
         if (message === 'Đã lưu.') toast?.hide(); else if (!lost) { toast?.show(message); log('notice'); }
       }
-      if (lost && toast?.keep?.(pendingText ? named(lost) : message, () => api.forgetNotSaved()) && !pendingText) log('notice');
+      if (lost && toast?.keep?.(pendingText ? named(lost) : message, () => { api.forgetNotSaved(); stillHeld.forget(); }) && !pendingText) log('notice');
       paintStatus();
     }
     // Danh sách khách về sau sổ thì vẽ lại từ bản đang có, không xóa ô đang gõ dở hay dòng hỏi đang mở.
@@ -18762,7 +18819,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DatKhoi;
       asking: () => { const now = document.activeElement; return now && root.contains(now) ? now.closest(ASK_ROWS) : null; },
       onUnchanged: () => { paintUpdated(); },
       onPatched: data => { snapshot = data; asks.note(data); paintSoon(); },
-      onSaving: paintStatus,
+      onSaving: paintStatus, onTripEdited: stillHeld.edited,
       isBusy: () => busy() });   // lượt đọc ở nền về lúc người dùng đang gõ hay đang mở câu hỏi thì bỏ (busy ở dưới)
     // Hoãn một nhịp: Tab/Enter đang dời tiêu điểm sang ô kế, vẽ sau khi tiêu điểm đã tới để giữ đúng ô đó.
     // CHO-GHI-01: nhịp vẽ này tính vào việc đang chạy (live.idle) để test chờ tới khi sổ đã vẽ bản đọc lại; đang gõ thì

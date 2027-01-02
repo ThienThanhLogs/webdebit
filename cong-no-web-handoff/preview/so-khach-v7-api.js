@@ -271,9 +271,10 @@
   // onRedraw: trang vẽ lại từ bản đang có mà giữ ô đang gõ; thiếu thì vẽ lại bằng onSnapshot.
   // NHAP-NHANH-01: onPatched nhận bản sổ đã vá (ô vừa gõ) hay bản đọc lại trong lúc hàng đợi ghi nền chạy — trang vẽ khi rảnh,
   // không thay #app lúc đang gõ; thiếu thì vẽ bằng onSnapshot. onSaving: hàng đợi bắt đầu/xong (dòng "Đang lưu…" đầu sổ).
+  // onTripEdited(lệnh, trả lời): một lệnh sửa ô chữ hay ngày của chuyến vừa lưu xong, đi lối nào cũng vậy (cả Thử lại); gọi trước khi đọc lại sổ.
   // asking (HANG-DOI-GIU-SO-01 (6)): dòng hỏi đang gửi lệnh; onSnapshot nhận lại nó để đóng, và trả true khi hoãn vẽ vì có ô đang gõ dở.
   function create({ customerId, fetcher = fetch, key = () => crypto.randomUUID(), onSnapshot = () => {}, onRedraw = null, onNotice = () => {}, asking = () => null,
-    onPatched = null, onSaving = () => {}, onUnchanged = () => {}, isBusy = () => false, pause = ms => new Promise(done => { setTimeout(done, ms); }) }) {
+    onPatched = null, onSaving = () => {}, onUnchanged = () => {}, onTripEdited = () => {}, isBusy = () => false, pause = ms => new Promise(done => { setTimeout(done, ms); }) }) {
     let snapshot = null;
     let pending = null;
     let outcome = null;
@@ -374,6 +375,7 @@
     };
     // Lệnh bấm trước mà lưu xong sau thì không xóa câu của số bấm sau ở cùng ô: số trong sổ là số cũ, số sau vẫn chưa lưu.
     const savedNow = command => {
+      if (command.path === routes.tripInfo[0]) onTripEdited(command.intent, command.result);
       const cells = cellsOf(command), at = command.at ?? Infinity;
       unsaved = unsaved.filter(item => !cells.includes(item.cell) || (item.at ?? 0) > at).map(item => (item.rest ? { ...item, rest: item.rest.filter(cell => !cells.includes(cell)) } : item))
         .filter(item => !item.rest || item.rest.length);
@@ -572,7 +574,7 @@
         }
         outcome = remember(sentKey, { status: 'saved', result });
         if ('expected_version' in sent.body || 'target_version' in sent.body) sent.to = versionOf(result);   // lệnh danh mục không đổi phiên bản sổ
-        savedNow({ path: sent.path, intent: sent.body, at: sent.at });
+        savedNow({ path: sent.path, intent: sent.body, at: sent.at, result });
         const readBack = await reloadAfterSave({ asked });
         // Lệnh khác bị từ chối trong lúc đọc lại sổ đã xóa kết quả dùng chung: gán lại cho đúng lệnh này trước khi nó trả về.
         outcome = settled.get(sentKey);

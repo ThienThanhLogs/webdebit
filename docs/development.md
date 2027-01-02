@@ -89,6 +89,7 @@ Sổ khách live tách theo khu vực màn hình để các PR ít sửa chung m
 | `so-khach-v7-hoan-tac-ui.js` | nút Xem, Hoàn tác ở dòng mờ của chuyến vừa chuyển sang tháng khác |
 | `so-khach-v7-sua-phieu-ui.js` | sửa tại ô ngày, hình thức, ghi chú của phiếu thu và ngày cấn trừ; hỏi trước khi phiếu sang tháng khác (`PHIEU-ROI-O-01`) |
 | `so-khach-v7-cau-hoi-mo.js` | giữ câu hỏi đổi tháng còn mở, ô ngày đang chờ chuyển tháng và chữ đã gõ qua một lần vẽ lại sổ (`HANG-DOI-GIU-SO-01`) |
+| `so-khach-v7-con-cho-kiem.js` | câu báo chuyến vừa sửa container hay ngày mà còn CHỜ KIỂM, kèm tiền chưa tính vào nợ ([spec](../specs/v7-trip-review.md)) |
 | `so-khach-v7-gia-la.js` | luật đơn giá lạ (`GIA-DON-VI-01`): ngoài 1 triệu đến 1 tỷ, hay lệch từ 5 lần so với giá 90 ngày của sổ; hàm thuần, Sổ khách, dán cột giá và Việc cần làm cùng gọi |
 | `so-khach-v7-gia-cho-ui.js`, `so-khach-v7-gia-cho.css` | giá lạ chờ ở ô: số chờ, câu hỏi, ô dừng và nút "n giá chưa ghi" ở dòng tổng, Enter đưa con trỏ đi đâu |
 | `so-khach-v7-phi-cho-ui.js` | phụ phí chờ ở ô (`PHI-ROI-O-01`): xóa trắng, hay số làm Thành tiền của dòng sổ gốc tính lại; ô nào đang chờ, lời hỏi, thôi chờ khi sổ đổi; khung câu hỏi, nút đếm dùng chung với giá chờ |

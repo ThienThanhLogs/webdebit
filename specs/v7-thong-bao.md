@@ -20,6 +20,7 @@ Chia theo loại tin, không theo nơi phát ra:
 | Tình trạng kéo dài | Sheet không đọc được; khách chưa có số dư đầu; còn lệnh chưa rõ kết quả | Băng gọn `.book-status` ở đầu thẻ Sổ (viền trái màu, biểu tượng), mất khi tình trạng hết; lệnh chưa rõ có nút "Thử lại thao tác vừa gửi" ngay trong băng |
 
 - Một thông báo nổi một lúc; tin mới thay tin cũ. Nút × (32px) và phím Esc tắt. Không lấy tiêu điểm khi hiện (không cắt ô đang gõ).
+- Hai câu ở lại qua các tin sau tới khi hết đúng hoặc bấm ×: "Chưa lưu …" (`HANG-DOI-GIU-SO-01`) và chuyến còn CHỜ KIỂM sau khi sửa ([spec](v7-trip-review.md)).
 - "Đã lưu." trơn vẫn không báo (kết quả đã thấy trên dòng, góp ý 23/10/2026).
 - Vị trí góc dưới trái (cách thanh điều hướng 16px) để không đè ngăn kéo ghi phiếu thu, phụ phí và khung Lịch sử ở bên phải. Dưới 760px trải ngang đáy màn.
 - Nằm ngoài `#app` nên vẽ lại sổ (tự tải 60 giây) không làm thông báo nháy hay mất.

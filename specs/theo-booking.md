@@ -1,6 +1,6 @@
 # Ngày và số booking của chuyến web theo Sheet
 
-Trạng thái: ĐÃ CHỐT hướng (người dùng, 23/12/2026, [`THEO-BOOKING-01`](../docs/decisions/theo-booking-01.md)); đã lên `hao` 23/12/2026; bản 26/12/2026 (chuyến có tiền sang tháng khác) chưa triển khai
+Trạng thái: ĐÃ CHỐT hướng (người dùng, 23/12/2026, [`THEO-BOOKING-01`](../docs/decisions/theo-booking-01.md)); đã lên `hao` 23/12/2026; bản 26/12/2026 (chuyến có tiền sang tháng khác) đã lên `hao` 26/12/2026 ([nhật ký](../docs/deploys/2026-12-26-theo-booking-co-tien.md))
 
 Initiative: không gắn; nguồn là hai ảnh người dùng gửi ngày 23/12/2026 (khung "Sheet ghi khác sổ, cần chọn" ở Sổ khách).
 
@@ -47,13 +47,13 @@ DB từ chối nguyên lệnh, không để lại gì: `SHEET_DUPLICATE_TRIP` (t
 
 Bản 26/12/2026 (chuyến có tiền sang tháng khác, ngày người gõ):
 
-- [ ] `tools/test_pg_v7_backend.py --strict --theo-booking-only`, chuỗi `--migration-test`: chuyến sang tháng theo Sheet cho cùng nợ từng tháng và phân bổ
+- [x] `tools/test_pg_v7_backend.py --strict --theo-booking-only`, chuỗi `--migration-test`: chuyến sang tháng theo Sheet cho cùng nợ từng tháng và phân bổ
   như người sửa ô Ngày; gửi lại không ghi hai lần; chuyển về thì số cũ trở lại; file rollback trả đúng hàm bản 23/12
-- [ ] `tests/test_sheet_queue.py`, `tests/test_v7_inbox.py`, `tests/test_v7_sheet_moves.py`
-- [ ] `preview/test-so-khach-v7-theo-sheet-browser.js`: dấu ở hai tháng, còn sau khi tải lại trang, chuyển tay rồi máy đổi lại thì không nói sai
-- [ ] Phiên riêng review mã tiền; người dùng xem bản đã code xong ở máy và đồng ý
-- [ ] Trước khi lên `hao`: đếm số chuyến lượt đầu sẽ sang tháng, người dùng đồng ý với số đó
-- [ ] Sau khi lên `hao`: nợ từng tháng chỉ lệch ở đúng các sổ đã đếm, tổng nợ trùng (trừ sổ có hai tháng đặt VAT khác nhau)
+- [x] `tests/test_sheet_queue.py`, `tests/test_v7_inbox.py`, `tests/test_v7_sheet_moves.py`
+- [x] `preview/test-so-khach-v7-theo-sheet-browser.js`: dấu ở hai tháng, còn sau khi tải lại trang, chuyển tay rồi máy đổi lại thì không nói sai
+- [x] Phiên riêng review mã tiền; người dùng xem bản đã code xong ở máy và đồng ý
+- [x] Trước khi lên `hao`: đếm số chuyến lượt đầu sẽ sang tháng, người dùng đồng ý với số đó
+- [x] Sau khi lên `hao`: nợ từng tháng chỉ lệch ở đúng các sổ đã đếm, tổng nợ trùng (trừ sổ có hai tháng đặt VAT khác nhau)
 
 ## Hoàn tác
 

@@ -71,4 +71,5 @@ Không đổi: cách tính tiền, thứ tự phân bổ, luật ghép chuyến,
 
 ĐÃ CHỐT hướng 23/12/2026. Người dùng đồng ý đưa lên web cùng ngày. ĐÃ TRIỂN KHAI lên `hao` 23/12/2026, ĐÃ KIỂM CHỨNG tổng nợ và số ô máy sửa
 ([nhật ký](../deploys/2026-12-23-theo-booking.md)).
-Bản 26/12/2026 (chuyến có tiền sang tháng khác, ngày người gõ): ĐÃ CHỐT hướng, chưa triển khai. Spec: [`theo-booking`](../../specs/theo-booking.md).
+Bản 26/12/2026 (chuyến có tiền sang tháng khác, ngày người gõ): ĐÃ CHỐT; ĐÃ TRIỂN KHAI lên `hao` 26/12/2026, ĐÃ KIỂM CHỨNG số của mọi sổ
+không đổi khi lên ([nhật ký](../deploys/2026-12-26-theo-booking-co-tien.md)). Spec: [`theo-booking`](../../specs/theo-booking.md).

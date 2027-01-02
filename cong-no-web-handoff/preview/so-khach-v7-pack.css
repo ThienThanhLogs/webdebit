@@ -1811,6 +1811,9 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
   .entry-drawer:has(>.image-viewer.beside:not([hidden])){width:min(440px,50%);margin-right:0;border-radius:var(--radius) 0 0 var(--radius)}
   .entry-drawer>.image-viewer.large.beside{right:min(440px,50%)}
   body:has(.saved-strip) .cn-toast-host{bottom:116px}
+  /* Hộp phiếu thu giữa màn (440px): thông báo thu vào phần bên trái hộp, không đè nút Thôi khi hộp cao thêm vì có dòng lỗi. */
+  body:has(>.entry-drawer:not([hidden])) .cn-toast-host{max-width:max(280px,calc(50vw - 324px))}
+  body:has(>.entry-drawer:not([hidden])) .cn-toast{min-width:0}
 }
 @media (min-width:761px) and (max-height:640px){
   .entry-drawer{--least:368px}

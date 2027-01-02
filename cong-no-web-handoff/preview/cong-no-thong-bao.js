@@ -7,7 +7,7 @@
  * COT-PHU-PHI-02 (4/12/2026): show(text, { action: { label, run }, onHide }) thêm một nút việc (Hoàn tác) trước nút ×; bấm nút
  * thì tắt rồi chạy run. onHide chạy một lần khi thông báo này tắt (hết giờ, ×, Esc, nút việc, hay bị câu khác thay).
  * HANG-DOI-GIU-SO-01: keep(text, onClose) giữ một câu còn đúng ("Chưa lưu …"): câu khác thay nó thì khi câu đó tắt nó hiện lại, tới khi
- * người dùng bấm × (hay Esc) ở chính nó, lúc đó onClose chạy; keep('') thì thôi giữ. */
+ * người dùng bấm × (hay Esc) ở chính nó, lúc đó onClose chạy; keep('') thì thôi giữ. shown(): chữ đang hiện, '' khi không có. */
 (() => {
   'use strict';
   const ERROR = /^(Không|Chưa rõ|Lỗi)|không (lưu|tải|ghi|duyệt|đọc|giữ|đính|tách)[^.]* được|không hợp lệ/i;
@@ -34,6 +34,8 @@
     document.body.append(host);
     box = host.firstElementChild;
     box.querySelector('.cn-toast-close').addEventListener('click', () => hide(true));
+    // Bấm × bằng chuột không lấy tiêu điểm: con trỏ ở lại ô đang đứng, số gõ tiếp vẫn vào ô đó.
+    box.querySelector('.cn-toast-close').addEventListener('mousedown', event => event.preventDefault());
     box.querySelector('.cn-toast-action').addEventListener('click', () => { const run = action; hide(); run?.(); });
     box.addEventListener('keydown', event => { if (event.key === 'Escape') { event.stopPropagation(); hide(true); } });
     box.addEventListener('mouseenter', pause);
@@ -117,5 +119,5 @@
     showKept();
     return true;
   }
-  window.CongNoThongBao = { show, hide, keep, kindOf };
+  window.CongNoThongBao = { show, hide, keep, shown, kindOf };
 })();
