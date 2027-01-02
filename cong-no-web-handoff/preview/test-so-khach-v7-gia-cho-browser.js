@@ -329,7 +329,7 @@ async function waiting(page, value = '800000') {
   assert.equal(await text(price(page, 11)), `${Number(value).toLocaleString('vi-VN')} ?`);
 }
 
-test('sổ đổi lúc còn giá chờ: chuyến còn sửa được thì số vẫn chờ, câu hỏi nói sổ đang có bao nhiêu; giá mới đúng bằng số chờ thì thôi; chuyến không còn sửa được thì nói ra', async () => {
+test('sổ đổi lúc còn giá chờ: chuyến còn sửa được thì số vẫn chờ, người khác đổi đúng ô giá thì ô nói sổ đang có bao nhiêu; giá mới đúng bằng số chờ thì thôi; chuyến không còn sửa được thì nói ra', async () => {
   const set = value => row => Object.assign(row, { unit_price_vnd: value, amount_vnd: value, is_missing_price: false });
   const ways = {
     'người khác đổi nơi đi': [row => { row.origin = 'Nơi khác'; }, '800.000 ?', /^Giá chỉ 800\.000 đ\?\s*Sửa lại/],
@@ -366,7 +366,7 @@ test('đang đứng ở Vẫn ghi mà sổ vẽ lại, câu hỏi y nguyên: con
   assert.deepEqual(sent(world), [[11, '800000']]);
 }, six));
 
-test('câu hỏi đang mở mà sổ vẽ lại: câu hỏi mở lại ở đúng ô với số mới của sổ; đang đứng ở Vẫn ghi thì con trỏ về ô, Enter không ghi', async () => {
+test('câu hỏi đang mở mà người khác ghi giá cho đúng ô đó: câu hỏi đóng, ô thành đụng số; đang đứng ở Vẫn ghi thì con trỏ về ô, Enter mở ô với số của sổ, không ghi', async () => {
   for (const arrow of [false, true]) await withPage(async ({ page, world }) => {
     await waiting(page);
     await price(page, 11).click();
@@ -382,7 +382,7 @@ test('câu hỏi đang mở mà sổ vẽ lại: câu hỏi mở lại ở đún
   }, six);
 });
 
-test('Vẫn ghi: lệnh giá mang phụ phí đang có trong sổ lúc đó; máy chủ từ chối thì như giá gõ thường', async () => {
+test('Vẫn ghi: lệnh giá chỉ mang số đã thấy của ô, không mang phụ phí; máy chủ từ chối thì số đứng tại ô cạnh số của sổ', async () => {
   await withPage(async ({ page, world }) => {
     await waiting(page);
     await theirs(page, world, row => { row.other_fee_vnd = '300000'; });
@@ -557,7 +557,7 @@ test('bấm hai lần ở một nút của câu hỏi, đứng yên, nhích vài
   }
 });
 
-test('đang nhấn "Vẫn ghi" thì người khác ghi giá cho đúng chuyến đó: chưa ghi, câu hỏi hỏi lại với giá mới', async () => withPage(async ({ page, world }) => {
+test('đang nhấn "Vẫn ghi" thì người khác ghi giá cho đúng chuyến đó: chưa ghi, ô thành đụng số; bấm Ghi số của tôi thì hỏi lại với giá mới', async () => withPage(async ({ page, world }) => {
   await waiting(page);
   await price(page, 11).click();
   await page.locator('.price-yes').hover();
@@ -625,7 +625,7 @@ async function paste(page, id, value) {
   await drop(page, id, value);
   await page.locator('.paste-write').click();
 }
-test('dán cột giá đè lên các giá chờ: chuyến nào ghi xong thì hết chờ, dán dừng giữa chừng thì chuyến chưa ghi vẫn chờ', async () => {
+test('dán cột giá đè lên các giá chờ: chuyến nào ghi xong thì hết chờ, chuyến bị từ chối thì ô nêu số vừa dán', async () => {
   for (const stop of [false, true]) await withPage(async ({ page, world }) => {
     await price(page, 11).focus();
     await type(page, '800000', 'Enter', '810000', 'Enter', '820000', 'Enter');
@@ -798,7 +798,7 @@ test('dán theo số container trùng chỗ đang gõ dở, hay cột dán dư d
   }, world => { six(world); if (from === 13) world.trips = world.trips.map(row => (row.id === 13 ? priced(13, '63000000') : row)); });
 });
 
-test('người khác vừa đổi đúng chuyến đang chờ mà màn chưa vẽ: Vẫn ghi không được nhận, trang nói lý do, số vẫn chờ; màn vẽ xong thì trả lời được', async () => withPage(async ({ page, world }) => {
+test('người khác đổi phụ phí, nơi đi của chuyến đang chờ mà màn chưa vẽ: Vẫn ghi vẫn được nhận vì ô giá không ai đổi', async () => withPage(async ({ page, world }) => {
   await waiting(page);
   let open;
   const gate = new Promise(done => { open = done; });
