@@ -682,6 +682,8 @@ test('quay lại ô phí đang chờ: câu hỏi nêu Thành tiền trước →
   const slow = await gate(page, '/api/v7/trips/fees/set');
   await question(page).getByRole('button', { name: 'Đồng ý' }).dblclick();
   await slow.arrived;
+  // "…" do lần vẽ cả sổ viết, một nhịp sau cú bấm (paintSoon). Máy chủ đang bị giữ nên chỉ trang viết được nó.
+  await page.waitForFunction(() => document.querySelector('tr[data-row="legacy-22"] > td:last-child').textContent.trim() === '…');
   assert.deepEqual([await standing(page), await typedMark(cell), await total(page, 'legacy-22'), await count(page).count()], ['trip-15 unit_price_vnd', BOOK('1.000.000'), '…', 0]);
   await page.keyboard.type('4104');
   slow.open();
