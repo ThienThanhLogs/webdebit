@@ -2,7 +2,7 @@
    dùng chọn ô hay bỏ. Làm việc trên trạng thái s của so-khach-v7-loi-nhap.js; không đụng trang, mạng hay giờ. */
 const SoKhachV7LoiKhay = (() => {
   'use strict';
-  const { DUNG, kemGhiChu } = typeof SoKhachV7LoiO === 'undefined' ? require('./so-khach-v7-loi-o.js') : SoKhachV7LoiO;
+  const { DUNG, FEE_OTHER, kemGhiChu } = typeof SoKhachV7LoiO === 'undefined' ? require('./so-khach-v7-loi-o.js') : SoKhachV7LoiO;
 
   /** neu(kind, addr, value, extra): thêm một câu vào s.notices. choO(o): chỗ của luật con trỏ. daThay(o): số đã thấy của ô. */
   function tao(s, { neu, choO, daThay }) {
@@ -37,6 +37,7 @@ const SoKhachV7LoiKhay = (() => {
     const vaoKhay = (value, note, cot = s.active && !(s.cho && s.active.row === DUNG) ? cotDang() : s.cot) => {
       const giay = noiGo(), cau = neu('chua-vao-o', null, giay ? value.replace(/^(-?)0+(?=\d)/, '$1') : value, { cot, ...kemGhiChu(note), ...(giay && { giay }) });
       s.cho?.push(cau);
+      if (s.cot === FEE_OTHER) s.cot = null;   // chỉ số đầu chắc là phí; Enter hay Tab sau đó đi đâu thì trang không biết: số sau không mang loại
     };
     // Ô dừng là chỗ người gõ đứng mà mắt nhìn giấy. ↑ đứng yên tới khi Esc: còn số chưa ghi nêu ở đó (gõ lên sửa nó là đè chuyến cuối), hay dừng giữa cột.
     const giuODung = () => s.loose !== '' || s.notices.some(x => x.kind === 'chua-vao-o' && x.giay && x.giay.row === null && x.giay.month === s.thangXem)

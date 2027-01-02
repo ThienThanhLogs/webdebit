@@ -139,7 +139,7 @@ test('một chuyến bị chen, số ở khay: × bỏ được số đó, khôn
 const withFee = world => { five(world); world.feeColumns = [1]; world.trips.at(-1).fee_lines = [{ id: 801, fee_type_id: 1, amount_vnd: '100000', note: null }]; };
 const twoFees = world => { withFee(world); world.trips.at(-2).fee_lines = [{ id: 802, fee_type_id: 1, amount_vnd: '100000', note: null }]; };
 const fee = (page, id) => page.locator(`tr[data-row="trip-${id}"]>td.fee.own[data-fee-type="1"]`);
-const feesSent = world => posts(world).filter(([path]) => path.includes('/fees/')).map(([, body]) => [body.trip_id ?? body.target?.trip_id, body.amount_vnd]);
+const feesSent = world => posts(world).filter(([path]) => path.includes('/fees/')).map(([, body]) => [body.trip_id ?? body.target?.trip_id ?? body.targets?.[0]?.trip_id, body.amount_vnd]);
 
 test('nút × cạnh số bị từ chối đứng cùng dòng chữ "chưa lưu", không làm hàng cao gấp đôi', async () => withPage(async ({ page, world }) => {
   const height = () => price(page, 11).evaluate(td => td.parentElement.getBoundingClientRect().height);
@@ -409,6 +409,141 @@ test('đang lọc Cần xử lý, người khác vừa ghi giá đúng chuyến 
   await painted(page);
   assert.match(await page.locator('body').innerText(), /chưa lưu/i, 'tháng khác');
 }, five));
+
+// ---- con trỏ ở ô Khác mà dòng rời màn (NHAP-LIEU-01 (11): dừng, số gõ từ đó nêu ở "Chưa vào ô nào") ----
+const khac = (page, id) => page.locator(`tr[data-row="trip-${id}"]>td.fee-other`);
+const onKhac = page => page.evaluate(() => document.activeElement?.closest?.('td.fee-other')?.closest('tr').dataset.row ?? null);
+const GONE = {
+  'bị xóa': world => { row(world, 12).deleted = true; },
+  'đã sang tháng 8': world => { Object.assign(row(world, 12), { month: '2026-08-01', event_date: '2026-08-13' }); },
+};
+// Gõ giá chuyến 12 rồi Tab tới ô Khác của nó: sổ có cột phí riêng thì thêm một Tab.
+const toKhac = async (page, ownColumns) => {
+  await price(page, 12).click();
+  await type(page, '72000000', 'Tab', ...(ownColumns ? ['Tab'] : []));
+  await settled(page);
+  await painted(page);
+  assert.equal(await onKhac(page), 'trip-12');
+};
+
+for (const [book, setup, ownColumns] of [['chỉ có cột Khác', five, false], ['có cột phí riêng', withFee, true]]) {
+  for (const [how, change] of Object.entries(GONE)) {
+    test(`sổ ${book}: con trỏ ở ô Khác mà chuyến ${how}: dừng ở ô dừng, không lệnh nào cho số gõ tiếp, nêu đủ từng số`, async () => withPage(async ({ page, world }) => {
+      await toKhac(page, ownColumns);
+      await theirs(page, world, () => change(world));
+      await painted(page);
+      assert.equal(await at(page), 'ô dừng');
+      await type(page, '150000', 'Enter', '4300000', 'Tab', '160000', 'Enter');
+      await settled(page);
+      assert.deepEqual([sent(world), feesSent(world), await tray(page)], [[[12, '72000000']], [], ['150.000', '4.300.000', '160.000']]);
+      assert.deepEqual([row(world, 12).deleted, row(world, 12).month], how === 'bị xóa' ? [true, '2026-09-01'] : [false, '2026-08-01'], 'thay đổi của đồng nghiệp còn nguyên');
+    }, setup));
+  }
+}
+
+const listedAfterGone = async (page, world) => {
+  await toKhac(page, true);
+  await theirs(page, world, () => GONE['bị xóa'](world));
+  await painted(page);
+  await type(page, '150000', 'Enter', '73000000', 'Enter');
+};
+const inBox = async cell => (await cell.locator('input').inputValue()).replace(/\D/g, '');
+test('số đầu gõ sau khi ô Khác biến mất là phí: bấm ô giá thì không tự nhảy vào', async () => withPage(async ({ page, world }) => {
+  await listedAfterGone(page, world);
+  await price(page, 13).click();
+  assert.equal(await inBox(price(page, 13)), '');
+}, withFee));
+
+test('số đầu gõ sau khi ô Khác biến mất tự vào ô phí người dùng bấm; số sau đặt được vào ô giá', async () => withPage(async ({ page, world }) => {
+  await listedAfterGone(page, world);
+  await fee(page, 13).click();
+  assert.equal(await inBox(fee(page, 13)), '150000');
+  await type(page, 'Enter');
+  await settled(page);
+  await price(page, 14).click();
+  await page.locator('.loi-cuoi .loi-so', { hasText: '73.000.000' }).click();
+  await type(page, 'Enter');
+  await settled(page);
+  assert.deepEqual([feesSent(world), sent(world).at(-1), await tray(page)], [[[13, '150000']], [14, '73000000'], []]);
+}, withFee));
+
+test('số thứ hai gõ sau khi ô Khác biến mất không mang loại: số đầu bỏ đi rồi thì nó theo cú bấm vào ô giá', async () => withPage(async ({ page, world }) => {
+  await listedAfterGone(page, world);
+  await page.locator('.loi-cuoi [aria-label="Bỏ số 150.000"]').click();
+  await price(page, 13).click();
+  assert.equal(await inBox(price(page, 13)), '73000000');
+}, withFee));
+
+test('chuyến cuối cùng của tháng bị xóa lúc con trỏ ở ô Khác của nó: vẫn có ô dừng nhận số gõ tiếp', async () => withPage(async ({ page, world }) => {
+  await price(page, 11).click();
+  await type(page, '72000000', 'Tab');
+  await settled(page);
+  await theirs(page, world, () => { row(world, 11).deleted = true; });
+  await painted(page);
+  await type(page, '150000', 'Enter');
+  await settled(page);
+  assert.deepEqual([await at(page), await tray(page), feesSent(world)], ['ô dừng', ['150.000'], []]);
+}, world => { five(world); world.trips = [before, trip(11)]; }));
+
+test('đang lọc Cần xử lý, giá vừa lưu làm chuyến hết việc: hàng ở lại khi con trỏ ở ô Khác, phí gõ tiếp vào đúng chuyến', async () => withPage(async ({ page, world }) => {
+  await page.locator('.todo-filter').click();
+  await toKhac(page, false);
+  assert.equal(await price(page, 12).isVisible(), true);
+  await type(page, '150000', 'Enter');
+  await settled(page);
+  assert.deepEqual(feesSent(world), [[12, '150000']]);
+}, five));
+
+const noted = world => { five(world); for (const item of world.trips) item.cell_notes = [12, 13].includes(item.id) ? { unit_price_vnd: { text: 'Chờ hỏi lại', by: 'nhap', at: '2026-10-02T03:00:00Z' } } : {}; };
+for (const [ten, vao, dang] of [['ô Khác', page => toKhac(page, false), onKhac], ['ô Đơn giá', async page => { await price(page, 12).click(); }, at]]) {
+  test(`đang lọc Ghi chú, người khác xóa ghi chú của chuyến đang đứng (${ten}): hàng chưa ẩn, số gõ tiếp không mất`, async () => withPage(async ({ page, world }) => {
+    await page.locator('.note-filter').click();
+    await vao(page);
+    await theirs(page, world, () => { row(world, 12).cell_notes = {}; });
+    await painted(page);
+    assert.deepEqual([await price(page, 12).isVisible(), await dang(page)], [true, 'trip-12']);
+  }, noted));
+}
+
+test('bảng vẽ lại mà dòng còn: con trỏ ở yên ô Khác của đúng chuyến, phí gõ tiếp vào chuyến đó', async () => withPage(async ({ page, world }) => {
+  await toKhac(page, false);
+  await theirs(page, world, () => SHUFFLE['chuyến mới chen giữa 12 và 13'](world));
+  await painted(page);
+  assert.equal(await onKhac(page), 'trip-12');
+  await type(page, '150000', 'Enter');
+  await settled(page);
+  assert.deepEqual(feesSent(world), [[12, '150000']]);
+}, five));
+
+test('khung ô Khác đang có số gõ mà chuyến bị xóa: số tiền vẫn đọc được', async () => withPage(async ({ page, world }) => {
+  await toKhac(page, false);
+  await type(page, '150000');
+  await theirs(page, world, () => GONE['bị xóa'](world));
+  await painted(page);
+  const seen = await page.evaluate(() => [...document.querySelectorAll('input')].filter(box => box.getClientRects().length).map(box => box.value).join(' ') + ' ' + document.body.innerText);
+  assert.match(seen, /150\.?000/);
+  assert.deepEqual(feesSent(world), []);
+}, five));
+
+// Con trỏ không đứng ở ô Khác của dòng vừa mất thì lượt vẽ lại không kéo nó về ô dừng.
+for (const [ten, vao] of [
+  ['ô tìm khách', page => page.locator('#customer-search').focus()],
+  ['khung ô Khác của chuyến khác', page => khac(page, 13).click()],
+  ['một nút của bảng', page => page.locator('.todo-filter').focus()],
+  ['ô Khác của chuyến khác', page => khac(page, 13).focus()],
+  ['ô của tháng khác', async page => { await viewMonth(page, '2026-08'); await khac(page, 90).focus(); }],
+  ['chỗ trống người dùng vừa bấm', async page => { await khac(page, 12).focus(); await page.mouse.click(3, 3); }],
+]) {
+  test(`dòng rời bảng lúc con trỏ ở ${ten}: con trỏ không bị kéo về ô dừng`, async () => withPage(async ({ page, world }) => {
+    await vao(page);
+    await painted(page);
+    const dung = () => page.evaluate(() => { const el = document.activeElement; return `${el.tagName} ${el.id} ${el.className} ${el.closest('tr')?.dataset.row ?? ''}`; });
+    const truoc = await dung();
+    await theirs(page, world, () => GONE['bị xóa'](world));
+    await painted(page);
+    assert.equal(await dung(), truoc);
+  }, five));
+}
 
 // Điện thoại không gõ giá trong bảng: bấm hàng mở khung chi tiết, lõi nhập liệu không được chen vào.
 test('màn hẹp 390px: bấm hàng không mở ô nhập, không gửi lệnh', async () => withPage(async ({ page, world }) => {

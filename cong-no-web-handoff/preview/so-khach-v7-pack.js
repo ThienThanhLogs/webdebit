@@ -4255,6 +4255,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DsKhach;
 const SoKhachV7LoiO = (() => {
   'use strict';
   const DUNG = 'DUNG';   // ô dừng: đã qua hàng cuối
+  const FEE_OTHER = 'fee:other';   // loại của số gõ tiếp từ ô Khác vừa rời bảng: là phí, không của cột phí riêng nào
   const khoa = o => `${o.row}|${o.col}`;
   const soTien = text => /^-?\d+$/.test(text);
   const giaTri = saw => (saw.state === 'value' ? saw.vnd ?? saw.text : null);
@@ -4336,7 +4337,7 @@ const SoKhachV7LoiO = (() => {
     return { cells, thang };
   }
 
-  return { DUNG, khoa, soTien, giaTri, docSan, doan, lamThanhTien, cungO, oDaThay, cungLoai, kemGhiChu, diaChi, chupThang, thanhDaThay, nhinCua, docSo };
+  return { DUNG, FEE_OTHER, khoa, soTien, giaTri, docSan, doan, lamThanhTien, cungO, oDaThay, cungLoai, kemGhiChu, diaChi, chupThang, thanhDaThay, nhinCua, docSo };
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = SoKhachV7LoiO;
@@ -4345,7 +4346,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = SoKhachV7L
    dùng chọn ô hay bỏ. Làm việc trên trạng thái s của so-khach-v7-loi-nhap.js; không đụng trang, mạng hay giờ. */
 const SoKhachV7LoiKhay = (() => {
   'use strict';
-  const { DUNG, kemGhiChu } = typeof SoKhachV7LoiO === 'undefined' ? require('./so-khach-v7-loi-o.js') : SoKhachV7LoiO;
+  const { DUNG, FEE_OTHER, kemGhiChu } = typeof SoKhachV7LoiO === 'undefined' ? require('./so-khach-v7-loi-o.js') : SoKhachV7LoiO;
 
   /** neu(kind, addr, value, extra): thêm một câu vào s.notices. choO(o): chỗ của luật con trỏ. daThay(o): số đã thấy của ô. */
   function tao(s, { neu, choO, daThay }) {
@@ -4380,6 +4381,7 @@ const SoKhachV7LoiKhay = (() => {
     const vaoKhay = (value, note, cot = s.active && !(s.cho && s.active.row === DUNG) ? cotDang() : s.cot) => {
       const giay = noiGo(), cau = neu('chua-vao-o', null, giay ? value.replace(/^(-?)0+(?=\d)/, '$1') : value, { cot, ...kemGhiChu(note), ...(giay && { giay }) });
       s.cho?.push(cau);
+      if (s.cot === FEE_OTHER) s.cot = null;   // chỉ số đầu chắc là phí; Enter hay Tab sau đó đi đâu thì trang không biết: số sau không mang loại
     };
     // Ô dừng là chỗ người gõ đứng mà mắt nhìn giấy. ↑ đứng yên tới khi Esc: còn số chưa ghi nêu ở đó (gõ lên sửa nó là đè chuyến cuối), hay dừng giữa cột.
     const giuODung = () => s.loose !== '' || s.notices.some(x => x.kind === 'chua-vao-o' && x.giay && x.giay.row === null && x.giay.month === s.thangXem)
@@ -4503,7 +4505,7 @@ const SoKhachV7LoiNhap = (() => {
   const POLICY = { arrows: ['ignore', 'commit'], secondMove: ['hold', 'replace'] };
   const LY_DO = ['PRICE_ODD', 'FEE_CLEAR', 'COUNTED_CHANGES'];
   const MAT_DONG = ['ROW_MOVED', 'TRIP_NOT_FOUND', 'LEGACY_NOT_FOUND'];
-  const { DUNG, khoa, giaTri, docSan, doan, lamThanhTien, cungO, oDaThay, cungLoai, kemGhiChu, diaChi, chupThang, thanhDaThay, nhinCua } = typeof SoKhachV7LoiO === 'undefined' ? require('./so-khach-v7-loi-o.js') : SoKhachV7LoiO;
+  const { DUNG, FEE_OTHER, khoa, giaTri, docSan, doan, lamThanhTien, cungO, oDaThay, cungLoai, kemGhiChu, diaChi, chupThang, thanhDaThay, nhinCua } = typeof SoKhachV7LoiO === 'undefined' ? require('./so-khach-v7-loi-o.js') : SoKhachV7LoiO;
 
   /** policy không có mặc định: mỗi khóa là một câu người dùng chưa trả lời (mục 8 của giao thức). hoi(intent): mã lý do phải hỏi tại ô, null là gửi luôn.
    * doc(text, cell): chữ trong ô → { value } hay { error }. */
@@ -4945,6 +4947,8 @@ const SoKhachV7LoiNhap = (() => {
       done() { catKhay(); }, phimKhay, chuyenDi, ...nhinCua(s),   // banNhin, theoBanNhin, chupPhi: phím gõ theo hàng giữ lại
       // Tới ô dừng mà không phải do gõ tiếp: gõ số lúc đang đứng ở một nút của bảng.
       stop(het) { toiDung(false, het); },
+      // Dòng rời bảng lúc con trỏ ở ô Khác của nó (lõi không giữ ô đó): dừng như khi ô lõi giữ mất dòng. Số nêu đầu tiên là phí (catKhay, vaoKhay).
+      lost() { dung(); s.cot = FEE_OTHER; },
       ask() { s.dialog = true; },
       // Người tự bấm, mũi tên tới ô Khác, hay Esc ở khung của nó: lượt gõ mới ở đó, mốc giấy là bảng lúc này. Chỗ để về (s.ve) giữ thứ tự của nó.
       moi() { s.moc = [...s.order]; },
@@ -6601,6 +6605,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = SoKhachV7L
 
   // ---- quanh một lần vẽ lại cả sổ ----
   let held = false;      // trước khi vẽ, tiêu điểm đang ở một ô của file này
+  let onOther = null;    // dòng của ô Khác đang có tiêu điểm: gõ số ở đó ra tiền mà lõi không giữ ô đó
   let agreeing = null;   // đang đứng ở nút đồng ý của câu này
   ctx.leaveChecks.push(() => s.outbox.length > 0 || s.draft !== null || s.loose !== '' || s.mo.size > 0 || boDo.size > 0 || s.notices.some(x => x.value !== null));
   function loiTruocVe() {
@@ -6608,6 +6613,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = SoKhachV7L
     const now = document.activeElement;
     held = Boolean(now && root.contains(now) && (addrOf(now) || now.closest('.price-ask')));
     agreeing = now?.matches?.('.price-yes') && asked ? asked.said : null;
+    onOther = now && root.contains(now) ? now.closest('td.fee-other')?.closest('tr').dataset.row ?? null : null;
     shut();
     // Gỡ ô nhập trước: sổ không coi là chữ gõ dở bị vẽ đè, vẽ xong mở lại từ lõi.
     for (const box of root.querySelectorAll('input[data-loi]')) { const td = box.closest('td'); box.blur = () => {}; td.innerHTML = original.get(td)?.html ?? ''; }
@@ -6628,8 +6634,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = SoKhachV7L
     // Cột phí con trỏ đang đứng vừa bị bỏ mà hàng còn: dừng hẳn, kẻo số gõ tiếp vẫn vào chuyến đó.
     const o = s.active;
     if (o && o.row !== DUNG && o.col !== 'price' && !s.draft && !cellAt(o) && root.querySelector(`.trip-list tr[data-row="${CSS.escape(domRow(o.row))}"]`)) on.stop({ col: 'price', end: false });
+    // Ô Khác đang đứng: dòng rời bảng thì dừng như ô lõi giữ mất dòng (NHAP-LIEU-01 (11)); dòng còn thì bộ lọc nào cũng chưa được giấu nó.
+    const other = onOther && root.querySelector(`.trip-list tr[data-row="${CSS.escape(onOther)}"]>td.fee-other`), lost = Boolean(onOther) && !other;
+    if (lost) on.lost(); else if (other && card().matches('.is-todo')) other.closest('tr').classList.add('todo-row');
     after();
-    if (!held) return;
+    if (!held && !lost) return;
     go();
     if (s.active && s.draft && khoa(s.draft.addr) === khoa(s.active)) openCell(s.active, true);
     // Câu y nguyên thì đứng yên ở nút đồng ý; câu đổi thì ở lại ô: Enter không được đồng ý với câu chưa đọc.
@@ -9896,13 +9905,15 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
     nameHeld();
     return typed.filter(node => !node.isConnected && !boxEl.querySelector(`[data-line="${now(node.dataset.line)}"]`)).map(node => node.value);
   }
-  // Lần sửa tiếp của một khoản đợi ngay trong khung (chưa thành lệnh), nên đầu sổ không tự nêu được. Khung của nó đóng lúc khoản trước chưa rõ
-  // thì nêu ở đây, một lần cho mỗi lần đóng.
+  // Việc còn đợi ngay trong khung (chưa thành lệnh: đã giao mà chờ, hay đứng sau việc đầu ở hàng việc của khung), nên đầu sổ không tự nêu được. Khung
+  // của nó đóng lúc khoản trước chưa rõ thì nêu ở đây, một lần cho mỗi lần đóng.
   function nameHeld() {
-    const held = behind() ? theo.filter(job => !job.id && job.line) : [];
+    const held = behind() ? [...jobs.slice(1), ...theo.filter(job => !job.id)] : [];
     const news = held.filter(job => !job.named && !hooks.isOpen(job));
     for (const job of held) job.named = !hooks.isOpen(job);
-    if (news.length) ctx.showNotice(`Chưa lưu ${news.map(job => job.what + job.whose).join(', ')}: còn đợi khoản chưa rõ, bấm Thử lại.`);
+    if (!news.length) return;
+    const dau = jobs[0]?.unsure ? `Chưa rõ ${jobs[0].what}${jobs[0].whose} đã lưu chưa. ` : '';   // câu này thay câu đó, nên nêu luôn
+    ctx.showNotice(`${dau}Chưa lưu ${news.map(job => job.what + job.whose).join(', ')}: còn đợi khoản chưa rõ, bấm Thử lại.`);
   }
   // Ghi chú lưu khi rời ô hay Enter, không nghe `change`: trình duyệt bắn nó cả lúc ô bị gỡ (ghi nửa câu). Sang cửa sổ khác thì người dùng chưa rời ô.
   const onLeaveNote = save => boxEl.addEventListener('focusout', event => {

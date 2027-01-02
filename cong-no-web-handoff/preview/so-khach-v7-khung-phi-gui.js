@@ -70,13 +70,15 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
     nameHeld();
     return typed.filter(node => !node.isConnected && !boxEl.querySelector(`[data-line="${now(node.dataset.line)}"]`)).map(node => node.value);
   }
-  // Lần sửa tiếp của một khoản đợi ngay trong khung (chưa thành lệnh), nên đầu sổ không tự nêu được. Khung của nó đóng lúc khoản trước chưa rõ
-  // thì nêu ở đây, một lần cho mỗi lần đóng.
+  // Việc còn đợi ngay trong khung (chưa thành lệnh: đã giao mà chờ, hay đứng sau việc đầu ở hàng việc của khung), nên đầu sổ không tự nêu được. Khung
+  // của nó đóng lúc khoản trước chưa rõ thì nêu ở đây, một lần cho mỗi lần đóng.
   function nameHeld() {
-    const held = behind() ? theo.filter(job => !job.id && job.line) : [];
+    const held = behind() ? [...jobs.slice(1), ...theo.filter(job => !job.id)] : [];
     const news = held.filter(job => !job.named && !hooks.isOpen(job));
     for (const job of held) job.named = !hooks.isOpen(job);
-    if (news.length) ctx.showNotice(`Chưa lưu ${news.map(job => job.what + job.whose).join(', ')}: còn đợi khoản chưa rõ, bấm Thử lại.`);
+    if (!news.length) return;
+    const dau = jobs[0]?.unsure ? `Chưa rõ ${jobs[0].what}${jobs[0].whose} đã lưu chưa. ` : '';   // câu này thay câu đó, nên nêu luôn
+    ctx.showNotice(`${dau}Chưa lưu ${news.map(job => job.what + job.whose).join(', ')}: còn đợi khoản chưa rõ, bấm Thử lại.`);
   }
   // Ghi chú lưu khi rời ô hay Enter, không nghe `change`: trình duyệt bắn nó cả lúc ô bị gỡ (ghi nửa câu). Sang cửa sổ khác thì người dùng chưa rời ô.
   const onLeaveNote = save => boxEl.addEventListener('focusout', event => {

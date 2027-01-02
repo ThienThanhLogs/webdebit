@@ -89,6 +89,19 @@ for (const [name, { lam, after }] of Object.entries(UNSURE)) {
   }));
 }
 
+// Số sửa ở đúng khoản đang đổi loại đứng ở hàng việc của khung: danh sách "Chờ sau lệnh này" của đầu sổ không có nó, nên câu báo phải nêu.
+test('đổi loại chưa rõ, sửa số đúng khoản đó rồi đóng khung: câu báo nêu cả loại và số, mỗi thứ một lần', async () => withPage(async ({ page }) => {
+  await lose(page);
+  await other(page, 11).click();
+  await UNSURE['đổi loại'].lam(page);
+  await page.locator('.fee-drawer .fee-amt').first().click();
+  await key(page, '350000');
+  await page.locator('.fee-drawer .fee-close').click();
+  await settled(page);
+  const shown = await screenSays(page);
+  assert.deepEqual([shown.split('loại Bảo hiểm').length - 1, shown.split('350.000').length - 1], [1, 1], shown);
+}));
+
 // Việc khác trên khung lúc khoản thêm còn chưa rõ: không bị chặn bằng câu của lệnh nhiều dòng, và không mất im.
 const NEXT = {
   'ghi chú': { lam: async page => { await page.locator('.fee-drawer .fee-line-note').first().click(); await key(page, 'chờ hóa đơn'); }, done: ['2:300000:chờ hóa đơn', '3:400000:'] },
