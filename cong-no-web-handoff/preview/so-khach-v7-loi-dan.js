@@ -5,7 +5,7 @@ const SoKhachV7LoiDan = (() => {
   const { DUNG, khoa, soTien } = typeof SoKhachV7LoiO === 'undefined' ? require('./so-khach-v7-loi-o.js') : SoKhachV7LoiO;
 
   // s và các hàm truyền vào là của lõi. Trả các ý định paste, pasteAt để gắn vào on.
-  function tao(s, { neu, catKhay, traKhay, vaoKhay, veKhay, danhDau, chot, chonO, nhanSo, duoi, xep, daThay, choO, bang, soTrongSo }) {
+  function tao(s, { neu, catKhay, traKhay, vaoKhay, veKhay, chot, chonO, nhanSo, duoi, xep, daThay, choO, bang, soTrongSo }) {
     // Trước mỗi lượt dán: số đang gõ xong (chữ sai thì ô còn mở), thôi lượt dừng và lượt ghé.
     function truocDan() {
       catKhay();
@@ -30,7 +30,7 @@ const SoKhachV7LoiDan = (() => {
       const giay = { month: s.thang.get(cuoi?.row) ?? s.thangXem, row: null, col: cuoi?.col ?? 'price', end: true };
       const thua = du.filter(x => x !== '');
       s.notices = s.notices.filter(x => !(x.thua && thua.includes(x.value)));   // bấm Ghi lại sau lần bị trả: không thành hai số
-      for (const value of thua) if (s.cho) vaoKhay(value, undefined, cot); else neu('chua-vao-o', null, value, { cot: giay.col, giay: danhDau(giay), thua: true });
+      for (const value of thua) if (s.cho) vaoKhay(value, undefined, cot); else neu('chua-vao-o', null, value, { cot: giay.col, giay, thua: true });
       if (daDan.length) s.tro = Move.pasted(s.tro, daDan.map(choO), after && choO(after), bang);
       if (pairs.some(([, value]) => value !== '')) s.lanDan = (s.lanDan ?? 0) + 1;   // trang biết một lượt dán có vào lõi hay không
       return ids;
@@ -41,7 +41,7 @@ const SoKhachV7LoiDan = (() => {
       for (const { addr, value } of so) {
         if (soTrongSo(addr) === value) continue;
         s.notices = s.notices.filter(x => !(x.tra && x.value === value && x.giay.row === addr.row));
-        neu('chua-vao-o', null, value, { cot: addr.col, giay: danhDau({ month, row: addr.row, col: addr.col, end: false }), tra: true });
+        neu('chua-vao-o', null, value, { cot: addr.col, giay: { month, row: addr.row, col: addr.col, end: false }, tra: true });
       }
     }
 

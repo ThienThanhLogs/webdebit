@@ -331,6 +331,34 @@ test('người khác vừa đổi khoản đang chờ mà trang chưa đọc l�
   assert.deepEqual([world.trips[0].fee_lines.map(line => line.amount_vnd), await cell.innerText()], [['350000'], heldBy('350.000')]);
 }));
 
+// Việc sau của người dùng thắng: sửa khoản trong khung làm bỏ lệnh xóa đang chờ, nói như khi thêm khoản.
+const inDrawer = {
+  'sửa khoản thành 90.000': ['90.000', async page => {
+    await page.locator('.fee-drawer .fee-amt[data-line="701"]').click();
+    await page.locator('.fee-drawer .fee-line-amount').fill('90000');
+  }],
+  'thêm khoản 50.000': ['250.000', async page => {
+    await page.locator('.fee-drawer .fee-add-type').selectOption('4');
+    await page.locator('.fee-drawer .fee-add-amount').fill('50000');
+  }],
+};
+for (const [name, [now, act]] of Object.entries(inDrawer)) {
+  test(`ô đang chờ xóa mà ${name} trong khung: lệnh xóa bị bỏ, ô và câu báo nói chưa xóa, không hỏi xóa số mới`, async () => withPage(async ({ page, world }) => {
+    const cell = fee(page, 'trip:11');
+    await clear(page, cell);
+    await away(page);
+    await page.locator('td.fee-other[data-fee-target="trip:11"]').click();
+    await act(page);
+    await page.keyboard.press('Enter');
+    await settled(page);
+    await page.locator('.fee-drawer .fee-close').click();
+    await settled(page);
+    assert.deepEqual([await mark(cell), await count(page).count()], [PLAIN(heldBy(now).replaceAll('\n', '')), 0]);
+    assert.equal(await shownNotice(page), 'Chưa lưu lệnh xóa Bảo hiểm của DEMU1234567: ô này vừa đổi. Xem lại rồi xóa lại.');
+    assert.equal(sent(world).some(([path]) => /void|set/.test(path)), false, 'không lệnh xóa nào đi');
+  }));
+}
+
 // Dòng sổ gốc 22 có Bảo hiểm 300.000 và Thành tiền khác đơn giá + phụ phí.
 const differs = world => { world.legacy[1].fee_lines = [{ id: 811, fee_type_id: 4, amount_vnd: '300000', note: null }]; world.legacy[1].current.counted_vnd = '95000000'; };
 // Câu báo đang hiện; tắt rồi thì chữ vẫn nằm trong trang (cong-no-thong-bao.js) nên phải hỏi có thấy không.

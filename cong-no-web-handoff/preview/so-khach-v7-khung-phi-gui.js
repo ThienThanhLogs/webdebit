@@ -273,12 +273,22 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
   }
   // Gửi lệnh sổ của một việc, ngay sau ready(): {} đã lưu, { error } không lưu, { unsure } chưa rõ.
   async function send(job, submit, action, fields) {
+    if (!action) return sendLine(job, fields);
     const sending = submit(action, fields);
     job.key = api.pendingKey();
     job.version = ctx.snapshot.version;
     const result = await sending, known = job.key ? api.outcomeOf(job.key) : null;
     if (known) return answer(known);
     return job.key && api.pendingKey() === job.key ? { unsure: true } : { error: result?.message || 'Chưa lưu được. Thử lại.' };
+  }
+  // Lần sửa đã phải đợi trong khung: tới lượt vẫn là ý định của lõi trên khoản đang có (đổi loại xong là mã mới), không phải lệnh ghi thẳng. Số đã thấy
+  // đi kèm vì ô đang mở thì bảng chưa vẽ sổ mới, lõi chưa có khoản đó.
+  async function sendLine(job, { line, value, note, saw }) {
+    const id = ctx.loiViec(on => on.line({ row: job.targets[0], col: `line:${line}` }, value, { note, saw }));
+    job.id = id;
+    const { ket, code, cau, chuaRo } = await api.nhapLoi.choBiet(id);
+    if (chuaRo) { job.key = api.pendingKey(); return { unsure: true }; }   // Thử lại xong thì khung theo, như khoản thêm
+    return ket === 'saved' || ket === 'same' ? {} : { error: coreError({ code, cau }) };
   }
   const waitText = 'Lệnh trước đang lưu. Đợi một chút rồi làm lại.';
   // Phần người dùng đã đổi ở khoản có sẵn mà máy chủ chưa xác nhận.
@@ -327,10 +337,15 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
     const after = { ...before, ...change };
     if (Object.keys(before).every(name => before[name] === after[name])) return null;
     expected.set(line.id, { ...after, note: after.note.trim() });
-    // Đổi loại đi cửa của tầng gửi; sửa số hay ghi chú là số gõ vào ô.
-    const [action, fields] = after.fee_type_id !== before.fee_type_id ? SoKhachV7LoiGui.doiLoai(line, after.fee_type_id, after.amount_vnd, after.note)
-      : ['feeReplace', { fee_line_id: line.id, ...after }];
-    return { action, fields, change: { replace: { lineId: line.id, amountVnd: BigInt(after.amount_vnd) } } };
+    const replace = { replace: { lineId: line.id, amountVnd: BigInt(after.amount_vnd) } };
+    // Đổi loại đi cửa của tầng gửi; sửa số hay ghi chú là số gõ vào khoản (sendLine), người gõ thấy ở đó số khoản đang có. info.amount của dòng sổ gốc là
+    // Thành tiền đang hiện.
+    if (after.fee_type_id !== before.fee_type_id) {
+      const [action, fields] = SoKhachV7LoiGui.doiLoai(line, after.fee_type_id, after.amount_vnd, after.note);
+      return { action, fields, change: replace };
+    }
+    const saw = { state: 'value', vnd: before.amount_vnd, ...(info.payload.legacy_row_id && { counted: String(info.amount) }) };
+    return { action: null, fields: { line: line.id, value: after.amount_vnd, note: change.note, saw }, change: replace };
   }
 
   // ---- Dấu của việc, câu báo ----
