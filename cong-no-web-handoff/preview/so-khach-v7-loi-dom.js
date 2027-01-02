@@ -84,11 +84,19 @@
     daVeTu = data;
     for (const trip of data.trips ?? []) if (trip.container) ten.set(`trip:${trip.id}`, trip.container);
     for (const old of data.legacy_rows ?? []) if (old.current?.container) ten.set(`legacy:${old.id}`, old.current.container);
-    const phiCho = s.outbox.filter(c => c.state === 'ask' && c.addr.col.startsWith('fee:'));
+    phiCho = phiDangHoi();
     on.snapshot(data.version, cells, rows.map(h => h.row), { thang, rows, todo: locViec(), xem: shownMonth() ?? undefined });
-    // Khoản đang chờ ở ô bị bỏ vì người khác vừa đổi đúng ô đó: câu "Chưa lưu" nói như trang hôm nay.
-    for (const c of phiCho) if (s.notices.some(x => x.id === c.id)) ctx.feeChanged(c.addr.row, c.addr.col.slice(4), c.value === null ? null : BigInt(c.value));
+    noiPhiThoi();
     boCauHoi();
+  }
+  // Khoản đang chờ ở ô bị bỏ vì người khác, hay việc sau của chính mình, vừa đổi đúng ô đó: câu "Chưa lưu" nói như trang hôm nay. Xét khi vẽ sổ và
+  // sau mỗi câu trả lời của máy chủ (after), vì lõi thấy số đổi ở cả hai chỗ.
+  const phiDangHoi = () => s.outbox.filter(c => c.state === 'ask' && c.addr.col.startsWith('fee:'));
+  let phiCho = [];
+  function noiPhiThoi() {
+    const truoc = phiCho;
+    phiCho = phiDangHoi();
+    for (const c of truoc) if (s.notices.some(x => x.id === c.id)) ctx.feeChanged(c.addr.row, c.addr.col.slice(4), c.value === null ? null : BigInt(c.value));
   }
   // Dòng vừa thành không nhận đơn giá (chờ kiểm, đã loại) mà còn giá đang hỏi: thôi hỏi, nêu số ở "Chưa lưu" như trang hôm nay.
   function boCauHoi() {
@@ -210,6 +218,7 @@
   function after() {
     goLaiSoCu();
     gui?.day?.();
+    noiPhiThoi();
     paint();
     paintStopped();
     paintFoot();

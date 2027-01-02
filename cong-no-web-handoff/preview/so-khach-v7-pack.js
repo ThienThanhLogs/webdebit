@@ -4754,13 +4754,13 @@ const SoKhachV7LoiNhap = (() => {
         if (counted !== undefined && c.saw.counted !== undefined && x.saw.counted === c.saw.counted) x.saw = { ...x.saw, counted };
         if (tong !== undefined && x.op === 'add' && x.loai === c.loai && giaTri(x.saw) === giaTri(c.saw)) x.saw = { ...x.saw, state: 'value', vnd: tong };
       }
-      // Người vừa xóa hay sửa một khoản và đã lưu: số nào của họ còn đối chiếu tổng cũ của loại đó thì dời theo tổng mới.
+      // Người vừa xóa hay sửa một khoản và đã lưu: số nào của họ còn đối chiếu tổng cũ của loại đó thì dời theo tổng mới, trừ lệnh xóa chờ hỏi có từ trước.
       if (c.addr.col.startsWith('line:')) for (const [o, moi] of doi) {
         const [row, col] = o.split('|');
         if (row !== c.addr.row || !col.startsWith('fee:')) continue;
         const cu = String(BigInt(moi ?? 0) + BigInt(c.saw.vnd ?? 0) - BigInt(c.value ?? 0));
         for (const x of [...s.outbox, s.draft]) {
-          if (!x || x.addr.row !== row || giaTri(x.saw) !== cu || oDaThay(x).col !== col) continue;
+          if (!x || x.addr.row !== row || giaTri(x.saw) !== cu || oDaThay(x).col !== col || x.state === 'ask' && x.value === null && x.at < c.at) continue;
           const { vnd: _v, ...nen } = x.saw;
           x.saw = moi === null ? { ...nen, state: 'missing' } : { ...nen, state: 'value', vnd: moi };
         }
@@ -6085,11 +6085,19 @@ if (typeof module !== 'undefined' && module.exports) module.exports = SoKhachV7L
     daVeTu = data;
     for (const trip of data.trips ?? []) if (trip.container) ten.set(`trip:${trip.id}`, trip.container);
     for (const old of data.legacy_rows ?? []) if (old.current?.container) ten.set(`legacy:${old.id}`, old.current.container);
-    const phiCho = s.outbox.filter(c => c.state === 'ask' && c.addr.col.startsWith('fee:'));
+    phiCho = phiDangHoi();
     on.snapshot(data.version, cells, rows.map(h => h.row), { thang, rows, todo: locViec(), xem: shownMonth() ?? undefined });
-    // Khoản đang chờ ở ô bị bỏ vì người khác vừa đổi đúng ô đó: câu "Chưa lưu" nói như trang hôm nay.
-    for (const c of phiCho) if (s.notices.some(x => x.id === c.id)) ctx.feeChanged(c.addr.row, c.addr.col.slice(4), c.value === null ? null : BigInt(c.value));
+    noiPhiThoi();
     boCauHoi();
+  }
+  // Khoản đang chờ ở ô bị bỏ vì người khác, hay việc sau của chính mình, vừa đổi đúng ô đó: câu "Chưa lưu" nói như trang hôm nay. Xét khi vẽ sổ và
+  // sau mỗi câu trả lời của máy chủ (after), vì lõi thấy số đổi ở cả hai chỗ.
+  const phiDangHoi = () => s.outbox.filter(c => c.state === 'ask' && c.addr.col.startsWith('fee:'));
+  let phiCho = [];
+  function noiPhiThoi() {
+    const truoc = phiCho;
+    phiCho = phiDangHoi();
+    for (const c of truoc) if (s.notices.some(x => x.id === c.id)) ctx.feeChanged(c.addr.row, c.addr.col.slice(4), c.value === null ? null : BigInt(c.value));
   }
   // Dòng vừa thành không nhận đơn giá (chờ kiểm, đã loại) mà còn giá đang hỏi: thôi hỏi, nêu số ở "Chưa lưu" như trang hôm nay.
   function boCauHoi() {
@@ -6211,6 +6219,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = SoKhachV7L
   function after() {
     goLaiSoCu();
     gui?.day?.();
+    noiPhiThoi();
     paint();
     paintStopped();
     paintFoot();

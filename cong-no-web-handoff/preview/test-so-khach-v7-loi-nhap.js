@@ -1473,18 +1473,35 @@ const choXoa = (y) => (y.op === "clear" ? "FEE_CLEAR" : null);
 const xoaCaO = (loi) => { loi.on.click(O("trip:1", "fee:4")); loi.on.input(""); loi.on.click(O("trip:2")); };
 const veSo = (loi, cells) => loi.on.snapshot(loi.s.so.version, new Map(cells), ["trip:1", "trip:2", "trip:3"]);
 
-test("số chờ hỏi ở cột phí đi theo việc xóa, sửa khoản của chính mình: không thành đụng số người khác", () => {
+test("số chờ hỏi ở cột phí đi theo việc xóa, sửa khoản của chính mình: không thành đụng số người khác; lệnh xóa hỏi sau lần sửa cũng vậy", () => {
+  const hoi = (y) => choXoa(y) ?? (y.value === "45" ? "PRICE_ODD" : null);
+  const soMoi = (loi) => { loi.on.click(O("trip:1", "fee:4")); loi.on.input("45"); loi.on.click(O("trip:2")); };
+  for (const [moiSo, tong] of [[null, "300"], ["250", "550"]]) {
+    for (const [ten, truoc, sau] of [["số mới chờ hỏi", soMoi, null], ["lệnh xóa hỏi sau lần sửa", null, xoaCaO]]) {
+      const loi = moi({ cells: HAI_KHOAN, hoi });
+      truoc?.(loi);
+      const id = loi.on.line(O("trip:1", "line:9"), moiSo);
+      sau?.(loi);
+      veSo(loi, [["trip:1|fee:4", tong]]);              // màn vẽ đè việc đang gửi của mình lên sổ
+      assert.equal(loi.pump().id, id);
+      loi.on.reply(id, { ok: true, version: 6, cells: [["trip:1|fee:4", tong]] });
+      assert.deepEqual([cau(loi), loi.s.outbox.map((c) => [c.state, c.saw.vnd])], [[], [["ask", tong]]], `${ten} ${tong}`);
+      loi.on.click(O("trip:1", "fee:4"));
+      loi.on.answer(true);
+      assert.equal(loi.pump().saw.vnd, tong);
+    }
+  }
+});
+
+test("lệnh xóa đang chờ hỏi mà rồi sửa hay xóa một khoản của loại đó: việc sau thắng, lệnh xóa bị bỏ và nói chưa xóa, như khi thêm khoản", () => {
   for (const [moiSo, tong] of [[null, "300"], ["250", "550"]]) {
     const loi = moi({ cells: HAI_KHOAN, hoi: choXoa });
     xoaCaO(loi);
     const id = loi.on.line(O("trip:1", "line:9"), moiSo);
-    veSo(loi, [["trip:1|fee:4", tong]]);              // màn vẽ đè việc đang gửi của mình lên sổ
+    veSo(loi, [["trip:1|fee:4", tong]]);
     assert.equal(loi.pump().id, id);
     loi.on.reply(id, { ok: true, version: 6, cells: [["trip:1|fee:4", tong]] });
-    assert.deepEqual([cau(loi), loi.s.outbox.map((c) => [c.state, c.saw.vnd])], [[], [["ask", tong]]], tong);
-    loi.on.click(O("trip:1", "fee:4"));
-    loi.on.answer(true);
-    assert.equal(loi.pump().saw.vnd, tong);
+    assert.deepEqual([cau(loi), loi.s.outbox, loi.pump()], [[["xung-dot", null]], [], null], tong);
   }
 });
 

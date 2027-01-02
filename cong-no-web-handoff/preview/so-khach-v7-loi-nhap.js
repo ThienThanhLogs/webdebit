@@ -295,13 +295,13 @@ const SoKhachV7LoiNhap = (() => {
         if (counted !== undefined && c.saw.counted !== undefined && x.saw.counted === c.saw.counted) x.saw = { ...x.saw, counted };
         if (tong !== undefined && x.op === 'add' && x.loai === c.loai && giaTri(x.saw) === giaTri(c.saw)) x.saw = { ...x.saw, state: 'value', vnd: tong };
       }
-      // Người vừa xóa hay sửa một khoản và đã lưu: số nào của họ còn đối chiếu tổng cũ của loại đó thì dời theo tổng mới.
+      // Người vừa xóa hay sửa một khoản và đã lưu: số nào của họ còn đối chiếu tổng cũ của loại đó thì dời theo tổng mới, trừ lệnh xóa chờ hỏi có từ trước.
       if (c.addr.col.startsWith('line:')) for (const [o, moi] of doi) {
         const [row, col] = o.split('|');
         if (row !== c.addr.row || !col.startsWith('fee:')) continue;
         const cu = String(BigInt(moi ?? 0) + BigInt(c.saw.vnd ?? 0) - BigInt(c.value ?? 0));
         for (const x of [...s.outbox, s.draft]) {
-          if (!x || x.addr.row !== row || giaTri(x.saw) !== cu || oDaThay(x).col !== col) continue;
+          if (!x || x.addr.row !== row || giaTri(x.saw) !== cu || oDaThay(x).col !== col || x.state === 'ask' && x.value === null && x.at < c.at) continue;
           const { vnd: _v, ...nen } = x.saw;
           x.saw = moi === null ? { ...nen, state: 'missing' } : { ...nen, state: 'value', vnd: moi };
         }
