@@ -148,6 +148,7 @@ function chepGiay(hat, tao, ten) {
     if (vaoKhay()) return;
     roiDo();
     ng.ghe = true;
+    const dungSan = !s.active;   // trang đã dừng vì không chắc từ trước khi ghé (đã xét đúng sai ở lúc dừng): trả lời xong vẫn dừng là đúng (NHAP-LIEU-01 (11))
     let w = chon(con.filter((row) => ng.man.includes(row) && cho.has(row)).concat(null).slice(0, -1));
     if (!w) { tuVe(); return; }
     // Chuyến vừa bấm bị xóa dưới tay: bảng bảo tới ô dừng, và dừng tới khi người dùng tự bấm chọn ô, kể cả khi họ trả lời giá chờ khác trước.
@@ -169,7 +170,7 @@ function chepGiay(hat, tao, ten) {
     // nên về đúng chỗ dở hoặc dừng, không ô nào khác. Esc là để đó làm tiếp, không phải trả lời.
     if (choKe && cach !== "esc" && !dungTruoc) {
       const o = s.active, dungRoi = !o || o.row === "DUNG", xuong = o?.row === ke && o.col === col, veDo = !ng.dung && !dungRoi && o.row === dong() && o.col === col;
-      if (day && col === ten.gia && !ng.dung ? !xuong : !dungRoi && !veDo && !(hetGiay && xuong)) hong("I1", `trả lời ${w} xong, ${ke} ngay dưới cũng đang chờ, cột ${hetGiay ? "đã gõ hết" : "còn dở"}: con trỏ ở ${noi()}`);
+      if (dungSan && dungRoi) { /* vẫn dừng */ } else if (day && col === ten.gia && !ng.dung ? !xuong : !dungRoi && !veDo && !(hetGiay && xuong)) hong("I1", `trả lời ${w} xong, ${ke} ngay dưới cũng đang chờ, cột ${hetGiay ? "đã gõ hết" : "còn dở"}: con trỏ ở ${noi()}`);
       if (xuong) veDung += 1;
       if (xuong) ng.ghe = true; else if (dungRoi && !hetGiay) { ng.mem = !ng.dung; ng.dung = true; }
       return;
