@@ -37,6 +37,20 @@ const SoKhachV7LoiO = (() => {
     return { state: 'value', [o.col === 'date' ? 'text' : 'vnd']: value };
   }
 
+  // Gõ theo hàng: phím giữ lại được gõ khi sổ có thể đã đọc lại, mà số đã thấy phải là của lúc bấm phím. Bản nhìn là cái người gõ đang thấy lúc đó
+  // { so: sổ đã vẽ, outbox: lệnh của mình đang chờ, thang }. s: trạng thái lõi; s.nhin đặt thì daThay của lõi đọc theo bản nhìn đó.
+  const nhinCua = s => ({
+    banNhin: () => ({ so: { cells: new Map(s.so.cells) }, outbox: [...s.outbox], thang: s.thang }),
+    theoBanNhin(nhin) { s.nhin = nhin; },   // null: thôi
+    // Phần của bản chụp khung ô Khác (api.nhapLoi.chup) theo bản nhìn đang đặt: tháng, Thành tiền dòng sổ gốc, tổng từng loại phí. null: không đặt.
+    chupPhi(row) {
+      if (!s.nhin) return null;
+      const { so, thang } = s.nhin, dau = `${row}|fee:`;
+      const tong = new Map([...so.cells].filter(([o]) => o.startsWith(dau)).map(([o, v]) => [o.slice(dau.length), v]));
+      return { month: thang.get(row), counted: so.cells.get(`${row}|counted`), tong };
+    },
+  });
+
   // Số ở khay chỉ tự vào ô cùng loại với cột nó được gõ: giá không rơi vào ô phí, phí không rơi vào ô giá. Cột khác (Khác, chữ) hay chưa biết thì không xét.
   const loaiCot = col => (col === 'price' ? 'gia' : /^(domestic$|fee|line:)/.test(col ?? '') ? 'phi' : null);
   const cungLoai = (a, b) => !loaiCot(a) || !loaiCot(b) || loaiCot(a) === loaiCot(b);
@@ -69,7 +83,7 @@ const SoKhachV7LoiO = (() => {
     return { cells, thang };
   }
 
-  return { DUNG, khoa, soTien, giaTri, docSan, doan, lamThanhTien, cungO, oDaThay, cungLoai, kemGhiChu, diaChi, chupThang, thanhDaThay, docSo };
+  return { DUNG, khoa, soTien, giaTri, docSan, doan, lamThanhTien, cungO, oDaThay, cungLoai, kemGhiChu, diaChi, chupThang, thanhDaThay, nhinCua, docSo };
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = SoKhachV7LoiO;

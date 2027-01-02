@@ -4288,6 +4288,20 @@ const SoKhachV7LoiO = (() => {
     return { state: 'value', [o.col === 'date' ? 'text' : 'vnd']: value };
   }
 
+  // Gõ theo hàng: phím giữ lại được gõ khi sổ có thể đã đọc lại, mà số đã thấy phải là của lúc bấm phím. Bản nhìn là cái người gõ đang thấy lúc đó
+  // { so: sổ đã vẽ, outbox: lệnh của mình đang chờ, thang }. s: trạng thái lõi; s.nhin đặt thì daThay của lõi đọc theo bản nhìn đó.
+  const nhinCua = s => ({
+    banNhin: () => ({ so: { cells: new Map(s.so.cells) }, outbox: [...s.outbox], thang: s.thang }),
+    theoBanNhin(nhin) { s.nhin = nhin; },   // null: thôi
+    // Phần của bản chụp khung ô Khác (api.nhapLoi.chup) theo bản nhìn đang đặt: tháng, Thành tiền dòng sổ gốc, tổng từng loại phí. null: không đặt.
+    chupPhi(row) {
+      if (!s.nhin) return null;
+      const { so, thang } = s.nhin, dau = `${row}|fee:`;
+      const tong = new Map([...so.cells].filter(([o]) => o.startsWith(dau)).map(([o, v]) => [o.slice(dau.length), v]));
+      return { month: thang.get(row), counted: so.cells.get(`${row}|counted`), tong };
+    },
+  });
+
   // Số ở khay chỉ tự vào ô cùng loại với cột nó được gõ: giá không rơi vào ô phí, phí không rơi vào ô giá. Cột khác (Khác, chữ) hay chưa biết thì không xét.
   const loaiCot = col => (col === 'price' ? 'gia' : /^(domestic$|fee|line:)/.test(col ?? '') ? 'phi' : null);
   const cungLoai = (a, b) => !loaiCot(a) || !loaiCot(b) || loaiCot(a) === loaiCot(b);
@@ -4320,7 +4334,7 @@ const SoKhachV7LoiO = (() => {
     return { cells, thang };
   }
 
-  return { DUNG, khoa, soTien, giaTri, docSan, doan, lamThanhTien, cungO, oDaThay, cungLoai, kemGhiChu, diaChi, chupThang, thanhDaThay, docSo };
+  return { DUNG, khoa, soTien, giaTri, docSan, doan, lamThanhTien, cungO, oDaThay, cungLoai, kemGhiChu, diaChi, chupThang, thanhDaThay, nhinCua, docSo };
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = SoKhachV7LoiO;
@@ -4476,7 +4490,7 @@ const SoKhachV7LoiNhap = (() => {
   const POLICY = { arrows: ['ignore', 'commit'], secondMove: ['hold', 'replace'] };
   const LY_DO = ['PRICE_ODD', 'FEE_CLEAR', 'COUNTED_CHANGES'];
   const MAT_DONG = ['ROW_MOVED', 'TRIP_NOT_FOUND', 'LEGACY_NOT_FOUND'];
-  const { DUNG, khoa, giaTri, docSan, doan, lamThanhTien, cungO, oDaThay, cungLoai, kemGhiChu, diaChi, chupThang, thanhDaThay } = typeof SoKhachV7LoiO === 'undefined' ? require('./so-khach-v7-loi-o.js') : SoKhachV7LoiO;
+  const { DUNG, khoa, giaTri, docSan, doan, lamThanhTien, cungO, oDaThay, cungLoai, kemGhiChu, diaChi, chupThang, thanhDaThay, nhinCua } = typeof SoKhachV7LoiO === 'undefined' ? require('./so-khach-v7-loi-o.js') : SoKhachV7LoiO;
 
   /** policy không có mặc định: mỗi khóa là một câu người dùng chưa trả lời (mục 8 của giao thức). hoi(intent): mã lý do phải hỏi tại ô, null là gửi luôn.
    * doc(text, cell): chữ trong ô → { value } hay { error }. */
@@ -4493,17 +4507,17 @@ const SoKhachV7LoiNhap = (() => {
       moc: [...order], mocCho: null, tuMay: false, tu: null, cho: null, ve: null, thang: chupThang(thang), chan: new Map(), hang: new Map(), loc: false, tro: Move.start(), thangXem: null, mo: new Map(), daDoi: new Map() };
     let n = 0, soCau = 0;
 
-    const cuaO = o => s.outbox.findLast(c => c.op !== 'add' && khoa(c.addr) === khoa(o));
-    const choHoi = o => s.outbox.find(c => c.state === 'ask' && c.op !== 'add' && khoa(c.addr) === khoa(o));
-    const soTrongSo = o => s.so.cells.get(khoa(o)) ?? null;
+    const cuaO = (o, outbox = s.outbox) => outbox.findLast(c => c.op !== 'add' && khoa(c.addr) === khoa(o));
+    const choHoi = (o, outbox = s.outbox) => outbox.find(c => c.state === 'ask' && c.op !== 'add' && khoa(c.addr) === khoa(o));
+    const soTrongSo = (o, so = s.so) => so.cells.get(khoa(o)) ?? null;
     // Màn hiện số đang chờ (gửi hay hỏi) sau cùng của ô, không có thì số trong sổ.
-    const shown = o => { const c = cuaO(o); return c ? c.value : soTrongSo(o); };
+    const shown = (o, nhin = s) => { const c = cuaO(o, nhin.outbox); return c ? c.value : soTrongSo(o, nhin.so); };
     const daCoSo = o => shown(o) !== null;
     function daThay(o) {
-      const cho = choHoi(o);
+      const nhin = s.nhin ?? s, cho = choHoi(o, nhin.outbox);   // s.nhin: bản nhìn lúc bấm, khi đang gõ lại phím đã giữ
       if (cho) return { ...cho.saw };   // máy chủ chưa từng thấy số đang chờ
-      const saw = { ...thanhDaThay(o, shown(o)), month: s.thang.get(o.row) };
-      const counted = o.row.startsWith('legacy:') && lamThanhTien(o.col) ? s.so.cells.get(`${o.row}|counted`) : null;
+      const saw = { ...thanhDaThay(o, shown(o, nhin)), month: nhin.thang.get(o.row) };
+      const counted = o.row.startsWith('legacy:') && lamThanhTien(o.col) ? nhin.so.cells.get(`${o.row}|counted`) : null;
       if (counted !== null && counted !== undefined) saw.counted = counted;
       return saw;
     }
@@ -4920,7 +4934,7 @@ const SoKhachV7LoiNhap = (() => {
         s.tro = { ...s.tro, chosen: true };
       },
       // Số đang gõ ở chỗ sổ không nhận thì xong, con trỏ ở yên.
-      done() { catKhay(); }, phimKhay, chuyenDi,
+      done() { catKhay(); }, phimKhay, chuyenDi, ...nhinCua(s),   // banNhin, theoBanNhin, chupPhi: phím gõ theo hàng giữ lại
       // Tới ô dừng mà không phải do gõ tiếp: gõ số lúc đang đứng ở một nút của bảng.
       stop(het) { toiDung(false, het); },
       ask() { s.dialog = true; },
@@ -10354,7 +10368,8 @@ window.SoKhachV7FeeSend = (drawerEl, ctx, box, drawer) => {
     if (!event.target.matches('.fee-add-amount')) return;
     const target = drawer()?.batch ? null : drawer()?.target;
     if (!event.target.value.trim()) seen = null;
-    else if (target && seen?.row !== target) seen = core().chup(target);
+    // Chữ số của một phím gõ theo hàng đã giữ lại: phần đã thấy là của lúc bấm phím (lõi), không phải bản sổ vừa đọc lại.
+    else if (target && seen?.row !== target) seen = { ...core().chup(target), ...ctx.loiViec(on => on.chupPhi(target)) };
   });
 
   // Loại mang tên này: chưa có thì thêm vào danh mục dùng chung mọi sổ (made), tên chỉ khác dấu, chữ hoa hay khoảng trắng với loại đã có thì
@@ -10464,9 +10479,10 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
     if (numbers.length) ctx.loiViec(viec => viec.pasteAt([], { du: numbers }));
   }
   // Khung còn mở thì từng phím vào khay như gõ ở ô dừng, số đang gõ dở không bị cắt đôi.
+  const layHet = () => keys.splice(0).map(phim => phim.key);
   function stop() {
     held = null;
-    const list = keys.splice(0);
+    const list = layHet();
     if (conMo()) list.forEach(vaoKhay); else tray(list);
   }
 
@@ -10512,10 +10528,14 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
     else put(el, key === 'Backspace' ? el.value.slice(0, -1) : el.value + key);
     return true;
   }
+  // Mỗi phím giữ lại mang bản nhìn lúc bấm: gõ lại thì lõi lấy số đã thấy từ đó, sổ vừa đọc lại không làm người gõ "đã thấy" số của người khác.
   function replay() {
     while (keys.length && !held) {
-      const key = keys.shift();
-      if (!press(key)) { keys.unshift(key); tray(keys.splice(0)); }
+      const { key, nhin } = keys.shift();
+      ctx.loiViec(viec => viec.theoBanNhin(nhin));
+      let nhan;
+      try { nhan = press(key); } finally { ctx.loiViec(viec => viec.theoBanNhin(null)); }
+      if (!nhan) tray([key, ...layHet()]);
     }
   }
 
@@ -10528,7 +10548,7 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
     if (held) {
       if (!/^(.|Backspace|Enter|Tab)$/.test(key) || key === 'Tab' && event.shiftKey) { stop(); return; }
       giu();
-      keys.push(key);
+      keys.push({ key, nhin: ctx.loiViec(viec => viec.banNhin()) });
       return;
     }
     // Enter vừa gửi khoản: từ đây chữ số là của chuyến sau.
@@ -10551,9 +10571,9 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
     if (!held && !(conMo() && event.target.matches?.('.fee-add-amount'))) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    tray([...keys.splice(0), ...(event.clipboardData?.getData('text/plain') ?? '')]);
+    tray([...layHet(), ...(event.clipboardData?.getData('text/plain') ?? '')]);
   }, true);
-  ctx.leaveChecks?.push(() => keys.some(key => /\d/.test(key)));
+  ctx.leaveChecks?.push(() => keys.some(phim => /\d/.test(phim.key)));
 
   return {
     wait(job) { if (frame.drawer()?.hang) held = job; },
@@ -10569,7 +10589,7 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
         held = null;
         const at = document.activeElement;
         // Con trỏ đã ở chỗ khác thì không kéo về (NHAP-LIEU-01 mục 9).
-        if (frame.drawer()?.target !== job.where || at !== document.body && !drawerEl.contains(at)) { tray(keys.splice(0)); return; }
+        if (frame.drawer()?.target !== job.where || at !== document.body && !drawerEl.contains(at)) { tray(layHet()); return; }
         daGui = null;
         frame.close(false);
         ctx.redraw();   // sổ vừa đọc lại có thể chưa vẽ vì khung còn mở
