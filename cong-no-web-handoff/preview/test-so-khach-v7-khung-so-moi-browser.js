@@ -370,6 +370,43 @@ test('chưa bị chặn thì bộ gõ ghép chữ vào ô Số tiền như thư�
   assert.deepEqual([await amount(page).inputValue(), await tray(page)], ['309000', '']);
 }));
 
+// Đã có số vào khay thì Enter không còn lưu số trong khung, nên câu ở khung không hứa điều đó; trước đó giữ nguyên câu đã chốt.
+const HUA = 'Chưa lưu số vừa gõ. Enter để lưu, Esc để bỏ.';
+const BAM_LAI = 'Chưa lưu số vừa gõ. Bấm vào ô đó rồi Enter để lưu, Esc để bỏ.';
+const frameSays = page => drawer(page).locator('.fee-error').innerText();
+const TO_TRAY = {
+  'Enter': async page => { await page.keyboard.type('4110'); await page.keyboard.press('Enter'); },
+  'Tab': async page => { await page.keyboard.type('4110'); await page.keyboard.press('Tab'); },
+  'bàn phím điện thoại rồi Enter': async page => { await softType(page, '4110'); await page.keyboard.press('Enter'); },
+  'bị chặn lần nữa': async page => { await page.keyboard.type('4110'); await price(page, 11).click(); },
+  'dán': page => amount(page).evaluate(node => {
+    const data = new DataTransfer();
+    data.setData('text/plain', '4.110');
+    node.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  }),
+};
+for (const [name, act] of Object.entries(TO_TRAY)) {
+  test(`số vào khay bằng ${name}: câu ở khung bảo bấm vào ô rồi mới Enter; bấm vào ô thì về câu cũ`, async () => withPage(async ({ page }) => {
+    await unsavedInFrame(page);
+    await price(page, 11).click();
+    assert.equal(await frameSays(page), HUA);
+    await act(page);
+    await inTray(page, '4.110');
+    assert.equal(await frameSays(page), BAM_LAI);
+    await amount(page).click();
+    assert.equal(await frameSays(page), HUA);
+  }));
+}
+
+test('đang gõ số mới mà chưa kết, hay đã xóa hết: câu ở khung giữ nguyên', async () => withPage(async ({ page }) => {
+  await unsavedInFrame(page);
+  await refusedClick(page);
+  await page.keyboard.type('4');
+  assert.equal(await frameSays(page), HUA);
+  await page.keyboard.press('Backspace');
+  assert.equal(await frameSays(page), HUA);
+}));
+
 // HANG-DOI-GIU-SO-01 (1): đóng khung bằng × thì số tiền vào danh sách "Chưa lưu …" như mọi ô, còn tới khi ô đó lưu được hay người dùng bấm ×.
 const said = async page => (await page.locator('.cn-toast .live-notice:visible').allInnerTexts()).join(' ').replace(/\s+/g, ' ');   // câu đã tắt còn chữ trong thẻ ẩn
 const closeFrame = page => drawer(page).locator('.fee-close').click();

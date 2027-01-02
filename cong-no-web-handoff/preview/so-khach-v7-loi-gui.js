@@ -408,7 +408,7 @@ const SoKhachV7LoiGui = (() => {
         return true;
       }
       return {
-        chan: () => xong(true), thoi: () => xong(),
+        chan: () => xong(true), thoi: () => xong(), nhac: cau => (gui ? cau.replace(/^(Chưa lưu số vừa gõ\.) Enter/, '$1 Bấm vào ô đó rồi Enter') : cau),
         su(event) {   // mọi sự kiện gõ ở khung phụ phí đi qua đây
           const { type, target } = event, oTien = target.matches('.fee-add-amount,.fee-line-amount');
           const chanHan = () => { event.preventDefault(); event.stopImmediatePropagation(); };

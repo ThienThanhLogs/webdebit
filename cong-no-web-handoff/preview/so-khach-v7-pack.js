@@ -5473,7 +5473,7 @@ const SoKhachV7LoiGui = (() => {
         return true;
       }
       return {
-        chan: () => xong(true), thoi: () => xong(),
+        chan: () => xong(true), thoi: () => xong(), nhac: cau => (gui ? cau.replace(/^(Chưa lưu số vừa gõ\.) Enter/, '$1 Bấm vào ô đó rồi Enter') : cau),
         su(event) {   // mọi sự kiện gõ ở khung phụ phí đi qua đây
           const { type, target } = event, oTien = target.matches('.fee-add-amount,.fee-line-amount');
           const chanHan = () => { event.preventDefault(); event.stopImmediatePropagation(); };
@@ -10730,7 +10730,7 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
       note: [job.targets.map(target => findTarget(target)?.what).filter(Boolean).join(', '), job.note].filter(Boolean).join(' · ') })).join('');
   }
   function drawerHtml() {
-    const error = `${box.messages(where())}<p class="fee-error" role="alert">${escape(drawerError)}</p>`;
+    const error = `${box.messages(where())}<p class="fee-error" role="alert">${escape(api.nhapLoi.roi.nhac(drawerError))}</p>`;
     const sent = box.adding(where()).map(job => box.sentRow(job)).join('');
     if (drawer.batch) {
       const targets = selected().map(findTarget).filter(Boolean);
@@ -10854,11 +10854,13 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
   let held = false;
   // Sau cú bấm bị chặn, số gõ tiếp ở ô Số tiền là số rời và Tab không rời ô (api.nhapLoi.roi), không phím nào sửa số trong khung; Enter khi chưa có
   // số nào vào khay thì lưu số đó như câu nhắc. Chỉ bấm trong khung, Esc hay đóng khung mới quay lại khung.
-  for (const type of ['keydown', 'paste', 'beforeinput', 'compositionstart', 'compositionupdate', 'compositionend']) drawerEl.addEventListener(type, event => api.nhapLoi.roi.su(event), true);
+  // Số vừa vào khay hay vừa quay lại khung thì câu "Enter để lưu" đổi theo (roi.nhac), không vẽ lại khung.
+  const doiCau = () => { const cau = [...drawerEl.querySelectorAll('.fee-error[role="alert"]')].at(-1); if (cau) cau.textContent = api.nhapLoi.roi.nhac(drawerError); };
+  for (const type of ['keydown', 'paste', 'beforeinput', 'compositionstart', 'compositionupdate', 'compositionend']) drawerEl.addEventListener(type, event => { api.nhapLoi.roi.su(event); doiCau(); }, true);
   for (const type of ['pointerdown', 'mousedown', 'click', 'contextmenu']) document.addEventListener(type, event => {
     const press = type === 'pointerdown', blocked = held;
     if (type !== 'mousedown') held = false;
-    if (!drawer || !confirmEl.hidden || drawerEl.contains(event.target)) { if (press) api.nhapLoi.roi.thoi(); return; }
+    if (!drawer || !confirmEl.hidden || drawerEl.contains(event.target)) { if (press) { api.nhapLoi.roi.thoi(); doiCau(); } return; }
     const retry = event.target.closest?.('.retry-command');   // Thử lại ở đầu sổ: khung ở lại, theo kết quả
     if (retry || drawer.batch) { if (retry && type === 'click') focusTyped(); return; }
     if (press ? unsaved() : blocked) {
