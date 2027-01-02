@@ -257,6 +257,45 @@ test('khung xem lại còn mở mà một ô khác đang lưu: khung còn nguyê
   assert.deepEqual(pricePosts(w).map(body => body.trip_id), [15, 15]);
 }, world));
 
+// HANG-DOI-GIU-SO-01: máy chủ hết chỗ (DB_BUSY) thì trang tự gửi lại có hạn lượt rồi chờ Thử lại; lượt dán không được rơi giá nào.
+test('máy chủ bận giữa lượt dán quá số lượt tự gửi lại: Thử lại thì đủ mọi giá, mỗi giá lặp lại y nguyên khóa và thân', async () => withPage(async ({ page, world: w }) => {
+  const sent = [];
+  await page.route('**/api/v7/trips/price', async route => {
+    sent.push(route.request().postDataJSON());
+    // Giá đầu lưu; giá hai gặp bận cả ba lượt (một lượt đầu và hai lượt tự gửi lại); sau đó máy chủ trả lời.
+    if (sent.length >= 2 && sent.length <= 4) return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'DB_BUSY', message: 'Sổ đang bận.' }) });
+    return route.continue();
+  });
+  await paste(page, 11, '45000000\n30000000\n42000000');
+  await page.locator('.paste-write').click();
+  await page.locator('.retry-command').waitFor({ timeout: 15000 });
+  assert.deepEqual(sent.map(body => body.trip_id), [11, 13, 13, 13], 'hết lượt tự gửi thì dừng, giá sau chưa đi');
+  await page.locator('.retry-command').click();
+  await page.waitForFunction(() => document.querySelector('td.editable[data-trip="15"]')?.textContent.startsWith('42.000.000'));
+  await settled(page);
+  assert.deepEqual(sent.map(body => body.trip_id), [11, 13, 13, 13, 13, 15]);
+  assert.deepEqual([new Set(sent.map(body => JSON.stringify(body))).size, new Set(sent.map(body => body.idempotency_key)).size], [3, 3], 'mỗi giá một khóa, lặp lại không đổi thân');
+  assert.deepEqual(pricePosts(w).map(body => [body.trip_id, body.unit_price_vnd]), [[11, '45000000'], [13, '30000000'], [15, '42000000']], 'mỗi giá tới sổ một lần');
+}, world));
+
+test('lượt dán dừng giữa chừng rồi lưu một ô khác: câu vẫn nêu số dán chưa lưu', async () => withPage(async ({ page, world: w }) => {
+  let seen = 0;
+  await page.route('**/api/v7/trips/price', async route => {
+    seen += 1;
+    if (seen === 2) return route.fulfill({ status: 422, contentType: 'application/json', body: JSON.stringify({ error: 'INVALID', message: 'Không lưu được giá.' }) });
+    return route.continue();
+  });
+  const unsaved = /Chưa lưu Đơn giá chuyến DEMU0000013 \(30\.000\.000 đ\): Không lưu được giá\./;
+  await paste(page, 11, '45000000\n30000000');
+  await page.locator('.paste-write').click();
+  await page.locator('.cn-toast .live-notice', { hasText: 'Ghi được 1/2 giá.' }).waitFor();
+  await settled(page);
+  assert.match(await toast(page).innerText(), unsaved);
+  await typePrice(page, 15, '41000000');
+  assert.deepEqual(pricePosts(w).map(body => [body.trip_id, body.unit_price_vnd]), [[11, '45000000'], [15, '41000000']]);
+  assert.match((await page.locator('.cn-toast .live-notice').allInnerTexts()).join(' '), unsaved);
+}, world));
+
 // WEB-CHINH-01 mục 4: dán cả cột phụ phí riêng (PHU-PHI-01), cùng khung xem lại và cùng luật bỏ qua như dán giá.
 const own = (page, id, type) => page.locator(`td.fee.own.fee-edit[data-fee-target="trip:${id}"][data-fee-type="${type}"]`);
 const feePosts = w => posts(w).filter(([path]) => path === '/api/v7/trips/fees/set').map(([, body]) => body);
