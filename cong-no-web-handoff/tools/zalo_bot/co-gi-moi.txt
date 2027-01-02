@@ -1,0 +1,27 @@
+Có gì mới
+27/12/2026
+
+BOT CÔNG NỢ
+
+Danh sách khách nợ bằng ảnh
+Gửi bảng có tổng nợ từng khách. Ví dụ: khách nào trễ từ 3 tháng.
+
+Xác nhận đúng sổ
+Hỏi lại khi tên khớp nhiều sổ hoặc chưa rõ khách nào.
+
+Báo sai
+Nhắn "sai" kèm lý do ngay sau câu trả lời.
+
+WEB
+
+Chỉnh sửa phiếu thu
+Sửa mọi thông tin của phiếu đã lưu, kể cả số tiền. Chọn ⋯ > Chỉnh sửa.
+
+Debit note nhiều tháng
+Xuất công nợ nhiều tháng trong một file Excel.
+
+Bỏ VAT theo chuyến
+Áp dụng cho chuyến không lấy hóa đơn. Bấm chuột phải vào ô VAT > Không tính VAT chuyến này.
+
+Sửa lỗi
+Khắc phục một số lỗi khi nhập liệu ở Sổ khách.

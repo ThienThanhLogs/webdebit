@@ -56,6 +56,18 @@ Quyết định: `WECHAT-BOT-01` mục 7.
 
 Chưa có ảnh: khách trả dư, container, phiếu thu, so sánh hai khách.
 
+## Tin "Có gì mới"
+
+Quyết định: `WECHAT-BOT-01` mục 11. Code: `tools/zalo_bot/co_gi_moi.py`; chữ: `tools/zalo_bot/co-gi-moi.txt`.
+
+1. Bot trả lời xong một câu trong chat riêng WeChat thì gửi thêm bản tin nếu người đó chưa nhận. Câu trả lời hỏng, chưa chắc, câu cố định, hay danh sách sổ đánh số chờ người hỏi chọn thì chưa gửi, để câu sau.
+2. File chữ gửi nguyên văn, WeChat không có chữ đậm. Dòng hai là ngày `dd/mm/yyyy`, cũng là mã của bản tin: sửa lỗi chính tả mà giữ ngày thì không ai nhận lại. Ngày chưa tới hay đã quá 30 ngày thì không gửi.
+3. Ai đã nhận ghi ở `<state_dir>/co-gi-moi.json`, nên bot chạy lại (mỗi lần lên bản mới) không gửi lại.
+4. Kênh báo chắc chắn chưa gửi (`refused`, `no_thread`, `session_expired`, `ilink_error`) thì gửi lại sau câu trả lời kế tiếp. Quá giờ hay đứt mạng thì coi như đã nhận, để không gửi hai lần.
+5. Đếm riêng (`co_gi_moi`, `co_gi_moi_loi`), không tính vào `sent_failed`: máy canh báo email theo số đó khi câu trả lời không tới. Không gọi model, không tốn tiền; tính vào nhịp 6 tin mỗi phút.
+
+**Ra bản mới:** tính năng đã chạy trên web rồi mới viết. Đối chiếu tên nút, chỗ bấm với màn thật, đưa người dùng duyệt chữ, rồi thay cả nội dung `co-gi-moi.txt` với ngày mới trong một PR.
+
 ## Tiêu chí xong
 
 1. Người trong danh sách hỏi nợ một khách, số trả lời khớp web.
@@ -64,5 +76,6 @@ Chưa có ảnh: khách trả dư, container, phiếu thu, so sánh hai khách.
 4. Bot Zalo, ô chat web và Hermes Telegram chạy như trước.
 5. Nhiều người (từ 16/12/2026 nối bằng [trang Bot WeChat](noi-wechat.md)): người thứ hai quét QR và được trả lời qua bot của mình theo quyền login của mình; trong lúc đó và sau đó bot của người thứ nhất vẫn trả lời.
 6. Hỏi danh sách khách trễ nợ thì nhận một câu tóm tắt và một ảnh bảng, số trong ảnh khớp Tổng quan; hỏi một con số thì không có ảnh.
+7. Có bản tin mới: hỏi một câu thì nhận câu trả lời rồi bản tin, hỏi câu nữa thì không có bản tin.
 
-Test tự động: `tools/zalo_bot/kenh_wechat/test-kenh-wechat.js` (mạng giả), `tests/test_zalo_bot_anh_bang.py`. Các tiêu chí trên kiểm trên `hao`, ghi trong nhật ký triển khai.
+Test tự động: `tools/zalo_bot/kenh_wechat/test-kenh-wechat.js` (mạng giả), `tests/test_zalo_bot_anh_bang.py`, `tests/test_zalo_bot_co_gi_moi.py`. Các tiêu chí trên kiểm trên `hao`, ghi trong nhật ký triển khai.
