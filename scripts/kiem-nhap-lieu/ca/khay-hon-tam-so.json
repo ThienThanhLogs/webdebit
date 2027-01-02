@@ -1,0 +1,220 @@
+{
+ "the": null,
+ "ten": "Đã dừng mà gõ tiếp tới mười số: dòng tổng nêu tám, đếm đúng phần còn lại, rê chuột đọc đủ",
+ "mong": [],
+ "chuoi": {
+  "phien": 1,
+  "hat": 900009,
+  "mau": {
+   "cot": "khac",
+   "chuyen": [
+    {
+     "id": 11,
+     "ngay": "2026-09-15",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 12,
+     "ngay": "2026-09-16",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 13,
+     "ngay": "2026-09-17",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 14,
+     "ngay": "2026-09-18",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 15,
+     "ngay": "2026-09-19",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 16,
+     "ngay": "2026-09-20",
+     "gia": "50000000",
+     "phi": []
+    }
+   ]
+  },
+  "nhip": 120,
+  "buoc": [
+   {
+    "ma": 0,
+    "lam": "luot",
+    "tu": "13:gia",
+    "viec": [
+     {
+      "so": "41010000",
+      "o": "13:gia",
+      "phim": "Enter"
+     },
+     {
+      "lam": "mang",
+      "viec": "xong",
+      "thu": 0
+     }
+    ]
+   },
+   {
+    "ma": 1,
+    "lam": "nguoi-khac",
+    "o": "13:ngay",
+    "so": "2026-08-13"
+   },
+   {
+    "ma": 2,
+    "lam": "luot",
+    "tu": "13:gia",
+    "viec": [
+     {
+      "so": "41020000",
+      "o": "13:gia",
+      "phim": "Enter"
+     }
+    ]
+   },
+   {
+    "ma": 3,
+    "lam": "luot",
+    "tu": "13:gia",
+    "viec": [
+     {
+      "so": "41030000",
+      "o": "13:gia",
+      "phim": "Enter"
+     }
+    ]
+   },
+   {
+    "ma": 4,
+    "lam": "luot",
+    "tu": "13:gia",
+    "viec": [
+     {
+      "so": "41040000",
+      "o": "13:gia",
+      "phim": "Enter"
+     }
+    ]
+   },
+   {
+    "ma": 5,
+    "lam": "luot",
+    "tu": "13:gia",
+    "viec": [
+     {
+      "so": "41050000",
+      "o": "13:gia",
+      "phim": "Enter"
+     }
+    ]
+   },
+   {
+    "ma": 6,
+    "lam": "mang",
+    "viec": "xong",
+    "thu": 0
+   },
+   {
+    "ma": 7,
+    "lam": "luot",
+    "tu": "11:gia",
+    "viec": [
+     {
+      "so": "41060000",
+      "o": "11:gia",
+      "phim": "Tab"
+     },
+     {
+      "lam": "nguoi-khac",
+      "o": "11:ngay",
+      "so": "2026-08-11"
+     },
+     {
+      "lam": "tin"
+     },
+     {
+      "lam": "mang",
+      "viec": "het",
+      "thu": 0
+     },
+     {
+      "lam": "cho",
+      "ms": 700
+     },
+     {
+      "so": "307000",
+      "o": "11:phi",
+      "phim": "Enter"
+     },
+     {
+      "lam": "mang",
+      "viec": "xong",
+      "thu": 0
+     },
+     {
+      "so": "41080000",
+      "o": "12:gia",
+      "phim": "Tab"
+     },
+     {
+      "lam": "nguoi-khac",
+      "o": "12:ngay",
+      "so": "2026-08-12"
+     },
+     {
+      "lam": "tin"
+     },
+     {
+      "lam": "mang",
+      "viec": "het",
+      "thu": 0
+     },
+     {
+      "lam": "cho",
+      "ms": 150
+     },
+     {
+      "so": "309000",
+      "o": "12:phi",
+      "phim": "Enter"
+     },
+     {
+      "lam": "nguoi-khac",
+      "o": "12:ngay",
+      "so": "2026-08-12"
+     },
+     {
+      "lam": "tin"
+     },
+     {
+      "so": "41100000",
+      "o": "13:gia",
+      "phim": "Tab"
+     },
+     {
+      "so": "311000",
+      "o": "13:phi",
+      "phim": "Enter"
+     }
+    ]
+   },
+   {
+    "ma": 8,
+    "lam": "mang",
+    "viec": "xong",
+    "thu": 0
+   }
+  ]
+ }
+}

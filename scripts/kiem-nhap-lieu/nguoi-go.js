@@ -147,7 +147,15 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
   let dangNoi = [];
   const cauBao = () => page.evaluate(() => {
     const thay = (n) => n.getClientRects().length > 0 && getComputedStyle(n).visibility !== "hidden";
-    const lay = (chon) => [...document.querySelectorAll(chon)].filter(thay).map((n) => n.innerText.replace(/\s+/g, " ").trim()).filter(Boolean);
+    // Dòng tổng nêu tám số rồi đếm "và 2 số khác"; rê chuột thì đọc đủ. Chỉ nhận câu rê chuột khi nó có đúng ngần ấy số và đủ các số đang hiện: đếm
+    // sai hay thiếu một số thì coi như màn không nói.
+    const cacSo = (chu) => chu.match(/\d{1,3}(?:\.\d{3})+/g) ?? [];
+    const doc = (n) => {
+      const chu = n.innerText.replace(/\s+/g, " ").trim(), dem = / và (\d+) số khác/.exec(chu), hien = cacSo(chu);
+      const du = dem && [n, ...n.querySelectorAll("[title]")].map((x) => x.title).find((t) => cacSo(t).length === hien.length + Number(dem[1]) && hien.every((x) => cacSo(t).includes(x)));
+      return du ? `${chu} (rê chuột: ${du})` : chu;
+    };
+    const lay = (chon) => [...document.querySelectorAll(chon)].filter(thay).map(doc).filter(Boolean);
     // Chỉ các câu báo. Câu hỏi và khung xem lại cũng nhắc số nhưng chưa phải lời báo số đó ra sao.
     const hoi = ".move-ask,.fee-confirm,.paste-review";
     return lay([".cn-toast", ".live-notice", ".book-status", ".cell-error", ".odd-extra", ".odd-end", "[role=alert]"].map((c) => `${c}:not(${hoi}):not(:is(${hoi}) *)`).join(","));

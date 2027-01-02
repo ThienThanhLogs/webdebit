@@ -1,0 +1,107 @@
+{
+ "the": null,
+ "ten": "Con trỏ ở ô Khác, chuyến đó bị người khác dời đi và màn đã vẽ lại, rồi mới gõ tiếp: mọi số gõ sau phải nêu ở dòng tổng",
+ "mong": [],
+ "chuoi": {
+  "phien": 1,
+  "hat": null,
+  "mau": {
+   "cot": "khac",
+   "chuyen": [
+    {
+     "id": 11,
+     "ngay": "2026-09-15",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 12,
+     "ngay": "2026-09-16",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 13,
+     "ngay": "2026-09-17",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 14,
+     "ngay": "2026-09-18",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 15,
+     "ngay": "2026-09-19",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 16,
+     "ngay": "2026-09-20",
+     "gia": "50000000",
+     "phi": []
+    }
+   ]
+  },
+  "nhip": 20,
+  "buoc": [
+   {
+    "ma": 0,
+    "lam": "luot",
+    "tu": "11:gia",
+    "viec": [
+     {
+      "so": "4100000",
+      "o": "11:gia",
+      "phim": "Tab"
+     },
+     {
+      "lam": "nguoi-khac",
+      "o": "11:ngay",
+      "so": "2026-08-13"
+     },
+     {
+      "lam": "tin"
+     },
+     {
+      "lam": "mang",
+      "viec": "het",
+      "thu": 0
+     },
+     {
+      "lam": "cho",
+      "ms": 700
+     },
+     {
+      "so": "304000",
+      "o": "11:phi",
+      "phim": "Enter"
+     },
+     {
+      "so": "4200000",
+      "o": "12:gia",
+      "phim": "Tab"
+     },
+     {
+      "so": "150000",
+      "o": "12:phi",
+      "phim": "Enter"
+     },
+     {
+      "so": "4300000",
+      "o": "13:gia",
+      "phim": "Enter"
+     },
+     {
+      "lam": "mang",
+      "viec": "het",
+      "thu": 0
+     }
+    ]
+   }
+  ]
+ }
+}
