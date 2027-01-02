@@ -91,13 +91,15 @@ function toGiay() {
       const moi = bot(sau, truoc), mat = bot(truoc, sau);
       let nguon = null;
       for (const so of moi) {
-        nguon = go.findLast((x) => x.so === so && x.o === o) ?? null;
+        // Cùng một số có thể được yêu cầu nhiều lần, có lần bị bỏ (bấm Hoàn tác hai lần, lần sau bị từ chối): lần chưa bỏ nhận trước, hết thì mới là số đã bỏ.
+        const cung = go.filter((x) => x.so === so && x.o === o), conHieuLuc = cung.filter((x) => !x.bo), daVao = vao.filter((x) => x.so === so && x.o === o).length;
+        nguon = (daVao < conHieuLuc.length ? conHieuLuc : cung).at(-1) ?? null;
         const khac = go.find((x) => x.so === so);
         if (!nguon && khac) them("SAI-O", o, `${so} gõ cho ${khac.o} mà vào ${o}`, so);
         else if (!nguon) them("SO-LA", o, `${o} nhận ${so}, số không ai gõ`, so);
         else if (nguon.bo) them("GHI-SO-BO", o, `${so} đã bỏ mà vẫn vào ${o}`, so);
         // Đếm theo số lần người dùng yêu cầu: đổi ngày rồi Hoàn tác, hai lượt như vậy, là hai lần bấm về cùng một ngày cũ.
-        else if (vao.filter((x) => x.so === so && x.o === o).length >= go.filter((x) => x.so === so && x.o === o).length) them("GHI-HAI-LAN", o, `${so} ghi vào ${o} nhiều hơn số lần người dùng yêu cầu`, so);
+        else if (daVao >= conHieuLuc.length) them("GHI-HAI-LAN", o, `${so} ghi vào ${o} nhiều hơn số lần người dùng yêu cầu`, so);
         vao.push({ so, o, luc });
       }
       const lenhXoa = moi.length ? null : xoa.findLast((x) => x.o === o);
