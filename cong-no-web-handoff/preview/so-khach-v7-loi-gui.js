@@ -376,22 +376,15 @@ const SoKhachV7LoiGui = (() => {
     // không làm gì: người đang gõ cả dãy mà không nhìn. Bàn phím điện thoại và bộ gõ đưa chữ số tới bằng beforeinput hay ghép chữ, không có phím
     // đọc được: cùng đi một đường. Phím đã nhận thì chặn luôn nên không có beforeinput theo sau, phím đang ghép chữ thì đường phím bỏ qua.
     function soRoi() {
-      let bat = false, moi = false, gui = false, ghep = null;   // moi: đang gõ số mới; gui: đã có số vào khay; ghep: ô Số tiền đang được ghép chữ
+      let bat = false, moi = false, gui = false, boGo = null;   // moi: đang gõ số mới; gui: đã có số vào khay; boGo: hứng chữ của bộ gõ (go-hang.js)
       const dong = () => giao(on => { on.done(); on.ask(); on.enter(); });
       const go = chu => {
         if (moi && !core.s.loose) gui = true;   // số trước đã được nơi khác cất vào khay
         giao(on => { if (!core.s.loose) on.leave(); on.ask(); on.digit(chu); }); moi = true; };
       // Một cụm chữ từ bàn phím: nhận chữ số và dấu trừ đứng đầu, dấu chấm, phẩy, khoảng trắng bỏ qua, chữ khác không nhận.
       const nhan = cum => { for (const chu of cum ?? '') if (/[0-9]/.test(chu) || chu === '-' && !core.s.loose) go(chu); };
-      // Trình duyệt không cho chặn phần đang ghép nên nó hiện tạm trong ô: trả ô về số cũ trước mọi việc có thể đọc số đó.
-      const tra = (cum = ghep?.chu) => {
-        if (!ghep) return;
-        const { o, truoc, da } = ghep;
-        ghep.da = true; o.value = truoc;   // đánh dấu trước: đặt lại chữ của ô có thể phát compositionend ngay
-        if (!da) nhan(cum);
-      };
       // Số gõ mù trước cú bấm (so-khach-v7-go-hang.js đưa thẳng vào lõi) còn dở thì cú bấm bị chặn kết luôn.
-      const xong = (tiep = false) => { tra(); const co = moi || tiep && core.s.loose !== ''; bat = tiep; gui = tiep && (gui || co); moi = false; if (co) dong(); };
+      const xong = (tiep = false) => { boGo?.tra(); const co = moi || tiep && core.s.loose !== ''; bat = tiep; gui = tiep && (gui || co); moi = false; if (co) dong(); };
       const xoaLui = () => {
         if (!core.s.loose) return;
         giao(on => { on.ask(); on.input(core.s.loose.slice(0, -1)); });
@@ -410,24 +403,18 @@ const SoKhachV7LoiGui = (() => {
       }
       return {
         chan: () => xong(true), thoi: () => xong(), dang: () => bat, nhac: cau => (gui ? cau.replace(/^(Chưa lưu số vừa gõ\.) Enter/, '$1 Bấm vào ô đó rồi Enter') : cau),
-        su(event) {   // mọi sự kiện gõ ở khung phụ phí đi qua đây
+        su(event, ChuGhep) {   // mọi sự kiện gõ ở khung phụ phí đi qua đây; ChuGhep: bộ hứng chữ của go-hang.js, khung đưa vào
           const { type, target } = event, oTien = target.matches('.fee-add-amount,.fee-line-amount');
           const chanHan = () => { event.preventDefault(); event.stopImmediatePropagation(); };
-          // Lượt ghép mới thay ghi nhớ cũ: lượt bị cắt ngang mà không có compositionend thì số cũ không được đè lên chữ gõ sau.
-          if (type === 'compositionstart') ghep = bat && oTien ? { o: target, truoc: target.value, chu: '', da: false } : null;
-          else if (type === 'compositionend') { tra(event.data); ghep = null; }
-          else if (!bat) return;
-          else if (type === 'keydown') {
+          boGo ??= ChuGhep(nhan, xoaLui);
+          if (type === 'keydown') {
+            if (!bat) return;
             const bo = event.ctrlKey || event.metaKey || event.altKey || (event.isComposing || event.keyCode === 229) && event.key !== 'Tab';
-            if (ghep && event.key === 'Enter' || !bo && phim(event.key, oTien, event.repeat)) chanHan();   // Enter chốt chữ đang ghép: không lưu
-          } else if (!oTien) return;
-          else if (type === 'paste') {   // mỗi dòng hay ô dán là một số
+            if (boGo.dangGhep() && event.key === 'Enter' || !bo && phim(event.key, oTien, event.repeat)) chanHan();   // Enter chốt chữ đang ghép: không lưu
+          } else if (type !== 'paste') boGo.su(event, bat && oTien);
+          else if (bat && oTien) {   // mỗi dòng hay ô dán là một số
             event.preventDefault();
             for (const so of event.clipboardData.getData('text/plain').split(/[\t\r\n]+/)) { nhan(so); xong(true); }
-          } else if (type === 'compositionupdate') { if (ghep) ghep.chu = event.data; }
-          else if (!/^insert(CompositionText|LineBreak)$/.test(event.inputType)) {   // beforeinput; LineBreak là Enter
-            event.preventDefault();
-            if (event.inputType === 'insertText') nhan(event.data); else if (event.inputType === 'deleteContentBackward' && !ghep) xoaLui();
           }
         },
       };
