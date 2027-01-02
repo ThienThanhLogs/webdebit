@@ -261,7 +261,7 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
       await veThang(thang);
     }
     // Trang vẽ lại trong chưa tới nửa giây. Rảnh từ hai giây mới hiện là hiện muộn: người thật đã bỏ đi, không được tính như hiện ngay.
-    if (cham >= 2 && await hien()) loiTrang.push(`${ten} muộn: trang rảnh ${cham} giây mới thấy`);
+    if (cham >= 2 && await hien()) giay.loi.push({ loai: "TRANG-LOI", luat: null, o: null, so: null, ke: `${ten} muộn: trang rảnh ${cham} giây mới thấy` });
   }
   // Bấm vào một ô. Ô bị che hay dòng không còn thì người thật thấy ngay nên không làm tiếp (tính là một lần hụt). Bấm được rồi mà con trỏ ở
   // chỗ khác: khi sắp gõ theo giấy thì mắt đã sang tờ giấy nên vẫn gõ (`mu`); việc phải nhìn ô mới làm được thì thôi.
