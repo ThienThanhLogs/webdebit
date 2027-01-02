@@ -174,6 +174,9 @@ function toGiay() {
           if (x === nutCuoi && cauNut(cau)) { them("NEU-LENH", o, `${x.so} (${o}) không vào sổ, màn chỉ nói lệnh vừa bấm chưa ghi`, x.so); continue; }
           const gop = gopLai.find((g) => g.con > 0);
           if (gop) { gop.con -= 1; them(gop.neu >= 3 ? "NEU-GOP" : "NEU-THIEU", o, `${x.so} (${o}) không vào sổ, màn chỉ nói chung là có ô chưa lưu`, x.so); continue; }
+          // HANG-DOI-GIU-SO-01 (1): đã nêu chưa lưu, rồi người gõ ghi một khoản khác ở đúng ô Khác đó thì câu hết là đúng luật đang ghi. Chủ nghiệp vụ
+          // đang được hỏi có giữ câu khi khoản sau khác số không (docs/decisions/nhap-lieu-01.md, CÒN MỞ): đổi luật thì bỏ dòng này.
+          if (congDon(o) && tungBao(x) && cua.some((c) => c.luc > x.luc && giu.includes(c.so))) { coBao.push({ o, so: x.so }); continue; }
           const cu = cua.find((c) => c.luc < x.luc && giu.includes(c.so));
           if (cu) them(tungBao(x) ? "SO-CU-BAO-MAT" : "SO-CU-DE-MOI", o, `${o}: gõ ${cu.so} rồi ${x.so}, sổ giữ ${cu.so}${tungBao(x) ? "; câu báo đã hiện rồi tự mất" : ""}`, x.so);
           else if (tungBao(x)) them("BAO-ROI-MAT", o, `${x.so} (${o}) không vào sổ; câu báo đã hiện rồi tự mất`, x.so);

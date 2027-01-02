@@ -329,7 +329,7 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
     },
     async dan({ tu, so }) {
       // Lượt dán trước còn "Đang ghi…", hay nút Ghi của lượt này còn tắt vì lệnh trước đang đi, thì người thật đợi; đợi hết việc mà nút vẫn tắt thì là hụt.
-      const doiNutGhi = async () => { for (let i = 0; i < 12 && await page.locator(".paste-write[disabled]").count(); i += 1) {
+      const doiNutGhi = async () => { for (let i = 0; i < 40 && await page.locator(".paste-write[disabled]").count(); i += 1) {
         if (!cho.length && !await banRon()) return;
         ghiVet("đợi nút Ghi");
         if (cho.length) await traLai(cho[0], "xong"); else await chay(1000);   // máy chủ vừa báo bận: trang tự hẹn gửi lại, chưa có lệnh nào đang đi
