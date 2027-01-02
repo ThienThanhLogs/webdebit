@@ -5469,8 +5469,8 @@ const SoKhachV7LoiGui = (() => {
         ghep.da = true; o.value = truoc;   // đánh dấu trước: đặt lại chữ của ô có thể phát compositionend ngay
         if (!da) nhan(cum);
       };
-      // Số đang gõ dở nằm ở lõi, ai đưa vào cũng vậy (so-khach-v7-go-hang.js gõ thẳng vào đó sau Enter đầu): bị chặn hay đang trạng thái này thì kết.
-      const xong = (tiep = false) => { tra(); const co = moi || (bat || tiep) && core.s.loose !== ''; bat = tiep; gui = tiep && (gui || co); moi = false; if (co) dong(); };
+      // Số gõ mù trước cú bấm (so-khach-v7-go-hang.js đưa thẳng vào lõi) còn dở thì cú bấm bị chặn kết luôn.
+      const xong = (tiep = false) => { tra(); const co = moi || tiep && core.s.loose !== ''; bat = tiep; gui = tiep && (gui || co); moi = false; if (co) dong(); };
       const xoaLui = () => {
         if (!core.s.loose) return;
         giao(on => { on.ask(); on.input(core.s.loose.slice(0, -1)); });
@@ -5482,13 +5482,13 @@ const SoKhachV7LoiGui = (() => {
         if (key === 'Tab') { xong(true); return true; }
         if (!oTien) return false;
         if (/^[0-9]$/.test(key) || !core.s.loose && key === '-') go(key);
-        else if (key === 'Enter') { if (moi || core.s.loose) xong(true); else return gui || lap; }
+        else if (key === 'Enter') { if (moi) xong(true); else return gui || lap; }
         else if (key === 'Backspace') xoaLui();
         else return /^(Delete|Home|End|Arrow\w+)$/.test(key);
         return true;
       }
       return {
-        chan: () => xong(true), thoi: () => xong(), nhac: cau => (gui ? cau.replace(/^(Chưa lưu số vừa gõ\.) Enter/, '$1 Bấm vào ô đó rồi Enter') : cau),
+        chan: () => xong(true), thoi: () => xong(), dang: () => bat, nhac: cau => (gui ? cau.replace(/^(Chưa lưu số vừa gõ\.) Enter/, '$1 Bấm vào ô đó rồi Enter') : cau),
         su(event) {   // mọi sự kiện gõ ở khung phụ phí đi qua đây
           const { type, target } = event, oTien = target.matches('.fee-add-amount,.fee-line-amount');
           const chanHan = () => { event.preventDefault(); event.stopImmediatePropagation(); };
@@ -10495,9 +10495,11 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
     put(box, key);
     return true;
   }
+  // Sau cú bấm bị chặn, chỉ trạng thái đó xử lý phím (api.nhapLoi.roi): tới khi nó hết, ở đây không đụng phím hay lượt dán nào.
+  const biChan = () => ctx.api.nhapLoi.roi.dang();
   root.addEventListener('keydown', event => {
     const cell = event.target;
-    if (event.ctrlKey || event.metaKey || event.altKey || !/^[0-9-]$/.test(event.key) || !cell.matches?.('td.fee-other')) return;
+    if (biChan() || event.isComposing || event.ctrlKey || event.metaKey || event.altKey || !/^[0-9-]$/.test(event.key) || !cell.matches?.('td.fee-other')) return;
     // Tháng có cột phí riêng thì giữ như cũ (còn chờ chủ quyết).
     if (cell.closest('tr').querySelector('td.fee.own') || ctx.feeTarget(cell.dataset.feeTarget)?.blocked !== '') return;
     event.preventDefault();
@@ -10541,10 +10543,12 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
 
   // Đang chờ: phím là của ô kế, không của khung. Esc, mũi tên, ⇧Tab hay bấm chuột là người dùng làm việc khác.
   document.addEventListener('keydown', event => {
+    if (biChan()) return;
     // Khoản đứng sau một lệnh chưa rõ thì chưa biết tới bao giờ: thôi giữ phím, không thì bàn phím như chết.
     if (held?.id !== undefined && ctx.api.nhapLoi.ketQua(held.id).sau) stop();
     if (event.ctrlKey || event.metaKey || event.altKey || ['Shift', 'CapsLock', 'NumLock'].includes(event.key)) return;
-    const { key, target } = event, giu = () => { event.preventDefault(); event.stopImmediatePropagation(); };
+    // Phím đang ghép chữ không bao giờ là chữ số hay Enter.
+    const key = event.isComposing && event.key !== 'Tab' ? 'Process' : event.key, { target } = event, giu = () => { event.preventDefault(); event.stopImmediatePropagation(); };
     if (held) {
       if (!/^(.|Backspace|Enter|Tab)$/.test(key) || key === 'Tab' && event.shiftKey) { stop(); return; }
       giu();
@@ -10568,7 +10572,7 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
     dangGo = false;
   }, true);
   document.addEventListener('paste', event => {
-    if (!held && !(conMo() && event.target.matches?.('.fee-add-amount'))) return;
+    if (biChan() || !held && !(conMo() && event.target.matches?.('.fee-add-amount'))) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     tray([...layHet(), ...(event.clipboardData?.getData('text/plain') ?? '')]);
@@ -10576,6 +10580,8 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
   ctx.leaveChecks?.push(() => keys.some(phim => /\d/.test(phim.key)));
 
   return {
+    // Enter gửi khoản từ trạng thái bị chặn: bộ nghe ở trên không thấy phím đó.
+    daEnter() { if (frame.drawer()?.hang && !conMo()) enter(); },
     wait(job) { if (frame.drawer()?.hang) held = job; },
     // Khoản đã có kết quả (hay chưa rõ). Được nhận thì đợi sổ đọc lại rồi mới đi tiếp: bước xuống hàng so thứ tự chuyến của bản sổ mới với bản lúc người
     // dùng chọn ô, nên người khác vừa xóa hay chen chuyến thì lõi dừng. Lượt đọc không trả lời thì sau CHO_SO đi tiếp theo màn đang thấy, như khi lượt đọc
@@ -11138,6 +11144,7 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
     catch (problem) { drawerError = problem.message; renderDrawer(); adder('amount').focus(); return; }
     if (mustRetry()) return;
     if (drawer.naming && !(name = newName())) return;
+    if (api.nhapLoi.roi.dang()) hang.daEnter();   // còn trong trạng thái bị chặn thì lượt gửi này là Enter (bấm nút Thêm đã thoát trạng thái)
     api.nhapLoi.roi.thoi();
     const targets = drawer.batch ? selected() : [drawer.target];
     const job = { where: where(), lo: Boolean(drawer.batch), targets, typeId, name, amount, note: adder('note').value.trim(), whose: whose(targets),
