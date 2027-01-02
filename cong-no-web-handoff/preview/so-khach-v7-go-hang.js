@@ -1,6 +1,6 @@
 /* Sổ chỉ có cột Khác: gõ theo hàng (NHAP-LIEU-01 mục 8). Chữ số đầu ở ô Khác mở khung chi tiết với chữ số đó; khoản được nhận thì khung đóng, con
  * trỏ sang ô giá chuyến kế. Phím gõ trong lúc chờ không vào khung: giữ lại, tới nơi thì gõ vào đó như vừa gõ. Không tới được (bị từ chối, chưa rõ,
- * người dùng đã làm việc khác) thì số nêu ở dòng tổng. Không tự kéo con trỏ: đi bằng luật xuống hàng của sổ và việc mở, đóng khung.
+ * người dùng đã làm việc khác) thì số nêu ở dòng tổng. Thứ tự chuyến và bước xuống giá hàng kế là của lõi nhập liệu, cùng lượt gõ với cột giá.
  * so-khach-v7-fee-ui.js dựng, nạp trước file đó. `frame`: { drawer(), open(next), close(back) }. */
 window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
   'use strict';
@@ -19,15 +19,10 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
     if (numbers.length) ctx.loiViec(viec => viec.pasteAt([], { du: numbers }));
   }
   function stop() { held = null; tray(keys.splice(0)); }
-  // Dòng ngay dưới dòng đang gõ, như màn đang hiện: đó là chuyến người gõ đang gõ tiếp cho.
-  function hangDuoi(target) {
-    const rows = [...root.querySelectorAll('table.trip-list tr[data-row]')], at = rows.findIndex(row => row.dataset.row === target.replace(':', '-'));
-    return rows[at + 1]?.dataset.row ?? '';
-  }
-  let duoi = '';
 
   // Mở khung ở ô Khác của `target`, ô Số tiền mang chữ số đầu. false: khung không nhận (đang giữ số khác chưa lưu).
   function type(target, key) {
+    ctx.loiViec(viec => viec.moLuot(target));
     frame.open({ target, hang: true });
     const box = drawerEl.querySelector('.fee-add-amount');
     if (frame.drawer()?.target !== target || !box || box.value) return false;
@@ -62,7 +57,7 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
       return true;
     }
     if (!root.contains(el) || !el.matches('td,input')) return false;
-    if (key === 'Tab') return tabToOther(el);
+    if (key === 'Tab' && !el.matches('.unit-total')) return tabToOther(el);
     if (el.matches('td') || key === 'Enter') send(el, key);
     else put(el, key === 'Backspace' ? el.value.slice(0, -1) : el.value + key);
     return true;
@@ -94,10 +89,10 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
   ctx.leaveChecks?.push(() => keys.some(key => /\d/.test(key)));
 
   return {
-    wait(job) { if (frame.drawer()?.hang) { held = job; duoi = hangDuoi(job.where); } },
-    // Khoản đã có kết quả (hay chưa rõ). Được nhận thì đợi sổ đọc lại rồi mới đi tiếp: người khác vừa xóa hay chen chuyến trong lúc chờ thì dòng dưới
-    // không còn là chuyến người gõ đang gõ cho, số đã giữ vào khay thay vì rơi sang chuyến khác. Lượt đọc không trả lời thì sau CHO_SO đi tiếp theo
-    // màn đang thấy, như khi lượt đọc báo lỗi: giữ phím mãi là số đã gõ không hiện ở đâu.
+    wait(job) { if (frame.drawer()?.hang) held = job; },
+    // Khoản đã có kết quả (hay chưa rõ). Được nhận thì đợi sổ đọc lại rồi mới đi tiếp: bước xuống hàng so thứ tự chuyến của bản sổ mới với bản lúc người
+    // dùng chọn ô, nên người khác vừa xóa hay chen chuyến thì lõi dừng. Lượt đọc không trả lời thì sau CHO_SO đi tiếp theo màn đang thấy, như khi lượt đọc
+    // báo lỗi: giữ phím mãi là số đã gõ không hiện ở đâu.
     done(job, { error, clash } = {}) {
       if (job !== held) return;
       if (error || clash) { stop(); return; }
@@ -110,8 +105,7 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
         if (frame.drawer()?.target !== job.where || at !== document.body && !drawerEl.contains(at)) { tray(keys.splice(0)); return; }
         frame.close(false);
         ctx.redraw();   // sổ vừa đọc lại có thể chưa vẽ vì khung còn mở
-        if (hangDuoi(job.where) !== duoi) { tray(keys.splice(0)); return; }
-        ctx.enterFrom(root.querySelector(`tr[data-row="${job.where.replace(':', '-')}"] > td[data-field="unit_price_vnd"]`));
+        ctx.loiViec(viec => viec.xongHang(job.where), true);
         replay();
       }));
     },

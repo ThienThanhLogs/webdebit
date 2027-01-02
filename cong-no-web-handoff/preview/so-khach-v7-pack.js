@@ -4574,11 +4574,12 @@ const SoKhachV7LoiNhap = (() => {
       const row = tim ?? DUNG;
       return dungGiay(o.row, row) ? { row, col: o.col } : null;
     }
-    function sang(how, given) {
+    // giay: có xét "giấy có thể không có hàng này" không (mặc định: khi vừa gõ một số).
+    function sang(how, given, giay = given) {
       const o = s.active;
       if (!o || (o.row === DUNG && how !== 'up')) { if (given) den(O_DUNG, 'on', true); return; }
       if (how === 'down' && !given && Move.step(cacHang(), choO(o), 'down', s.loc) === null) return;   // hết hàng: đứng yên
-      const toi = duoi(o, how, given);
+      const toi = duoi(o, how, giay);
       if (!toi) { dung(given); return; }
       if (toi.row === DUNG) { toiDung(given, { col: o.col, end: Move.below(cacHang(), choO(o), s.loc).row === null }); return; }
       if (toi.row !== o.row) { s.tuMay = true; s.tu = o.row; }
@@ -4911,6 +4912,15 @@ const SoKhachV7LoiNhap = (() => {
       // Tới ô dừng mà không phải do gõ tiếp: gõ số lúc đang đứng ở một nút của bảng.
       stop(het) { toiDung(false, het); },
       ask() { s.dialog = true; },
+      // Người tự bấm, mũi tên tới ô Khác, hay Esc ở khung của nó: lượt gõ mới, mốc giấy là bảng lúc này.
+      moi() { s.moc = [...s.order]; s.mocCho = null; },
+      // Gõ theo hàng (mục 8). moLuot: khung mở bằng gõ mà chưa chọn ô số nào từ trước thì lượt bắt đầu từ lúc mở. xongHang: khoản đã nhận thì xuống giá
+      // hàng kế, vẫn lượt đó. Đã gõ phí cho hàng này nên giấy có nó: chỉ xét thứ tự.
+      moLuot(row) { if (!s.moc.includes(row)) on.moi(); },
+      xongHang(row) {
+        s.active = { row, col: 'price' }; s.tuMay = false; s.cho = s.ve = s.mocCho = null;
+        den(s.active, 'on'); sang('enter', true, false); moCauHoi();
+      },
       ...Dan.tao(s, { neu, catKhay, traKhay, vaoKhay, veKhay, danhDau, chot, chonO, nhanSo, duoi, xep, daThay, choO, bang, soTrongSo }),   // paste, pasteAt, traDan
       // Khung ô Khác sửa hay xóa (value null) một khoản, khung đã hỏi xong: không dời con trỏ, không mở ô, không đụng khay. Trả mã lệnh.
       line(addr, value, { note } = {}) {
@@ -6206,10 +6216,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = SoKhachV7L
   }
 
   /** Cửa để phần khác (dán, đổi ngày, khung ô Khác) đưa việc vào lõi: chạy job(on), vẽ lại, gửi, đưa tiêu điểm theo nếu lõi dời con trỏ; trả đúng thứ job trả. */
-  function loiViec(job) {
+  // xuongHang: gõ theo hàng vừa xuống giá hàng kế (so-khach-v7-go-hang.js): tiêu điểm tới chỗ lõi đứng, kể cả ô dừng khi lõi vừa dừng.
+  function loiViec(job, xuongHang = false) {
     const truoc = s.active && khoa(s.active), ra = job(on);
     after();
-    if ((s.active && khoa(s.active)) !== truoc) go();
+    if (xuongHang || (s.active && khoa(s.active)) !== truoc) go();
+    if (xuongHang) doneNotice({ col: 'price' });
     return ra;
   }
 
@@ -6238,7 +6250,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = SoKhachV7L
     paintFoot();
   }
   let tab = 'back';   // phím vừa rồi có phải Tab: tiêu điểm tới bằng Tab, ⇧Tab khác với bấm chuột
-  document.addEventListener('keydown', event => { tab = event.key !== 'Tab' ? 'back' : event.shiftKey ? 'up' : 'on'; }, true);
+  document.addEventListener('keydown', event => {
+    tab = event.key !== 'Tab' ? 'back' : event.shiftKey ? 'up' : 'on';
+    if (event.key === 'Escape' && event.target.closest?.('.fee-drawer,td.fee-other')) on.moi();   // Esc ở khung hay ô Khác: lượt gõ mới
+  }, true);
   document.addEventListener('pointerdown', () => { tab = 'back'; press += 1; }, true);
   const engaged = () => Boolean(s.active || s.draft || s.loose);
   // Ô của sổ mà lõi không giữ (chữ, ngày, Khác, Thành tiền): hàng nào, cột nào.
@@ -6411,17 +6426,16 @@ if (typeof module !== 'undefined' && module.exports) module.exports = SoKhachV7L
   function enterFrom(cell) {
     const from = choCua(cell);
     if (!from) { cell?.focus(); return; }
-    // Hết hàng: cột giá xuống ô dừng ở dòng tổng, cột phí ra khỏi bảng, cột khác đứng yên.
+    // Hết hàng: cột phí ra khỏi bảng, cột khác đứng yên.
     const below = Move.below(ctx.loiHang(), from, locViec());
-    const to = below.row === null && from.col !== 'price' && !oCua(from)?.matches('td.fee.own') ? from : below;
-    toi(to);
-    if (locViec() && from.col === 'price' && from.row !== null && to.row === null && !ctx.loiHang().some(h => h.owes)) showNotice(`Đã đủ giá tháng ${Number(shownMonth().slice(-2))}.`);
+    toi(below.row === null && from.col !== 'price' && !oCua(from)?.matches('td.fee.own') ? from : below);
   }
   // true khi có hàng để sang.
   function arrowFrom(cell, way) {
     const from = choCua(cell), row = from && Move.step(ctx.loiHang(), from, way, locViec());
     if (!row || !oCua({ ...from, row })) return false;
     toi({ ...from, row });
+    if (oCua({ ...from, row }).matches('td.fee-other')) on.moi();
     return true;
   }
 
@@ -6471,7 +6485,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = SoKhachV7L
     if (own) { swallow(event); press_(own.dataset.loiNut, own.dataset.id); return; }
     if (el.closest('.odd-count')) { swallow(event); nextWaiting(); return; }
     const o = addrOf(el);
-    if (!o) return;
+    if (!o) { if (event.detail && el.closest('td.fee-other')) on.moi(); return; }   // bấm chuột mở khung là lượt gõ mới; Enter ở ô Khác thì không
     // Shift, Ctrl, ⌘, Alt + bấm không mở ô nhập nào (mục 10 điểm 13). stopPropagation chứ không chặn hẳn: copy-ui còn nghe ở pha capture để chọn vùng.
     if (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) { if (!el.closest('button,a,label')) event.stopPropagation(); return; }
     if (el.matches('input[data-loi]')) { event.stopImmediatePropagation(); return; }
@@ -10307,7 +10321,7 @@ window.SoKhachV7FeeSend = (drawerEl, ctx, box, drawer) => {
 ;
 /* Sổ chỉ có cột Khác: gõ theo hàng (NHAP-LIEU-01 mục 8). Chữ số đầu ở ô Khác mở khung chi tiết với chữ số đó; khoản được nhận thì khung đóng, con
  * trỏ sang ô giá chuyến kế. Phím gõ trong lúc chờ không vào khung: giữ lại, tới nơi thì gõ vào đó như vừa gõ. Không tới được (bị từ chối, chưa rõ,
- * người dùng đã làm việc khác) thì số nêu ở dòng tổng. Không tự kéo con trỏ: đi bằng luật xuống hàng của sổ và việc mở, đóng khung.
+ * người dùng đã làm việc khác) thì số nêu ở dòng tổng. Thứ tự chuyến và bước xuống giá hàng kế là của lõi nhập liệu, cùng lượt gõ với cột giá.
  * so-khach-v7-fee-ui.js dựng, nạp trước file đó. `frame`: { drawer(), open(next), close(back) }. */
 window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
   'use strict';
@@ -10326,15 +10340,10 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
     if (numbers.length) ctx.loiViec(viec => viec.pasteAt([], { du: numbers }));
   }
   function stop() { held = null; tray(keys.splice(0)); }
-  // Dòng ngay dưới dòng đang gõ, như màn đang hiện: đó là chuyến người gõ đang gõ tiếp cho.
-  function hangDuoi(target) {
-    const rows = [...root.querySelectorAll('table.trip-list tr[data-row]')], at = rows.findIndex(row => row.dataset.row === target.replace(':', '-'));
-    return rows[at + 1]?.dataset.row ?? '';
-  }
-  let duoi = '';
 
   // Mở khung ở ô Khác của `target`, ô Số tiền mang chữ số đầu. false: khung không nhận (đang giữ số khác chưa lưu).
   function type(target, key) {
+    ctx.loiViec(viec => viec.moLuot(target));
     frame.open({ target, hang: true });
     const box = drawerEl.querySelector('.fee-add-amount');
     if (frame.drawer()?.target !== target || !box || box.value) return false;
@@ -10369,7 +10378,7 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
       return true;
     }
     if (!root.contains(el) || !el.matches('td,input')) return false;
-    if (key === 'Tab') return tabToOther(el);
+    if (key === 'Tab' && !el.matches('.unit-total')) return tabToOther(el);
     if (el.matches('td') || key === 'Enter') send(el, key);
     else put(el, key === 'Backspace' ? el.value.slice(0, -1) : el.value + key);
     return true;
@@ -10401,10 +10410,10 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
   ctx.leaveChecks?.push(() => keys.some(key => /\d/.test(key)));
 
   return {
-    wait(job) { if (frame.drawer()?.hang) { held = job; duoi = hangDuoi(job.where); } },
-    // Khoản đã có kết quả (hay chưa rõ). Được nhận thì đợi sổ đọc lại rồi mới đi tiếp: người khác vừa xóa hay chen chuyến trong lúc chờ thì dòng dưới
-    // không còn là chuyến người gõ đang gõ cho, số đã giữ vào khay thay vì rơi sang chuyến khác. Lượt đọc không trả lời thì sau CHO_SO đi tiếp theo
-    // màn đang thấy, như khi lượt đọc báo lỗi: giữ phím mãi là số đã gõ không hiện ở đâu.
+    wait(job) { if (frame.drawer()?.hang) held = job; },
+    // Khoản đã có kết quả (hay chưa rõ). Được nhận thì đợi sổ đọc lại rồi mới đi tiếp: bước xuống hàng so thứ tự chuyến của bản sổ mới với bản lúc người
+    // dùng chọn ô, nên người khác vừa xóa hay chen chuyến thì lõi dừng. Lượt đọc không trả lời thì sau CHO_SO đi tiếp theo màn đang thấy, như khi lượt đọc
+    // báo lỗi: giữ phím mãi là số đã gõ không hiện ở đâu.
     done(job, { error, clash } = {}) {
       if (job !== held) return;
       if (error || clash) { stop(); return; }
@@ -10417,8 +10426,7 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
         if (frame.drawer()?.target !== job.where || at !== document.body && !drawerEl.contains(at)) { tray(keys.splice(0)); return; }
         frame.close(false);
         ctx.redraw();   // sổ vừa đọc lại có thể chưa vẽ vì khung còn mở
-        if (hangDuoi(job.where) !== duoi) { tray(keys.splice(0)); return; }
-        ctx.enterFrom(root.querySelector(`tr[data-row="${job.where.replace(':', '-')}"] > td[data-field="unit_price_vnd"]`));
+        ctx.loiViec(viec => viec.xongHang(job.where), true);
         replay();
       }));
     },
