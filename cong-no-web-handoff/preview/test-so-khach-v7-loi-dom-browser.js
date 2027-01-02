@@ -304,7 +304,11 @@ const sangThang8 = async (page, id) => {
   await page.locator('.move-yes').click();
   await page.locator('.move-ask').waitFor({ state: 'detached' });
   // Bảng vẽ lại ở nhịp sau: chuyến mang ngày tháng 8 lên đầu bảng. focus() không chờ, dán trước lúc đó là chuyến ấy còn nằm dưới ô đang dán.
-  await page.waitForFunction(id => document.querySelector('.trip-list tr[data-row^="trip-"]').dataset.row === `trip-${id}`, id);
+  // Trang cũng có thể đã theo chuyến sang tháng 8, ở đó chuyến khác đứng trên nó: thấy nó ở bảng tháng 8 cũng là vẽ xong.
+  await page.waitForFunction(id => {
+    const hang = document.querySelector(`.trip-list tr[data-row="trip-${id}"]`);
+    return Boolean(hang?.closest('#thang-2026-08')) || (hang && hang === document.querySelector('.trip-list tr[data-row^="trip-"]'));
+  }, id);
 };
 
 test('số gõ ở ô dừng lúc chuyến cuối đang chuyển tháng: sổ vẽ lại rồi số vẫn còn nêu tới khi người gõ đặt hay bỏ', async () => {
