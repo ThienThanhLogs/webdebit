@@ -303,6 +303,8 @@ const sangThang8 = async (page, id) => {
   await page.waitForTimeout(600);   // câu hỏi bỏ qua cú bấm tới quá sớm
   await page.locator('.move-yes').click();
   await page.locator('.move-ask').waitFor({ state: 'detached' });
+  // Bảng vẽ lại ở nhịp sau: chuyến mang ngày tháng 8 lên đầu bảng. focus() không chờ, dán trước lúc đó là chuyến ấy còn nằm dưới ô đang dán.
+  await page.waitForFunction(id => document.querySelector('.trip-list tr[data-row^="trip-"]').dataset.row === `trip-${id}`, id);
 };
 
 test('số gõ ở ô dừng lúc chuyến cuối đang chuyển tháng: sổ vẽ lại rồi số vẫn còn nêu tới khi người gõ đặt hay bỏ', async () => {
