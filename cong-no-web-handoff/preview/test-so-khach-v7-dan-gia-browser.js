@@ -384,8 +384,8 @@ test('dán giá vào tháng có VAT: nợ trước → sau theo phần đổi tr
 
 // Lệnh giá gửi kèm phụ phí của chuyến. Chuyến 11 có phụ phí 200.000; khung xem lại giá dán còn mở thì gõ phụ phí 700.000 rồi bấm thẳng Ghi:
 // phụ phí gửi kèm là số đang có trong sổ lúc ghi, không phải số lúc dán.
-const FEE_WHILE_PASTING = { 'phụ phí lưu được: giá kèm số mới': [null, '700000'],
-  'phụ phí bị máy chủ từ chối: giá kèm số sổ đang có': [{ error: 'INVALID', message: 'Không lưu được phụ phí.' }, '200000'] };
+const FEE_WHILE_PASTING = { 'phụ phí lưu được: giá vẫn vào, phụ phí của chuyến là số mới': [null, '700000'],
+  'phụ phí bị máy chủ từ chối: giá vẫn vào, phụ phí giữ số sổ đang có':[{ error: 'INVALID', message: 'Không lưu được phụ phí.' }, '200000'] };
 for (const [name, [refusal, sentFee]] of Object.entries(FEE_WHILE_PASTING)) {
   test(`dán giá, gõ phụ phí cùng chuyến khi khung xem lại còn mở, ${name}`, async () => withPage(async ({ page, world: w }) => {
     await paste(page, 11, '45000000\n30000000');
@@ -405,7 +405,7 @@ for (const [name, [refusal, sentFee]] of Object.entries(FEE_WHILE_PASTING)) {
 }
 
 // Như trên, nhưng lượt đọc lại sổ sau khi phụ phí bị từ chối cũng lỗi: sổ về số máy chủ gửi lần cuối, giá dán kèm phụ phí đó. Lỗi thứ ba là chính lệnh giá.
-for (const [name, fails] of Object.entries({ 'rồi máy chủ sống lại: giá kèm phụ phí của sổ': 2, 'lệnh giá cũng lỗi: báo đã ghi 0 giá, dán lại thì đúng': 3 })) {
+for (const [name, fails] of Object.entries({ 'rồi máy chủ sống lại: giá vào, phụ phí của chuyến giữ nguyên': 2, 'một lệnh giá cũng lỗi: số đó đứng riêng, số kia vẫn ghi; dán lại thì đủ': 3 })) {
   test(`dán giá, phụ phí bị từ chối và sổ không đọc lại được, ${name}`, async () => withPage(async ({ page, world: w }) => {
     let left = 0;
     await page.route(/\/api\/v7\/(ledger|fees|trips)/, route => (left > 0 && left--
