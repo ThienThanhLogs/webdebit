@@ -11,9 +11,10 @@ const chay = (opts, fn, setup = () => {}, trang = () => {}, sau = () => {}) => w
   try { await fn(await thuGhi(mo, new URL(page.url()).origin, { so: 1, han: 3_000, ...opts }).catch(error => error), world, truoc); } finally { await browser.close(); }
 }, world => {
   // Tháng hiện tại của test (ngày cố định ở shared-browser.js), vì lệnh bấm "Hôm nay" cho phiếu thu. Chuyến 11 có giá, chưa có phí; chuyến 12 chưa giá nên lệnh không được chọn.
-  const day = { month: todayMonth, event_date: `${todayMonth.slice(0, 7)}-01`, fee_lines: [], other_fee_vnd: null }, [first] = world.trips;
-  Object.assign(world, { month: null, feeColumns: [4], todayMonth, realCopy: true, trips: [{ ...first, ...day, amount_vnd: first.unit_price_vnd },
-    { ...first, ...day, id: 12, container: 'DEMU1234568', is_missing_price: true, unit_price_vnd: null, amount_vnd: null }] });
+  const day = { month: todayMonth, event_date: `${todayMonth.slice(0, 7)}-01`, other_fee_vnd: null }, [first] = world.trips;
+  // Mỗi chuyến một danh sách khoản riêng: chung một mảng thì khoản vừa thêm nằm ở cả hai chuyến.
+  Object.assign(world, { month: null, feeColumns: [4], todayMonth, realCopy: true, trips: [{ ...first, ...day, fee_lines: [], amount_vnd: first.unit_price_vnd },
+    { ...first, ...day, fee_lines: [], id: 12, container: 'DEMU1234568', is_missing_price: true, unit_price_vnd: null, amount_vnd: null }] });
   setup(world);
 });
 const tien = world => JSON.stringify([world.trips.map(trip => [trip.unit_price_vnd, trip.amount_vnd, trip.fee_lines.map(line => line.amount_vnd)]),
@@ -46,7 +47,8 @@ test('máy chủ báo đã lưu mà sổ không có số: báo hỏng, không b�
 test('trang không gửi lệnh khi rời ô (lỗi PHI-ROI-O-01 ngày trước): báo hỏng', () => chay({ viec: ['phi'] }, (out, world) => {
   assert.ok(out.ketQua[0].loi.includes('trang gửi 0 lệnh ghi, phải đúng 1'), out.ketQua[0].loi.join(' | '));
   assert.deepEqual(lenh(world), []);
-}, undefined, () => addEventListener('blur', event => { if (event.target?.matches?.('.fee-own-input')) event.stopImmediatePropagation(); }, true)));
+  // Phá đúng sự kiện trang dùng khi bấm ra chỗ trống (focusout, so-khach-v7-loi-dom.js) và cả blur.
+}, undefined, () => { for (const loai of ['blur', 'focusout']) addEventListener(loai, event => { if (event.target?.matches?.('input')) event.stopImmediatePropagation(); }, true); }));
 
 test('--ban-sua: trang lấy từ worktree; trang không nạp gói của worktree thì báo hỏng, không gõ', async () => {
   await chay({ viec: ['gia'], banSua: true }, out => { assert.deepEqual(out.ketQua[0].loi, []); });
