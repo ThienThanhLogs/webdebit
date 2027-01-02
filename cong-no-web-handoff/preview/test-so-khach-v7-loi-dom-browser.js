@@ -194,6 +194,30 @@ test('Delete ở ô phí đang gửi: trang nói ô còn đang lưu, không im l
   }, name === 'lệnh xóa trắng' ? twoFees : withFee);   // xóa trắng khoản duy nhất thì cả cột ẩn, không còn ô để bấm
 });
 
+// Số đã gõ cho cột giá, người dùng tự đặt vào ô phí rồi bấm lại đúng ô đó: số còn ở ô hay về khay, không được không ở đâu (hạt 305003 của oracle).
+test('số giá đặt tay vào ô phí rồi bấm lại đúng ô đó: số vẫn thấy được ở một chỗ, không lệnh nào tự gửi', async () => {
+  for (const [ten, noi, lai] of [['⇧Tab về ô bảng', 'khay', page => page.keyboard.press('Shift+Tab')], ['bấm lề ô', 'khay', page => fee(page, 11).click({ position: { x: 1, y: 1 } })],
+    ['bấm vào ô nhập', 'ô', page => fee(page, 11).locator('input').click()]]) {
+    await withPage(async ({ page, world }) => {
+      // Giá gõ cho chuyến 12 bị trả lại vì chuyến không còn: số về khay, vẫn là một giá.
+      world.failNext = { error: 'TRIP_NOT_FOUND', message: 'Không tìm thấy chuyến.' };
+      await price(page, 12).focus();
+      await type(page, '72000000', 'Enter');
+      await settled(page);
+      await fee(page, 11).click();
+      assert.deepEqual(await tray(page), ['72.000.000'], ten);
+      await page.locator('[data-loi-nut="so"]').click();
+      const oNhap = fee(page, 11).locator('input');
+      const so = async () => (await oNhap.count() ? (await oNhap.inputValue()).replace(/\D/g, '') : '');
+      assert.equal(await so(), '72000000', ten);
+      await lai(page);
+      await settled(page);
+      assert.deepEqual([await so() === '72000000', await tray(page)], noi === 'ô' ? [true, []] : [false, ['72.000.000']], ten);
+      assert.deepEqual(feesSent(world), [], ten);
+    }, withFee);
+  }
+});
+
 test('người khác bỏ cột phí đúng lúc con trỏ đứng ở đó: con trỏ tới ô dừng, số gõ tiếp không vào chuyến', async () => withPage(async ({ page, world }) => {
   await fee(page, 11).focus();
   await theirs(page, world, () => { world.feeColumns = []; row(world, 15).fee_lines = []; });
