@@ -179,8 +179,8 @@ const CAI = {
 
 test("mỗi lỗi cài của LOI_CAI, cài vào lõi thật, đều bị oracle bắt", () => {
   assert.deepEqual(Object.keys(CAI).sort(), [...LOI_CAI].sort(), "mỗi lỗi của mô hình phải có chỗ cài ở lõi thật");
-  // Chỗ về sau khi trả lời nay theo cả luật con trỏ nên hay dừng hơn: lỗi này hiếm gặp, ghim chuỗi bắt được nó (38 trong 150.000 chuỗi).
-  const HAT_RIENG = { "moc-moi-khi-tra-loi": [28215, 31639] };
+  // Chỗ về sau khi trả lời nay theo cả luật con trỏ nên hay dừng hơn: lỗi này rất hiếm gặp, ghim chuỗi bắt được nó (một chuỗi trong 150.000 mà lõi đúng thì xanh).
+  const HAT_RIENG = { "moc-moi-khi-tra-loi": [87938] };
   const biBatRieng = (loai, tao) => (HAT_RIENG[loai] ?? []).some((hat) => {
     try { chay(hat, tao); return false; } catch (loi) { if (!(loi instanceof ViPham)) throw loi; return true; }
   });
@@ -956,6 +956,36 @@ test("đi ngang một ô chữ không phải là ra khỏi bảng: số gõ ở 
     dong(loi, "11");
     assert.equal(loi.s.active?.row, "DUNG", "hai chỗ có thể: không chắc");
   });
+});
+
+// Ô Khác không bao giờ là chỗ gõ dở: chỗ để về, và loại cột của số gõ sau đó, là của ô giá hay ô phí trước khi tới ô Khác.
+const loaiOKhay = (loi) => loi.s.notices.filter((x) => x.kind === "chua-vao-o").map((x) => [x.value, x.cot]);
+
+test("ô Khác: đi dọc cột Khác, gõ số ở đó, rồi trả lời số chờ thì con trỏ về ô giá đang chép dở, không về ô Khác", () => {
+  for (const di of ["enter", "down"]) {
+    const loi = cho45();
+    go(loi, O("trip:3", "other"), "8");
+    loi.on[di]();
+    loi.on.click(O("trip:1"));
+    loi.on.answer(false);
+    assert.deepEqual([loi.s.active?.row, loi.s.active?.col], ["trip:2", "price"], di);
+    assert.deepEqual(loaiOKhay(loi), [["8", "other"]], `${di}: số gõ ngay trên ô Khác không đoán là giá hay phí`);
+  }
+});
+
+test("ô Khác: ghé số chờ từ ô Khác mà phải dừng thì số gõ sau mang loại cột của ô giá trước đó, không tự vào ô phí", () => {
+  for (const [duong, toiOKhac] of [["bấm ô Khác", (loi) => loi.on.click(O("trip:3", "other"))],
+    ["Enter dọc cột Khác tới ô dừng", (loi) => { go(loi, O("trip:4", "other"), "8"); loi.on.enter(); assert.equal(loi.s.active?.row, "DUNG"); }]]) {
+    const loi = cho45();
+    toiOKhac(loi);
+    loi.on.click(O("trip:1"));
+    loi.on.snapshot(6, new Map([["trip:1|price", "1000"]]), ["trip:1", "trip:3", "trip:4"]);   // chuyến của chỗ đang chép dở bị xóa: trả lời xong phải dừng
+    loi.on.answer(false);
+    dong(loi, "7");
+    assert.deepEqual(loaiOKhay(loi).at(-1), ["7", "price"], duong);
+    loi.on.click(O("trip:3", "fee:4"));
+    assert.deepEqual([loi.s.draft?.text, trongKhay(loi).includes("7")], [undefined, true], `${duong}: giá không tự vào ô phí`);
+  }
 });
 
 test("số nêu kèm một hàng không rời câu chỉ vì hàng khác mang đúng số đó", () => {

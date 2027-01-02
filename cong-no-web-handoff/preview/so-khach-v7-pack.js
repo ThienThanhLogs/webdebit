@@ -1758,6 +1758,8 @@ const SoKhachV7ConTro = (() => {
    * @param {State} state @param {Place} to @param {How} how @param {Sheet} sheet @param {boolean} [typed] @returns {State} */
   function arrive(state, to, how, sheet, typed = false) {
     const from = turn(state, to.month), { at, flow } = from, kind = sheet.kindOf(to), stays = same(at, to), down = !!at && at.col === to.col;
+    // Ô Khác không bao giờ là chỗ gõ dở: số gõ ngay trên nó vào khay, đi khỏi ô đó như chưa gõ gì, chỗ gõ dở ở yên.
+    typed = typed && !(at?.col === 'other' && at.row !== null);
     const skip = !typed && down && from.kind !== 'waiting' && (how === 'on' || how === 'down') && (has(flow.open, at) || has(flow.maybe, at) || same(flow.fee, at));
     const now = !at ? flow : typed ? typedAt(from, at, to, sheet) : movedOff(from, at, to, how, skip, sheet);
     const on = same(at, flow.last) || same(at, flow.fee) ? from.run : 0;   // gõ liền: ô vừa gõ là ô ngay sau số trước, hay ô phí của hàng đó
@@ -4363,6 +4365,9 @@ const SoKhachV7LoiKhay = (() => {
     };
     // Cột đang chép của một ô: ở ô dừng là cột đã đi xuống tới đó, không phải cột Đơn giá của dòng tổng.
     const cotDang = (o = s.active) => (o.row === DUNG ? s.het?.col ?? s.cot : o.col);
+    // Cột của chỗ để về khi ghé một số chờ từ ô o. Ô Khác không bao giờ là chỗ gõ dở: đứng ở ô Khác, hay ở ô dừng của cột đó, thì là cột đang chép
+    // lúc bấm sang ô Khác (s.cotSo). Không đứng ô nào thì là cột đang chép.
+    const cotVe = (o) => (!o ? s.cot : cotDang(o) === 'other' ? s.cotSo : cotDang(o));
     // cot: số gõ ở cột nào (giá hay phí). Không đứng ở ô nào, hay đứng tạm ở ô dừng giữa lượt dừng vì không chắc, thì là cột gõ gần nhất.
     const vaoKhay = (value, note, cot = s.active && !(s.cho && s.active.row === DUNG) ? cotDang() : s.cot) => {
       const giay = noiGo(), cau = neu('chua-vao-o', null, giay ? value.replace(/^(-?)0+(?=\d)/, '$1') : value, { cot, ...kemGhiChu(note), ...(giay && { giay }) });
@@ -4398,7 +4403,7 @@ const SoKhachV7LoiKhay = (() => {
     // Lệnh xóa trắng không có số để cất, chỉ còn câu nhắc là chưa xóa.
     const veKhay = (x, code) => neu(x.value === null ? 'chua-xoa' : 'chua-vao-o', null, x.value, { tu: x.addr, cot: x.addr.col, loai: x.loai, code, ...kemGhiChu(x.note) });
 
-    return { cotDang, chuyenDi, vaoKhay,giuODung, goKhoiCau, catKhay, dat, traKhay, veKhay, phimKhay };
+    return { cotDang, cotVe, chuyenDi, vaoKhay,giuODung, goKhoiCau, catKhay, dat, traKhay, veKhay, phimKhay };
   }
 
   return { tao };
@@ -4538,7 +4543,7 @@ const SoKhachV7LoiNhap = (() => {
     const goCau = c => { s.notices = s.notices.filter(x => !(x.kind === 'xung-dot' && x.at < c.at && khoa(x.addr) === khoa(c.addr))); };
 
     // ---- khay "Chưa vào ô nào" (so-khach-v7-loi-khay.js) ----
-    const { cotDang, chuyenDi, vaoKhay, giuODung, goKhoiCau, catKhay, dat, traKhay, veKhay, phimKhay } = Khay.tao(s, { neu, choO: o => choO(o), daThay });
+    const { cotDang, cotVe, chuyenDi, vaoKhay, giuODung, goKhoiCau, catKhay, dat, traKhay, veKhay, phimKhay } = Khay.tao(s, { neu, choO: o => choO(o), daThay });
     const lac = (row, thang) => s.thang.get(row) !== thang;
     function xetHang() {
       const maLac = row => (s.thang.has(row) ? 'ROW_MOVED' : row.startsWith('legacy:') ? 'LEGACY_NOT_FOUND' : 'TRIP_NOT_FOUND');
@@ -4882,14 +4887,14 @@ const SoKhachV7LoiNhap = (() => {
         if (!theo && choHoi(o)) {
           // Quay lại một số chờ không phải chọn chỗ chép mới: giữ thứ tự trên giấy của chỗ cũ.
           // dungLai: lúc ghé là đang dừng thật. Khay còn số mà con trỏ ở một chuyến (số dán không có hàng) thì không phải đang dừng.
-          s.ve ??= { moc: mocChoDo(), cho: s.cho, dungLai: !truoc || truoc.row === DUNG, cot: truoc ? cotDang(truoc) : s.cot };
+          s.ve ??= { moc: mocChoDo(), cho: s.cho, dungLai: !truoc || truoc.row === DUNG, cot: cotVe(truoc) };
           s.mocCho = s.cho = null;
           chonO(o, how, how === 'on' && vuaGo);   // mốc cũ nằm trong ve; mốc này cho việc làm ngay tại ô ghé
           moCauHoi();
           return;
         }
         s.mocCho = o.row !== DUNG && !(how === 'on' && vuaGo) && !theo && daCoSo(o) ? mocChoDo() : null;   // bấm ô đã có số là xem
-        s.cho = s.ve = null;
+        s.cho = s.ve = null; if (o.col === 'other') s.cotSo = cotVe(truoc);   // sang ô Khác: nhớ cột đang chép, cho cotVe
         if (o.row === DUNG) s.het = { col: 'price', end: false };   // tự bấm vào ô dừng: chưa chắc đã hết chuyến
         chonO(o, how, how === 'on' && vuaGo);
         const con = s.mo.get(khoa(o));

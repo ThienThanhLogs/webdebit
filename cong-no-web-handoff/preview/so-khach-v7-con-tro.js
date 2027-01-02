@@ -156,6 +156,8 @@ const SoKhachV7ConTro = (() => {
    * @param {State} state @param {Place} to @param {How} how @param {Sheet} sheet @param {boolean} [typed] @returns {State} */
   function arrive(state, to, how, sheet, typed = false) {
     const from = turn(state, to.month), { at, flow } = from, kind = sheet.kindOf(to), stays = same(at, to), down = !!at && at.col === to.col;
+    // Ô Khác không bao giờ là chỗ gõ dở: số gõ ngay trên nó vào khay, đi khỏi ô đó như chưa gõ gì, chỗ gõ dở ở yên.
+    typed = typed && !(at?.col === 'other' && at.row !== null);
     const skip = !typed && down && from.kind !== 'waiting' && (how === 'on' || how === 'down') && (has(flow.open, at) || has(flow.maybe, at) || same(flow.fee, at));
     const now = !at ? flow : typed ? typedAt(from, at, to, sheet) : movedOff(from, at, to, how, skip, sheet);
     const on = same(at, flow.last) || same(at, flow.fee) ? from.run : 0;   // gõ liền: ô vừa gõ là ô ngay sau số trước, hay ô phí của hàng đó
