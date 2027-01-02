@@ -251,7 +251,7 @@
     return `<tr class="subtotal" aria-label="Tổng tháng ${number}"><td colspan="2" class="subtotal-act">`
       + `<button class="add-month-adjustment" data-month="${escape(item.month)}" ${active ? '' : 'disabled '}aria-label="Điều chỉnh cả tháng ${number}" data-tip="Điều chỉnh cả tháng ${number}">Điều chỉnh…</button>`
       + `</td><td colspan="${columns.unitPrice() - 2}" class="subtotal-note">${open ? '<span class="tam-tinh">tạm tính</span>' : ''}</td>`
-      // Ô dừng của cột giá: Enter ở chuyến cuối tới đây, nên số gõ tiếp theo đà không đè lên chuyến nào (so-khach-v7-gia-cho-ui.js).
+      // Ô dừng của cột giá: Enter ở chuyến cuối tới đây, nên số gõ tiếp theo đà không đè lên chuyến nào (so-khach-v7-loi-dom.js).
       + `<td class="num unit-total" tabindex="-1" data-stop="price" title="Chỉ cộng giá đã có; bỏ qua chuyến thiếu giá, chờ kiểm hoặc đã loại">${fmt(totals.unitPriceVnd)}</td>`
       + `${feeTotalCells}${num(fmt(totals.chargesVnd), 'amount-total')}</tr>`;
   }

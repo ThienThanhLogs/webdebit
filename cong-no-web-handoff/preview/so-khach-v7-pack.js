@@ -4706,7 +4706,7 @@ const SoKhachV7LoiNhap = (() => {
       else xep(d.addr, 'set', d.saw, value, 'type', leaving, { note: d.note });
       return true;
     }
-    // Với luật con trỏ, ô này đã được gõ một số chưa: ô phí gõ rồi trở về đúng số đang có là chưa gõ gì, như đường cũ.
+    // Với luật con trỏ, ô này đã được gõ một số chưa: ô phí gõ rồi trở về đúng số đang có là chưa gõ gì.
     function daGo(d) {
       if (!d?.text.trim()) return false;
       if (d.khay || d.addr.col === 'price') return true;
@@ -5601,7 +5601,7 @@ const SoKhachV7LoiDongTong = (() => {
       };
       const chip = x => (x.kind === 'chua-xoa' ? `<span>Chưa xóa ${escape(from(x))}</span>` : button('so', x.id, escape(amount(x.value)), ` title="${escape(from(x) || 'Bấm để đưa vào ô đang chọn')}"`))
         + button('bo', x.id, '×', ` aria-label="Bỏ số ${escape(x.value === null ? '' : amount(x.value))}"`);
-      // Bớt số cho vừa dòng thì rê chuột vẫn đọc được đủ, như đường cũ: số chưa vào sổ không bị gộp mất.
+      // Bớt số cho vừa dòng thì rê chuột vẫn đọc được đủ: số chưa vào sổ không bị gộp mất.
       const full = `Chưa vào ô nào: ${[...list.filter(x => x.value !== null).map(x => x.value), ...s.loose ? [s.loose] : []].map(amount).join(', ')}`;
       const words = some => (list.length || s.loose ? `<span class="odd-extra" role="status"${list.length > some ? ` title="${escape(full)}"` : ''}>Chưa vào ô nào:${list.slice(0, some).map(chip).join(' ')}`
         + `${list.length > some ? ` ${some ? 'và ' : ''}${list.length - some} số${some ? ' khác' : ''}` : ''}${s.loose ? ` <span class="loi-dang-go">${escape(amount(s.loose))}</span>` : ''}</span>` : '');
@@ -8544,7 +8544,7 @@ globalThis.SoKhachV7OpenAsks.keepPaste = (box, shown, plan, writing, html) => {
 /* Sổ khách V7 bản live — cách trả lời một câu hỏi mở cạnh ô. Người gõ nhìn chứng từ, không nhìn màn, nên phím gõ theo đà không bao giờ là lời
  * đồng ý: phải bấm chuột vào đúng nút, hoặc phím → rồi Enter liền sau đó.
  * `answers`: hai câu "Chuyển sang tháng…" của chuyến (so-khach-v7-edit-ui.js) và của phiếu (so-khach-v7-sua-phieu-ui.js): tiêu điểm ở nút an toàn.
- * `beside`: câu hỏi của đơn giá lạ hay phụ phí chờ xóa đang chờ ở ô (GIA-DON-VI-01, PHI-ROI-O-01, so-khach-v7-gia-cho-ui.js): tiêu điểm ở lại ô, phím nào
+ * `beside`: câu hỏi của đơn giá lạ hay phụ phí chờ xóa đang chờ ở ô (GIA-DON-VI-01, PHI-ROI-O-01, so-khach-v7-loi-dom.js): tiêu điểm ở lại ô, phím nào
  * cũng vào ô. */
 globalThis.SoKhachV7AskPrice = (() => {
   'use strict';
@@ -9860,7 +9860,7 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
     next();
   }
 
-  // ---- Việc đi qua lõi (?nhap-loi=1, NHAP-LIEU-01 chặng 4) ----
+  // ---- Việc đi qua lõi (NHAP-LIEU-01 chặng 4) ----
   // Mỗi việc là một ý định của lõi: thứ tự, khóa và Thử lại là của lõi với tầng gửi (api.nhapLoi); khung chỉ giữ dòng "đang lưu" và câu báo.
   let theo = [];   // việc đã giao, chưa có kết quả; job.id là mã lệnh (chưa có: đang thêm loại mới)
   function cho(job) { take(job); theo.push(job); }
@@ -9897,7 +9897,7 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
     bao();
   }
   // Máy chủ từ chối vì số đã thấy, mà Thành tiền của dòng nay khác số người gõ đã đồng ý: nêu đúng lý do đó (câu của fee-ui) và trả số về ô như
-  // đường cũ, không phải hai nút "số của tôi / số đang có". Xét lại mỗi khi sổ đọc lại, vì lúc bị từ chối màn còn là sổ cũ.
+  // khoản bị từ chối khác, không phải hai nút "số của tôi / số đang có". Xét lại mỗi khi sổ đọc lại, vì lúc bị từ chối màn còn là sổ cũ.
   function lechThanhTien() {
     for (const job of refused.filter(item => item.xetLech && item.agreed?.size)) {
       // job.xetLech tắt: lượt xet() lồng trong bo() của việc trước đã xử lý việc này rồi.
@@ -10227,20 +10227,20 @@ window.SoKhachV7HintDialog = (ctx, items, verify, opener, feeTypes) => {
   dialog.showModal();
 };
 ;
-/* Khung Chi tiết phụ phí: đưa một việc đã Enter đi đâu, và tên loại phụ phí. Bật ?nhap-loi=1 (NHAP-LIEU-01 chặng 4) thì thêm, sửa số, sửa ghi
- * chú, xóa một khoản là một ý định của lõi, gửi qua api.nhapLoi (so-khach-v7-loi-gui.js), và khung (so-khach-v7-khung-phi-gui.js) chỉ giữ dòng
- * "đang lưu" với câu báo. Đổi loại, thêm cho nhiều chuyến, và mọi việc khi tắt thì đi hàng việc của khung: không ý định nào của lõi nói được
- * hai việc đầu, máy chủ so cả sổ. so-khach-v7-fee-ui.js dựng khung và dựng việc; nạp trước file đó. `drawer()`: khung đang mở. */
+/* Khung Chi tiết phụ phí: đưa một việc đã Enter đi đâu, và tên loại phụ phí. Thêm, sửa số, sửa ghi chú, xóa một khoản là một ý định của lõi
+ * nhập liệu (NHAP-LIEU-01 chặng 4), gửi qua api.nhapLoi (so-khach-v7-loi-gui.js), và khung (so-khach-v7-khung-phi-gui.js) chỉ giữ dòng
+ * "đang lưu" với câu báo. Đổi loại và thêm cho nhiều chuyến đi hàng việc của khung: không ý định nào của lõi nói được hai việc đó, máy chủ so
+ * cả sổ. so-khach-v7-fee-ui.js dựng khung và dựng việc; nạp trước file đó. `drawer()`: khung đang mở. */
 window.SoKhachV7FeeSend = (drawerEl, ctx, box, drawer) => {
   'use strict';
   const { api } = ctx;
-  const core = () => api.nhapLoi ?? null;   // cửa của lõi nhập liệu, chỉ có khi bật
+  const core = () => api.nhapLoi;           // cửa của lõi nhập liệu; so-khach-v7-loi-dom.js dựng nó sau file này nên hỏi lúc dùng
   let seen = null;                          // số người gõ thấy lúc gõ chữ số đầu của khoản mới (api.nhapLoi.chup)
   drawerEl.addEventListener('input', event => {
     if (!event.target.matches('.fee-add-amount')) return;
     const target = drawer()?.batch ? null : drawer()?.target;
     if (!event.target.value.trim()) seen = null;
-    else if (core() && target && seen?.row !== target) seen = core().chup(target);
+    else if (target && seen?.row !== target) seen = core().chup(target);
   });
 
   // Loại mang tên này: chưa có thì thêm vào danh mục dùng chung mọi sổ (made), tên chỉ khác dấu, chữ hoa hay khoảng trắng với loại đã có thì
@@ -10269,8 +10269,8 @@ window.SoKhachV7FeeSend = (drawerEl, ctx, box, drawer) => {
     return made ? '' : `Đã có loại ${type.name} nên chọn loại đó. Enter để lưu.`;
   }
 
-  // Khoản lõi nhận được: đang bật, bản sổ đưa vào lõi có khoản đó, và khoản không còn việc nào ở hàng việc (hai đường thì mất thứ tự).
-  const takes = (target, line) => Boolean(core()?.coKhoan(target, box.now(line.id))) && !box.inOldQueue(line.id);
+  // Khoản lõi nhận được: bản sổ đưa vào lõi có khoản đó, và khoản không còn việc nào ở hàng việc của khung (hai hàng thì mất thứ tự).
+  const takes = (target, line) => Boolean(core().coKhoan(target, box.now(line.id))) && !box.inOldQueue(line.id);
   // Sửa số hay ghi chú của một khoản. line: khoản như khung đang hiện, gồm phần đổi còn đang lưu.
   async function change(job, line) {
     if (!takes(job.where, line)) { box.add(job); return; }
@@ -10291,7 +10291,7 @@ window.SoKhachV7FeeSend = (drawerEl, ctx, box, drawer) => {
   async function add(job) {
     const typed = seen;
     seen = null;
-    if (!core() || job.where === 'batch') { box.add(job); return; }
+    if (job.where === 'batch') { box.add(job); return; }
     const chup = typed?.row === job.where ? typed : core().chup(job.where);
     // Dòng người gõ đã đồng ý một Thành tiền gồm cả việc còn đợi: việc trước không lưu được thì số đồng ý sai, mà lõi gửi không xét. Đợi rồi
     // đi hàng việc của khung, ở đó Thành tiền được so lại trước khi gửi.
@@ -18171,7 +18171,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     const cells = model.feeCells(lines ?? [], ctx.shownFeeIds);
     const parts = trip && ctx.oceanId ? model.priceParts(trip, ctx.oceanId) : { customs: null, domestic: null };
     // Ô chưa nhận phụ phí (chuyến chờ kiểm, đã loại, dòng sổ gốc chưa có giá) vẫn là một chỗ dừng của Tab và chuột: số gõ theo đà được nêu ở dòng tổng
-    // (so-khach-v7-gia-cho-ui.js). Không dừng được thì Tab nhảy qua, và sổ vẽ lại là con trỏ rơi khỏi bảng: số gõ sau đó mất mà không ai nói.
+    // (so-khach-v7-loi-dom.js). Không dừng được thì Tab nhảy qua, và sổ vẽ lại là con trỏ rơi khỏi bảng: số gõ sau đó mất mà không ai nói.
     const ownCell = (key, name, value, edit, extra = '', hint = '') => `<td class="num fee own${edit ? ' fee-edit' : ''}${extra}" data-fee-target="${target}" `
       + `data-fee-type="${key}"${edit ? ` tabindex="0" role="button" aria-label="Sửa ${escape(name)} ${escape(what)}${hint}"` : ' tabindex="0"'}>`
       + `${value === null ? '' : model.formatVnd(value)}</td>`;
@@ -18818,7 +18818,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     return `<tr class="subtotal" aria-label="Tổng tháng ${number}"><td colspan="2" class="subtotal-act">`
       + `<button class="add-month-adjustment" data-month="${escape(item.month)}" ${active ? '' : 'disabled '}aria-label="Điều chỉnh cả tháng ${number}" data-tip="Điều chỉnh cả tháng ${number}">Điều chỉnh…</button>`
       + `</td><td colspan="${columns.unitPrice() - 2}" class="subtotal-note">${open ? '<span class="tam-tinh">tạm tính</span>' : ''}</td>`
-      // Ô dừng của cột giá: Enter ở chuyến cuối tới đây, nên số gõ tiếp theo đà không đè lên chuyến nào (so-khach-v7-gia-cho-ui.js).
+      // Ô dừng của cột giá: Enter ở chuyến cuối tới đây, nên số gõ tiếp theo đà không đè lên chuyến nào (so-khach-v7-loi-dom.js).
       + `<td class="num unit-total" tabindex="-1" data-stop="price" title="Chỉ cộng giá đã có; bỏ qua chuyến thiếu giá, chờ kiểm hoặc đã loại">${fmt(totals.unitPriceVnd)}</td>`
       + `${feeTotalCells}${num(fmt(totals.chargesVnd), 'amount-total')}</tr>`;
   }
@@ -19231,7 +19231,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
 /* Sổ khách V7 bản live — nút lọc "Cần xử lý (n)" (SO-KHACH-MOT-TO-01 (6)), "Ghi chú (n)" (GHI-CHU-CHUYEN-01) của bảng chuyến và lời nhắc của ô: chữ bị cắt "…", số bị cột ghim che.
  * Mỗi lúc một bộ lọc. Cần xử lý lọc bảng còn các dòng có dấu việc: thiếu giá, giá chưa ghi, thiếu cước tàu, chờ kiểm, phụ phí cần xem, khác Sheet, có thể tính 2 lần, booking đã bỏ, chờ
  * vào sổ. Chỉ ẩn bằng CSS nên ô, số cộng và các phần tìm dòng không đổi; dòng tổng ẩn theo để không đọc nhầm là tổng của các dòng đang lọc, chỉ hiện phần giá
- * chưa ghi và ô dừng khi có (so-khach-v7-gia-cho-ui.js). */
+ * chưa ghi và ô dừng khi có (so-khach-v7-loi-ve.js). */
 (window.SoKhachV7LiveParts ??= {}).view = ctx => {
   'use strict';
   const { root, showNotice } = ctx;
@@ -19249,7 +19249,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
   function todoRows(box) {
     const rows = new Set([...box.querySelectorAll(MARKS)].map(mark => mark.closest('tr')));
     box.querySelectorAll('tr.sheet-conflict:not([data-row])').forEach(row => rows.add(row));
-    // Đường nhập mới vẽ ô sau lúc đếm này: dòng còn số chưa lưu và số đang chờ hỏi thì hỏi thẳng lõi, không đọc dấu ở ô.
+    // Lõi nhập liệu vẽ ô sau lúc đếm này: dòng còn số chưa lưu và số đang chờ hỏi thì hỏi thẳng lõi, không đọc dấu ở ô.
     const keys = [...(ctx.loiChuaLuu?.() ?? []), ...(ctx.loiCho?.() ?? [])].map(item => item.key);
     for (const key of keys) { const row = box.querySelector(`.trip-list tr[data-row="${key}"]`); if (row) rows.add(row); }
     return rows;
@@ -19338,7 +19338,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
       if (shown.left >= right - 1 || shown.right <= left + 1) return '';   // khuất hẳn (1px sai số)
       return shown.right > right + 1 ? 'right' : shown.left < left - 1 ? 'left' : '';
     });
-    // Ô chữ của dòng tổng trôi một đoạn qua mép trái: "chưa ghi…" và nút đếm (so-khach-v7-gia-cho-ui.js) đứng ở đoạn còn thấy.
+    // Ô chữ của dòng tổng trôi một đoạn qua mép trái: "chưa ghi…" và nút đếm (so-khach-v7-loi-ve.js) đứng ở đoạn còn thấy.
     const note = root.querySelector('.trip-foot.is-over .subtotal-note'), hidden = note ? openSpan(note.parentElement).left - note.getBoundingClientRect().left : 0;
     cells.forEach((td, index) => { if (sides[index]) td.dataset.cut = sides[index]; else delete td.dataset.cut; });
     note?.style.setProperty('--note-cut', `${Math.max(0, hidden)}px`);
@@ -20684,7 +20684,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DatKhoi;
     // Câu hỏi chuyển tháng còn mở không cản việc vẽ: dời theo sang bảng mới (so-khach-v7-cau-hoi-mo.js).
     const drawSnapshot = data => { asks.draw(data, drawBook); ctx.tellLostWaits(); };   // khoản phí chờ phải bỏ vì sổ đổi thì nói sau khi vẽ xong
     function drawBook(data) {
-      ctx.loiTruocVe?.(); const focus = ctx.focusMark();   // vẽ lại thay cả #app: giữ tiêu điểm ở đúng ô (so-khach-v7-edit-ui.js); ?nhap-loi=1 gỡ ô nhập trước đó
+      ctx.loiTruocVe?.(); const focus = ctx.focusMark();   // vẽ lại thay cả #app: giữ tiêu điểm ở đúng ô (so-khach-v7-edit-ui.js); lõi nhập liệu gỡ ô nhập của nó trước đó
       redrawDue = false;
       snapshot = data;
       ctx.imagesOnSnapshot?.(data);

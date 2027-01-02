@@ -1,6 +1,5 @@
-/* Trình duyệt (Playwright): đường nhập mới ?nhap-loi=1 trên trang thật (NHAP-LIEU-01 chặng 3, specs/so-khach-loi-nhap.md mục 6, 9, 10).
+/* Trình duyệt (Playwright): lõi nhập liệu trên trang thật (NHAP-LIEU-01 chặng 3, specs/so-khach-loi-nhap.md mục 6, 9, 10).
  * Bộ gửi là so-khach-v7-loi-gui.js thật, máy chủ là bộ giả của test. Dữ liệu giả, không chạm DB hay Sheet. */
-process.env.WEBDEBIT_NHAP_LOI = '1';   // đọc lúc nạp so-khach-v7-browser-world
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
 const { withPage, posts, settled, viewMonth } = require('./so-khach-v7-browser-world');
@@ -371,7 +370,7 @@ test('đang lọc Cần xử lý, người khác vừa ghi giá đúng chuyến 
   assert.match(await page.locator('body').innerText(), /chưa lưu/i, 'tháng khác');
 }, five));
 
-// Điện thoại không gõ giá trong bảng: bấm hàng mở khung chi tiết, đường mới không được chen vào.
+// Điện thoại không gõ giá trong bảng: bấm hàng mở khung chi tiết, lõi nhập liệu không được chen vào.
 test('màn hẹp 390px: bấm hàng không mở ô nhập, không gửi lệnh', async () => withPage(async ({ page, world }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator('tr[data-row="trip-11"] .ph-cont').click();

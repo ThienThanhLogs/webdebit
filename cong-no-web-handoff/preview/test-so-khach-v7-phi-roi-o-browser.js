@@ -3,8 +3,8 @@
  * Máy chủ giả, dữ liệu giả, không chạm DB hay Sheet. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const { withPage: openPage, posts, settled, nhapLoi } = require('./so-khach-v7-browser-world');
-// Đường mới (nhập lõi), điểm 12: lệnh xóa đụng số vừa đổi thì dừng ngay tại ô, hiện số của sổ và hai nút.
+const { withPage: openPage, posts, settled } = require('./so-khach-v7-browser-world');
+// NHAP-LIEU-01 (12): lệnh xóa đụng số vừa đổi thì dừng ngay tại ô, hiện số của sổ và hai nút.
 const heldBy = book => `xóa\nchưa lưu · sổ đang có ${book}\nGhi số của tôi\nGiữ số đang có`;
 
 // Chuyến 11 đang có Bảo hiểm 200.000 kèm ghi chú, chuyến 12 chưa có phí, chuyến 13 ở tháng trước.
@@ -293,8 +293,8 @@ test('máy chủ từ chối lệnh xóa lúc đang gõ giá: con trỏ ở yên
   await page.keyboard.type('0000');
   await page.keyboard.press('Enter');
   await settled(page);
-  // Đường nhập mới: lệnh xóa bị từ chối đứng lại cạnh số của sổ (quyết định 12 của chủ, spec lõi mục 10).
-  assert.deepEqual([world.trips[2].unit_price_vnd, await mark(cell), await count(page).count()], ['41020000', PLAIN(nhapLoi ? 'xóachưa lưu · sổ đang có 200.000×' : '200.000'), 0]);
+  // Lệnh xóa bị từ chối đứng lại cạnh số của sổ (quyết định 12 của chủ, spec lõi mục 10).
+  assert.deepEqual([world.trips[2].unit_price_vnd, await mark(cell), await count(page).count()], ['41020000', PLAIN('xóachưa lưu · sổ đang có 200.000×'), 0]);
   assert.match(await page.locator('.live-notice').first().innerText(), /Chưa lưu Bảo hiểm của DEMU1234567/);
 }, five));
 
@@ -314,10 +314,9 @@ test('sổ vẽ lại: dấu chờ xóa và câu hỏi đang mở còn nguyên; 
   assert.deepEqual([await mark(cell), await count(page).innerText(), await question(page).count(), await isFocused(cell)], [WAITS('200.000'), '1 khoản chờ xóa', 1, true]);
   await changed(page, world, trip => { trip.fee_lines = [{ id: 799, fee_type_id: 4, amount_vnd: '350000', note: null }]; });
   assert.deepEqual([await mark(cell), await count(page).count(), await question(page).count(), sent(world)],
-    [PLAIN(nhapLoi ? heldBy('350.000').replaceAll('\n', '') : '350.000'), 0, 0, []]);
-  // Đường mới: ngoài dấu tại ô (số sổ đang có là 350.000), câu trên đầu sổ nói như đường cũ.
-  if (nhapLoi) assert.equal(await shownNotice(page), 'Chưa lưu lệnh xóa Bảo hiểm của DEMU1234567: ô này vừa đổi. Xem lại rồi xóa lại.');
-  else assert.match(await page.locator('.live-notice').first().innerText(), /Chưa lưu lệnh xóa Bảo hiểm của DEMU1234567: ô này vừa đổi/);
+    [PLAIN(heldBy('350.000').replaceAll('\n', '')), 0, 0, []]);
+  // Ngoài dấu tại ô (số sổ đang có là 350.000), câu trên đầu sổ cũng nói.
+  assert.equal(await shownNotice(page), 'Chưa lưu lệnh xóa Bảo hiểm của DEMU1234567: ô này vừa đổi. Xem lại rồi xóa lại.');
 }));
 test('người khác vừa đổi khoản đang chờ mà trang chưa đọc lại sổ: bấm Xóa thì máy chủ từ chối vì bản sổ cũ, số mới còn nguyên', async () => withPage(async ({ page, world }) => {
   const cell = fee(page, 'trip:11');
@@ -329,7 +328,7 @@ test('người khác vừa đổi khoản đang chờ mà trang chưa đọc l�
   world.version += 1;
   await question(page).locator('.price-yes').click();
   await settled(page);
-  assert.deepEqual([world.trips[0].fee_lines.map(line => line.amount_vnd), await cell.innerText()], [['350000'], nhapLoi ? heldBy('350.000') : '350.000']);
+  assert.deepEqual([world.trips[0].fee_lines.map(line => line.amount_vnd), await cell.innerText()], [['350000'], heldBy('350.000')]);
 }));
 
 // Dòng sổ gốc 22 có Bảo hiểm 300.000 và Thành tiền khác đơn giá + phụ phí.
@@ -339,13 +338,13 @@ const shownNotice = async page => { const at = page.locator('.live-notice').firs
 for (const [name, id, type, setup] of [['cột riêng', 'trip:11', 4, five], ['Nội địa của chuyến', 'trip:11', 'domestic', world => { five(world); withDomestic(world); world.trips[0].domestic_vnd = '700000'; }],
   ['Nội địa của dòng sổ gốc', 'legacy:22', 'domestic', world => { five(world); withDomestic(world); world.legacy[1].domestic_vnd = '700000'; }]]) {
   test(`thôi chờ xóa vì người khác vừa đổi (${name}), lưu tiếp giá chuyến khác: câu báo còn đó tới khi khoản được xóa thật`, async () => withPage(async ({ page, world }) => {
-    const cell = fee(page, id, type), what = /Chưa lưu lệnh xóa (Bảo hiểm|Nội địa) của (DEMU1234567|OLDU0000002): ô này vừa đổi/;
+    const cell = fee(page, id, type);
     await clear(page, cell);
     await rowPrice(page, 12).click();
     await page.keyboard.press('Escape');
     await changed(page, world, trip => { if (type === 4) trip.fee_lines = [{ id: 799, fee_type_id: 4, amount_vnd: '350000', note: null }]; else (id === 'trip:11' ? trip : world.legacy[1]).domestic_vnd = '800000'; });
     const held = heldBy(type === 4 ? '350.000' : '800.000');
-    const stillSaid = async why => (nhapLoi ? assert.equal(await cell.innerText(), held, why) : assert.match(await shownNotice(page), what, why));
+    const stillSaid = async why => assert.equal(await cell.innerText(), held, why);
     await stillSaid('vừa thôi chờ');
     await rowPrice(page, 12).click();
     await page.keyboard.type('41010000');
@@ -354,12 +353,11 @@ for (const [name, id, type, setup] of [['cột riêng', 'trip:11', 4, five], ['N
     await page.waitForTimeout(400);
     await stillSaid('giá kế tiếp lưu xong không được tắt câu này: phí vẫn đang tính vào nợ');
     // Điểm 12: ô đang mang hai nút, bấm giữa ô là trúng nút; mở ô bằng bàn phím rồi xóa.
-    if (nhapLoi) { await cell.focus(); await page.keyboard.press('Enter'); await page.keyboard.press('Delete'); } else await clear(page, cell);
+    await cell.focus(); await page.keyboard.press('Enter'); await page.keyboard.press('Delete');
     await page.keyboard.press('Enter');
     await settled(page);
     await page.waitForTimeout(400);
-    if (nhapLoi) assert.equal(await cell.innerText(), '', 'xóa xong thì câu hết đúng');
-    else assert.doesNotMatch(await shownNotice(page), what, 'xóa xong thì câu hết đúng');
+    assert.equal(await cell.innerText(), '', 'xóa xong thì câu hết đúng');
   }, setup));
 }
 // Lệnh gõ trước bị từ chối đúng lúc nút Xóa đang được nhấn: trang đã về số thật mà màn chưa vẽ (chuột còn nhấn thì hoãn vẽ), câu hỏi vẫn nói số vừa gõ.
@@ -387,9 +385,9 @@ for (const [name, id, back, notice] of [['phí về số cũ', 11, '200.000', /C
     await cell.focus();
     assert.match(await pressYesWhileRefused(page, world, slow), /Xóa Bảo hiểm 350\.000 đ\?/, 'màn còn câu hỏi về số vừa gõ');
     assert.deepEqual([sent(world), world.trips], [[['trips/fees/set', id, '350000']], before]);
-    const conflict = nhapLoi && back !== '';   // số đã thấy (350.000) không có trong sổ: dừng tại ô như điểm 12
-    // Ô về trống trên đường nhập mới: số bị từ chối đứng lại cạnh ô trống của sổ (quyết định 12 của chủ).
-    const shows = conflict ? heldBy(back).replaceAll('\n', '') : nhapLoi ? '350.000chưa lưu · sổ đang có trống×' : back;
+    const conflict = back !== '';   // số đã thấy (350.000) không có trong sổ: dừng tại ô như điểm 12
+    // Ô về trống: số bị từ chối đứng lại cạnh ô trống của sổ (quyết định 12 của chủ).
+    const shows = conflict ? heldBy(back).replaceAll('\n', '') : '350.000chưa lưu · sổ đang có trống×';
     assert.deepEqual([await mark(cell), await count(page).count(), await question(page).count()], [PLAIN(shows), 0, 0]);
     if (!conflict) assert.match(await page.locator('.live-notice').first().innerText(), notice);
   }, five));
@@ -733,9 +731,9 @@ test('đồng ý rồi máy chủ từ chối: ô và Thành tiền về số c�
   await rowPrice(page, 13).click();
   await settled(page);
   await page.waitForTimeout(400);
-  // Đường nhập mới: số bị từ chối đứng lại cạnh số của sổ (quyết định 12 của chủ); Thành tiền và sổ vẫn là số cũ.
-  assert.deepEqual([await cell.evaluate((td, whole) => (whole ? td.textContent : td.firstChild.textContent), nhapLoi), await total(page, 'legacy-22'), await standing(page), bookOf(world)],
-    [nhapLoi ? '1.000.000chưa lưu · sổ đang có 300.000×' : '300.000', before, 'trip-13 unit_price_vnd', ['300000', '95000000']]);
+  // Số bị từ chối đứng lại cạnh số của sổ (quyết định 12 của chủ); Thành tiền và sổ vẫn là số cũ.
+  assert.deepEqual([await cell.evaluate(td => td.textContent), await total(page, 'legacy-22'), await standing(page), bookOf(world)],
+    ['1.000.000chưa lưu · sổ đang có 300.000×', before, 'trip-13 unit_price_vnd', ['300000', '95000000']]);
   assert.match(await notice(page), /Chưa lưu Bảo hiểm của OLDU0000002.*Số này chưa ghi được/);
 }, differsFive));
 
@@ -743,9 +741,8 @@ test('người khác vừa ghi đúng ô đang chờ, xóa dòng đó hay bỏ c
   const row = world => world.legacy[1];
   for (const [change, said] of [
     [world => { row(world).fee_lines[0].amount_vnd = '650000'; }, /Chưa lưu Bảo hiểm 1\.000\.000 của OLDU0000002: ô này vừa đổi thành 650\.000/],
-    // Đường mới viết tên ô trước, số trong ngoặc, như mọi ô khác.
-    [world => { row(world).current.deleted = true; }, nhapLoi ? /Chưa lưu Bảo hiểm của OLDU0000002 \(1\.000\.000 đ\): dòng này không còn trong sổ/
-      : /Chưa lưu Bảo hiểm 1\.000\.000 của OLDU0000002: dòng này không còn trong sổ/],
+    // Dòng đã mất: câu viết tên ô trước, số trong ngoặc, như mọi ô khác.
+    [world => { row(world).current.deleted = true; }, /Chưa lưu Bảo hiểm của OLDU0000002 \(1\.000\.000 đ\): dòng này không còn trong sổ/],
     [world => { world.feeColumns = []; world.todayMonth = '2026-10-01'; }, /Chưa lưu Bảo hiểm 1\.000\.000 của OLDU0000002: bảng không còn cột này/]]) await withPage(async ({ page, world }) => {
     await type(page, old22(page), '1000000');
     await rowPrice(page, 12).click();

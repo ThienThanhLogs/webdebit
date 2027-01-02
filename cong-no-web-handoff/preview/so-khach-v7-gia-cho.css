@@ -1,5 +1,5 @@
-/* Sổ khách V7 bản live — đơn giá lạ, phụ phí chưa ghi, phụ phí chờ xóa đang chờ ở ô, câu hỏi cạnh ô và phần "chưa ghi" ở dòng tổng (GIA-DON-VI-01, so-khach-v7-gia-cho-ui.js;
-   PHI-ROI-O-01, so-khach-v7-phi-cho-ui.js). */
+/* Sổ khách V7 bản live — đơn giá lạ, phụ phí chưa ghi, phụ phí chờ xóa đang chờ ở ô, câu hỏi cạnh ô và phần "chưa ghi" ở dòng tổng (GIA-DON-VI-01, PHI-ROI-O-01;
+   so-khach-v7-loi-dom.js, so-khach-v7-loi-ve.js, so-khach-v7-loi-dong-tong.js). */
 /* Dấu hỏi nằm ở lề phải của ô: chữ số vẫn thẳng cột với các giá khác. */
 .ledger .trip-list td:is(.price-held,.fee-held:not(:has(input))){position:relative;background:var(--warning-soft);box-shadow:inset 0 0 0 1px var(--warning-line);color:var(--warning);font-size:14px;font-weight:600}
 /* Trả lời bằng chuột thì trang tự đưa con trỏ về chỗ đang gõ dở: khung của ô đó hiện như lúc tới bằng phím (:focus-visible thì không). */
@@ -22,7 +22,7 @@
 
 /* Dòng tổng: "Hết chuyến · chưa ghi …" và nút đếm đứng cuối ô chữ, sát ô dừng (ô tổng đơn giá). Câu dài thì cắt "…", rê chuột đọc đủ.
    Bảng cuộn ngang: chỉ lấy đoạn còn thấy của ô (--note-cut là phần khuất, so-khach-v7-kieu-bang-ui.js). Chật thì bỏ "Hết chuyến ·" (.no-why), rồi nút đếm (.no-count),
-   giữ con số: so-khach-v7-gia-cho-ui.js đo chữ thật rồi đặt hai lớp đó. */
+   giữ con số: so-khach-v7-loi-ve.js đo chữ thật rồi đặt hai lớp đó. */
 .trip-foot .subtotal-note{position:relative}
 .odd-end{position:absolute;inset:0 6px 0 max(var(--note-start,8px),calc(var(--note-cut,0px) + 8px));display:flex;align-items:center;justify-content:flex-end;gap:10px;white-space:nowrap}
 .subtotal-note:has(>.tam-tinh)>.odd-end{--note-start:70px}
@@ -42,7 +42,7 @@
 .subtotal-note:has(>.ngay-cho){height:54px}
 .subtotal-note:has(>.ngay-cho)>.odd-end{bottom:24px}
 
-/* Đường nhập mới (?nhap-loi=1, so-khach-v7-loi-dom.js): số trong khay là nút, ô đụng số người khác có hai nút, dòng đã dừng. */
+/* Lõi nhập liệu (so-khach-v7-loi-dom.js, so-khach-v7-loi-ve.js): số trong khay là nút, ô đụng số người khác có hai nút, dòng đã dừng. */
 :is(.loi-so,.loi-bo,.loi-ghi,.loi-giu,.loi-tiep){border:1px solid var(--warning-line);border-radius:var(--radius-md);background:var(--surface);color:inherit;font:inherit;font-size:13px;cursor:pointer}
 :is(.loi-so,.loi-bo,.loi-ghi,.loi-giu,.loi-tiep):focus-visible{outline:2px solid var(--accent-ink);outline-offset:1px}
 .odd-extra :is(.loi-so,.loi-bo){height:24px;padding:0 5px}.odd-extra .loi-bo{margin-left:-1px}

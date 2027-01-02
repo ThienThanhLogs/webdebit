@@ -254,7 +254,7 @@ const SoKhachV7LoiNhap = (() => {
       else xep(d.addr, 'set', d.saw, value, 'type', leaving, { note: d.note });
       return true;
     }
-    // Với luật con trỏ, ô này đã được gõ một số chưa: ô phí gõ rồi trở về đúng số đang có là chưa gõ gì, như đường cũ.
+    // Với luật con trỏ, ô này đã được gõ một số chưa: ô phí gõ rồi trở về đúng số đang có là chưa gõ gì.
     function daGo(d) {
       if (!d?.text.trim()) return false;
       if (d.khay || d.addr.col === 'price') return true;
