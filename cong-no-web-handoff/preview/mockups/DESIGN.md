@@ -20,7 +20,7 @@ Mục tiêu: mọi trang web dùng chung một bộ token và một giọng văn
 - Tiền là chuỗi VND nguyên; hiển thị `font-variant-numeric: tabular-nums`, nhóm nghìn `vi-VN`, đơn vị "đ".
 - **Kỷ luật màu**: xám + MỘT xanh navy; đỏ chỉ dành cho cảnh báo thật (nợ quá hạn, số đếm việc). Không màu trang trí.
 - **Ngôn ngữ thường ngày**: nhãn là câu nói tự nhiên ("Khách đang nợ mình", "Nợ bao lâu rồi?", "Thu có theo kịp nợ mới không?"); không thuật ngữ kế toán khi có cách nói thường ("trả thừa" thay "dư"/"ứng trước" trên nhãn; thuật ngữ nghiệp vụ giữ ở drawer/sổ chi tiết). Giải thích chỉ xuất hiện khi bấm vào (drawer), không rải chú thích trên màn hình.
-- Hover/focus 120–150ms; tôn trọng `prefers-reduced-motion`; focus ring 2px navy. Cỡ vùng bấm theo [checklist tương tác](../../../.claude/skills/thiet-ke-ux/reference/chong-giao-dien-ai.md#checklist-tương-tác-rút-từ-vercel-chỉ-giữ-phần-hợp-web-này).
+- Hover/focus 120–150ms; tôn trọng `prefers-reduced-motion`; focus ring 2px navy. Vùng bấm và cao dòng theo [Chuẩn đo](../../../docs/ux-guidelines.md#chuẩn-đo).
 
 ## Màu (CSS custom properties)
 
@@ -97,7 +97,7 @@ Bảng chuyến của Sổ khách có tiêu đề cột nền `--nav` chữ tr�
 
 ## Typography
 
-- Stack `"Segoe UI", system-ui, sans-serif`; body 14px/1.5; số tiền `.money` (tabular-nums, nowrap), thành phần mới dùng `.cn-money` (mục [Ô tiền](#ô-tiền)).
+- Stack `"Segoe UI", system-ui, sans-serif`; body 15px/1.5 (`cong-no-theme.css`), trong bảng và cạnh số 14px; số tiền `.money` (tabular-nums, nowrap), thành phần mới dùng `.cn-money` (mục [Ô tiền](#ô-tiền)).
 - Scale: 13 · 14 · 15 · 16 · 18 · 22 · 28 (`lint:tok` trong `npm run check` chặn cỡ ngoài thang này; thang cũ 11/12/20/27/46 của vòng mockup 24/10 không dùng nữa).
 - Trọng số, mỗi mức một việc ([CHUAN-GIAO-DIEN-01](../../../docs/decisions/chuan-giao-dien-01.md); ngày 18/12/2026 có 577 trên 679 khai báo là 600 trở lên nên không còn gì nổi):
   - 400: thân chữ, ô bảng (tên khách, ngày, số tiền thường, ô trống, số 0, khoản chưa tính).

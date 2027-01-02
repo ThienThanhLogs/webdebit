@@ -1,6 +1,6 @@
 # Chống giao diện "trông như AI làm"
 
-Đọc ở bước 3 (trước khi chốt thị giác) và bước 5 (khi xem bản render) của [skill](../SKILL.md). Đây là bản tóm tắt, viết lại theo bối cảnh web công nợ, từ bốn nguồn thực hành công khai (đọc ngày 25/11/2026):
+Đọc khi dựng phần nhìn mới hoặc khi một màn bị chê rời rạc. Cỡ chữ, tương phản, vùng bấm phải đạt bao nhiêu thì theo [Chuẩn đo](../../../../docs/ux-guidelines.md#chuẩn-đo), không ghi lại ở đây. Đây là bản tóm tắt, viết lại theo bối cảnh web công nợ, từ bốn nguồn thực hành công khai (đọc ngày 25/11/2026):
 
 - [pbakaus/impeccable](https://github.com/pbakaus/impeccable) (Apache-2.0): chế độ "Operate" cho màn làm việc, danh sách những gì nên bỏ, các bước kiểm sau khi dựng.
 - [anthropics/skills — frontend-design](https://github.com/anthropics/skills/tree/main/skills/frontend-design) (Apache-2.0): các dấu hiệu khiến người xem nhận ra trang do mô hình sinh ra.
@@ -46,14 +46,13 @@ Chữ:
 - Chữ mô tả dài giải thích giao diện ("Bảng này cho thấy…"). Nếu cần giải thích thì giao diện chưa rõ.
 - Lời máy móc hoặc tên kỹ thuật. Dùng từ trong từ điển giao diện (mục 4.5 [audit UX](../../../../docs/ux-audit-2026-10-31.md)).
 
-## Kiểm trên bản render (bước 5)
+## Kiểm trên bản render
 
-Gom các mục dưới đây vào một lần xem, sửa hết những gì thấy rồi mới xem lại:
+Máy đã đo cỡ chữ, tương phản, vùng bấm, chữ rớt dòng ([lệnh kiểm](../../../../docs/ux-guidelines.md#kiểm-giao-diện-trước-khi-bàn-giao)). Các mục dưới phải nhìn bằng mắt; gom vào một lần xem, sửa hết rồi mới xem lại:
 
-- **Token:** `node scripts/check-css-tokens.js` xanh. Nếu PR có sửa màn cũ thì mức trần phải giảm (`--update`).
-- **Tương phản:** chữ thân và placeholder từ 4,5:1, chữ lớn từ 3:1. Chữ phụ trên nền màu lấy sắc của nền đó, không dùng xám chung.
+- **Màu chữ phụ** trên nền màu lấy sắc của nền đó, không dùng xám chung.
 - **Khoảng cách:** nhóm chặt bên trong, cách xa giữa các nhóm. Phía trên tiêu đề rộng hơn phía dưới. Đọc giá trị tính ra trong DevTools, đừng đoán bằng mắt.
-- **Chữ:** thang 13 / 14 / 15 / 16 / 18 / 22 / 28. Dòng chữ thân không quá khoảng 75 ký tự. Số tiền `tabular-nums`, căn phải.
+- **Chữ:** dòng chữ thân không quá khoảng 75 ký tự.
 - **Trạng thái:** hover, focus bàn phím, disabled, đang tải, trống, lỗi, mất mạng, chữ dài, tên có chữ Hán.
 - **Phần trình duyệt tự vẽ:** viền focus, màu bôi chọn chữ, thanh cuộn, chữ số trong bảng vẫn mang mặc định của trình duyệt nếu không chỉnh. Đây là dấu hiệu rẻ nhất cho thấy màn được dựng có chủ ý.
 - **Chữ trên nút:** động từ + đối tượng ("Ghi phiếu thu"). Câu lỗi nói rõ sai gì và cách sửa.
@@ -62,7 +61,6 @@ Gom các mục dưới đây vào một lần xem, sửa hết những gì thấ
 ## Checklist tương tác (rút từ Vercel, chỉ giữ phần hợp web này)
 
 - Mọi luồng làm được bằng bàn phím. Viền focus luôn thấy, dùng `:focus-visible`. Thanh dính trên đầu không che phần tử đang focus.
-- Vùng bấm tối thiểu 24px; web này đặt 40×40 cho nút chính (mục 4.4 audit UX). Trên điện thoại 44px, ô nhập cỡ chữ từ 16px để iPhone không tự phóng to.
 - Không chặn dán vào ô nhập. Không tắt phóng to của trình duyệt.
 - Nút đang gửi hiện trạng thái đang làm và chặn bấm lặp. Giữ nguyên nhãn cũ, thêm chỉ báo.
 - Lỗi form hiện cạnh ô sai, focus vào ô sai đầu tiên. Không xóa dữ liệu người dùng đã nhập khi báo lỗi.
@@ -73,8 +71,8 @@ Gom các mục dưới đây vào một lần xem, sửa hết những gì thấ
 
 ## Cách review một màn (theo design-review)
 
-1. Mở bản chạy thật (bản thử trên máy hoặc `hao` chỉ đọc), ở khung 1280×720 có thanh cuộn. Đi hết luồng chính như người dùng, trước khi đọc code.
+1. Mở bản chạy thật (bản thử trên máy hoặc `hao` chỉ đọc) ở 1265×560. Đi hết luồng chính như người dùng, tới bước cuối, trước khi đọc code.
 2. Đi lại bằng bàn phím. Thử dữ liệu dài, trống, lỗi.
 3. Thu hẹp còn 390px nếu màn đó dùng trên điện thoại.
 4. Mới đọc diff: token, cấu trúc, trùng lặp.
-5. Báo theo mức: **Chặn** (sai tiền, mất dữ liệu, không làm xong việc), **Nên sửa** (chậm, khó tìm, trái token), **Gợi ý**. Mỗi mục kèm ảnh hoặc dòng code, mô tả vấn đề và tác động, không ra lệnh cách sửa.
+5. Báo theo [bốn mức](../../../../docs/ux-guidelines.md#kiểm-giao-diện-trước-khi-bàn-giao): BLOCKER (tên cũ Chặn), WARNING (Nên sửa), PASS, NOT TESTED. Mỗi mục kèm ảnh hoặc dòng code, mô tả vấn đề và tác động, không ra lệnh cách sửa.
